@@ -1,0 +1,111 @@
+# Build Qdeiniz for Q9/68k and Q9/x86.
+[global]
+TOOLCHAIN_FILE = ../../../Q9-QCC/Q9-Make/toolchains/qmake.conf
+APP = Qdeiniz
+MODULE = deiniz
+SOURCE = deiniz.c
+
+[AQQ]
+all: $(TARGET_OUTPUT_DIR)/$(APP)
+$(TARGET_OUTPUT_DIR)/$(APP): deiniz.c
+	mkdir -p "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" $(SOURCE)
+clean:
+	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
+
+[IQQ]
+all: $(TARGET_OUTPUT_DIR)/$(APP)
+$(TARGET_OUTPUT_DIR)/$(APP): deiniz.c
+	mkdir -p "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" $(SOURCE)
+clean:
+	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
+
+[LQQ]
+all: $(TARGET_OUTPUT_DIR)/$(APP)
+$(TARGET_OUTPUT_DIR)/$(APP): deiniz.c
+	mkdir -p "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" $(SOURCE)
+clean:
+	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
+
+[RQQ]
+all: $(TARGET_OUTPUT_DIR)/$(APP)
+$(TARGET_OUTPUT_DIR)/$(APP): deiniz.c
+	mkdir -p "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" $(SOURCE)
+clean:
+	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
+
+[WQQ]
+all: $(TARGET_OUTPUT_DIR)/$(APP)
+$(TARGET_OUTPUT_DIR)/$(APP): deiniz.c
+	mkdir -p "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" $(SOURCE)
+clean:
+	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
+
+[QQQ]
+all: $(TARGET_OUTPUT_DIR)/$(APP)
+$(TARGET_OUTPUT_DIR)/$(APP): deiniz.c
+	$(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" $(SOURCE)
+clean:
+	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
+
+[QMQ]
+all: $(TARGET_OUTPUT_DIR)/$(APP)
+$(TARGET_OUTPUT_DIR)/$(APP): deiniz.c
+	$(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" $(SOURCE)
+clean:
+	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
+
+[AXQ]
+all: $(TARGET_OUTPUT_DIR)/$(APP)
+$(TARGET_OUTPUT_DIR)/$(APP): deiniz.c
+	mkdir -p "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -v=$(DEFS) -l=$(LIBS)/unix.l -l=$(LIBS)/sys_clib.l -f="$(TARGET_OUTPUT_DIR)/$(APP)" $(SOURCE)
+clean:
+	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
+
+[LXQ]
+all: $(TARGET_OUTPUT_DIR)/$(APP)
+$(TARGET_OUTPUT_DIR)/$(APP): deiniz.c
+	mkdir -p "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -v=$(DEFS) -l=$(LIBS)/unix.l -l=$(LIBS)/sys_clib.l -f="$(TARGET_OUTPUT_DIR)/$(APP)" $(SOURCE)
+clean:
+	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
+
+[WXQ]
+all: $(TARGET_OUTPUT_DIR)/$(APP)
+$(TARGET_OUTPUT_DIR)/$(APP): deiniz.c
+	mkdir -p "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -v=$(DEFS) -l=$(LIBS)/unix.l -l=$(LIBS)/sys_clib.l -f="$(TARGET_OUTPUT_DIR)/$(APP)" $(SOURCE)
+clean:
+	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
+
+[AQP]
+all: $(TARGET_OUTPUT_DIR)/$(APP)
+$(TARGET_OUTPUT_DIR)/$(APP): deiniz.c
+	mkdir -p "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) --target Q9-x86 $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" deiniz.c
+clean:
+	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
+
+[LQP]
+all: $(TARGET_OUTPUT_DIR)/$(APP)
+$(TARGET_OUTPUT_DIR)/$(APP): deiniz.c
+	mkdir -p "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) --target Q9-x86 $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" deiniz.c
+clean:
+	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
+
+[WQP]
+all: $(TARGET_OUTPUT_DIR)/$(APP)
+$(TARGET_OUTPUT_DIR)/$(APP): deiniz.c
+	mkdir -p "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) --target Q9-x86 $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" deiniz.c
+clean:
+	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
+
+[QQP]
+all: $(TARGET_OUTPUT_DIR)/$(APP)
+$(TARGET_OUTPUT_DIR)/$(APP): deiniz.c
+	mkdir -p "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) --target Q9-x86 $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" deiniz.c
+clean:
+	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
+
+[PQP]
+all: $(TARGET_OUTPUT_DIR)/$(APP)
+$(TARGET_OUTPUT_DIR)/$(APP): deiniz.c
+	mkdir -p "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) --target Q9-x86 $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" deiniz.c
+clean:
+	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"

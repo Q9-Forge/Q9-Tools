@@ -1,0 +1,63 @@
+# Build kr2iso with the host compiler selected by qmake.conf.
+[global]
+TOOLCHAIN_FILE = ../../../Q9-QCC/Q9-Make/toolchains/qmake.conf
+PROGRAM = kr2iso
+SOURCE = kr2iso.c
+
+check-sdk:
+	test -n "$(Q9SDK)" || { echo "Set Q9SDK to the SDK root first" >&2; exit 2; }
+	test -d "$(Q9SDK)" || { echo "Q9SDK directory does not exist: $(Q9SDK)" >&2; exit 2; }
+
+[ACA]
+all: macCla
+macCla: $(HOST_OUTPUT_DIR)/$(PROGRAM)
+$(HOST_OUTPUT_DIR)/$(PROGRAM): check-sdk $(SOURCE) q9makefile
+	mkdir -p "$(HOST_OUTPUT_DIR)" && $(HOST_CC) $(HOST_CFLAGS) -O2 -Wall -Wextra -o "$(HOST_OUTPUT_DIR)/$(PROGRAM)" "$(SOURCE)"
+clean:
+	rm -f "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
+
+[ACI]
+all: macX64
+macX64: $(HOST_OUTPUT_DIR)/$(PROGRAM)
+$(HOST_OUTPUT_DIR)/$(PROGRAM): check-sdk $(SOURCE) q9makefile
+	mkdir -p "$(HOST_OUTPUT_DIR)" && $(HOST_CC) $(HOST_CFLAGS) -O2 -Wall -Wextra -o "$(HOST_OUTPUT_DIR)/$(PROGRAM)" "$(SOURCE)"
+clean:
+	rm -f "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
+
+[ICI]
+all: $(HOST_OUTPUT_DIR)/$(PROGRAM)
+$(HOST_OUTPUT_DIR)/$(PROGRAM): check-sdk $(SOURCE) q9makefile
+	mkdir -p "$(HOST_OUTPUT_DIR)" && $(HOST_CC) $(HOST_CFLAGS) -O2 -Wall -Wextra -o "$(HOST_OUTPUT_DIR)/$(PROGRAM)" "$(SOURCE)"
+clean:
+	rm -f "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
+
+[LGL]
+all: linux
+linux: $(HOST_OUTPUT_DIR)/$(PROGRAM)
+$(HOST_OUTPUT_DIR)/$(PROGRAM): check-sdk $(SOURCE) q9makefile
+	mkdir -p "$(HOST_OUTPUT_DIR)" && $(HOST_CC) $(HOST_CFLAGS) -O2 -Wall -Wextra -o "$(HOST_OUTPUT_DIR)/$(PROGRAM)" "$(SOURCE)"
+clean:
+	rm -f "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
+
+[RGR]
+all: $(HOST_OUTPUT_DIR)/$(PROGRAM)
+$(HOST_OUTPUT_DIR)/$(PROGRAM): check-sdk $(SOURCE) q9makefile
+	mkdir -p "$(HOST_OUTPUT_DIR)" && $(HOST_CC) $(HOST_CFLAGS) -O2 -Wall -Wextra -o "$(HOST_OUTPUT_DIR)/$(PROGRAM)" "$(SOURCE)"
+clean:
+	rm -f "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
+
+[R32]
+all: $(HOST_OUTPUT_DIR)/$(PROGRAM)
+$(HOST_OUTPUT_DIR)/$(PROGRAM): check-sdk $(SOURCE) q9makefile
+	mkdir -p "$(HOST_OUTPUT_DIR)" && $(HOST_CC) $(HOST_CFLAGS) -O2 -Wall -Wextra -o "$(HOST_OUTPUT_DIR)/$(PROGRAM)" "$(SOURCE)"
+clean:
+	rm -f "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
+
+[WCW]
+all: windows
+windows: $(HOST_OUTPUT_DIR)/$(PROGRAM).exe
+$(HOST_OUTPUT_DIR)/$(PROGRAM).exe: $(SOURCE) q9makefile
+	if not exist "$(HOST_OUTPUT_DIR)" mkdir "$(HOST_OUTPUT_DIR)"
+	$(HOST_CC) $(HOST_CFLAGS) -O2 -Wall -Wextra -o "$(HOST_OUTPUT_DIR)/$(PROGRAM).exe" "$(SOURCE)"
+clean:
+	if exist "$(HOST_OUTPUT_DIR)\$(PROGRAM).exe" del "$(HOST_OUTPUT_DIR)\$(PROGRAM).exe"

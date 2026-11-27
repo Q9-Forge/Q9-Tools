@@ -1,0 +1,56 @@
+*--------------------------------------------------------------------------------------------------
+* File:        q9_gblkmp.a
+*
+* Description: C callable wrapper for the system call F$GBlkMp (get free memory block map),
+*              used by mfree.
+* Owner:       afoe / cla
+* Version:     0.12
+*
+* This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
+*
+* Edition History
+*---------+-----+--------------------------------------------------------------------------+------
+* Date    | Ver.| Description                                                              | By
+*---------+-----+--------------------------------------------------------------------------+------
+* 26-08-04| 0.10| Initial version                                                          | cla
+* 26-11-25| 0.11| File and function headers, comments in English                           | cla
+* 26-11-26| 0.12| Fix error branch: do not pop stack twice, return error code from d1.w    | gud
+*---------+-----+--------------------------------------------------------------------------+------
+
+ nam q9_gblkmp
+ ttl Q9 wrapper for F$GBlkMp
+
+ psect q9_gblkmp,0,0,0,0,0
+
+*--------------------------------------------------------------------------------------------------
+* Function:    q9_gblkmp
+* Description: Copy the free memory block map of the system into user memory.
+*              C prototype: error_code q9_gblkmp(void *buffer, struct q9_gblkmp_info *info)
+*              F$GBlkMp gets a0 = buffer, d1 = buffer size (1024 bytes) and returns
+*              d0-d3 = minimum block size, fragments, total RAM, free RAM, stored in *info.
+* Parameter:   void *buffer (d0)                       receives (address, size) pairs
+*              struct q9_gblkmp_info *info (d1)        receives the summary values
+* Return:      error_code (d0)                         0 on success
+*--------------------------------------------------------------------------------------------------
+q9_gblkmp:
+ move.l  d0,a0
+ move.l  d1,a1
+ move.l  #1024,d1
+ move.l  a1,-(sp)
+ trap    #0
+ dc.w    $0019
+ movea.l (sp)+,a1
+ bcs    q9_gblkmp_error
+ move.l  d0,(a1)
+ move.l  d1,4(a1)
+ move.l  d2,8(a1)
+ move.l  d3,12(a1)
+ moveq  #0,d0
+ rts
+
+q9_gblkmp_error:
+ moveq   #0,d0
+ move.w  d1,d0
+ rts
+
+ endsect

@@ -1,0 +1,116 @@
+# Q9-Tools build entry point. Select a profile with qmake -P <profile>.
+[global]
+TOOLCHAIN_FILE = ../Q9-QCC/Q9-Make/toolchains/qmake.conf
+
+help:
+	echo "\nqmake: Q9-Tools - host utilities and Q9 system/network tools"
+	echo "  Host tools (LANGUAGE: iso2kr, kr2iso):"
+	echo "    ACA / ACI / LGL / WCW"
+	echo "  Q9/68k target tools (SYSTEM, NETWORK):"
+	echo "    AQQ / LQQ / WQQ    (cross-build with QCC on macOS, Linux, Windows)"
+	echo "    QQQ                (native build on Q9/68k with QCC)"
+	echo "    QMQ                (native build on Q9/68k with CC)"
+	echo "    AXQ / WXQ          (cross-build with external 68k compiler)"
+	echo "  Q9/x86 target tools (SYSTEM, NETWORK):"
+	echo "    AQP / LQP / WQP    (cross-build with QCC on macOS, Linux, Windows)"
+	echo "    PQP                (native build on Q9/x86 with QCC)"
+	echo "  Targets: all, clean\n"
+
+[ACA]
+SUBDIRS = LANGUAGE
+all: macCla
+macCla:
+clean:
+
+[ACI]
+SUBDIRS = LANGUAGE
+all: macX64
+macX64:
+clean:
+
+[LGL]
+SUBDIRS = LANGUAGE
+all:
+clean:
+
+[WCW]
+SUBDIRS = LANGUAGE
+all:
+clean:
+
+[AQQ]
+TARGET_OUTPUT_DIR = $(Q9SDK)/Q9/68K/CMDS_BY/AQQ
+EXPORT = TARGET_OUTPUT_DIR
+SUBDIRS = SYSTEM NETWORK
+all:
+clean:
+
+[LQQ]
+TARGET_OUTPUT_DIR = $(Q9SDK)/Q9/68K/CMDS_BY/LQQ
+EXPORT = TARGET_OUTPUT_DIR
+SUBDIRS = SYSTEM NETWORK
+all:
+clean:
+
+[WQQ]
+TARGET_OUTPUT_DIR = $(Q9SDK)/Q9/68K/CMDS_BY/WQQ
+EXPORT = TARGET_OUTPUT_DIR
+SUBDIRS = SYSTEM NETWORK
+all:
+clean:
+
+[QQQ]
+TARGET_OUTPUT_DIR = /dd/CMDS_QCC
+EXPORT = TARGET_OUTPUT_DIR
+SUBDIRS = SYSTEM NETWORK
+all:
+clean:
+
+[QMQ]
+TARGET_OUTPUT_DIR = /dd/CMDS_CC
+EXPORT = TARGET_OUTPUT_DIR
+SUBDIRS = SYSTEM NETWORK
+all:
+clean:
+
+[AXQ]
+TARGET_OUTPUT_DIR = $(Q9SDK)/Q9/68K/CMDS_BY/AXQ
+EXPORT = TARGET_OUTPUT_DIR
+SUBDIRS = SYSTEM NETWORK
+all:
+clean:
+
+[WXQ]
+TARGET_OUTPUT_DIR = $(Q9SDK)/Q9/68K/CMDS_BY/WXQ
+EXPORT = TARGET_OUTPUT_DIR
+SUBDIRS = SYSTEM NETWORK
+all:
+clean:
+
+[AQP]
+TARGET_OUTPUT_DIR = $(Q9SDK)/Q9/X86/CMDS_BY/AQP
+EXPORT = TARGET_OUTPUT_DIR
+SUBDIRS = SYSTEM NETWORK
+all:
+clean:
+
+[LQP]
+TARGET_OUTPUT_DIR = $(Q9SDK)/Q9/X86/CMDS_BY/LQP
+EXPORT = TARGET_OUTPUT_DIR
+SUBDIRS = SYSTEM NETWORK
+all:
+clean:
+
+[WQP]
+TARGET_OUTPUT_DIR = $(Q9SDK)/Q9/X86/CMDS_BY/WQP
+EXPORT = TARGET_OUTPUT_DIR
+SUBDIRS = SYSTEM NETWORK
+all:
+clean:
+
+[PQP]
+TARGET_OUTPUT_DIR = /dd/CMDS_QCC
+EXPORT = TARGET_OUTPUT_DIR
+SUBDIRS = SYSTEM NETWORK
+all:
+clean:

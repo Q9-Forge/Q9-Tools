@@ -1,0 +1,113 @@
+(* iso2kr parser sketch
+ *
+ * Scope: recognize C function definitions and declarations that may need
+ * conversion to the K&R compiler dialect. This is not a grammar for all
+ * C expressions or statements. Ordinary source text is copied unchanged.
+ *
+ * Lexer contract:
+ *   - comments, string literals, character literals and preprocessing lines
+ *     are indivisible tokens (or copied as trivia);
+ *   - punctuation tokens are separate: ( ) [ ] { } , ; * ...;
+ *   - identifiers and numbers are indivisible tokens;
+ *   - line splicing is handled before recognizing preprocessing lines.
+ *
+ * The notation follows qcc.ebnf conventions. Semantic predicates and actions
+ * below are explanatory pseudocode, not EBNF terminals.
+ *)
+
+translationUnit = { topLevelItem } .
+
+(* The scanner tests a possible external declaration at file scope. On a
+ * failed candidate it copies one token and resumes scanning; it does not need
+ * to parse expressions or statements in ordinary code. *)
+topLevelItem = preprocessingLine
+             | comment
+             | functionDefinition
+             | ordinaryToken .
+
+functionDefinition = declarationSpecifiers declarator
+                     [ oldStyleDeclarationList ] compoundBody .
+
+(* ANSI/C89 parameter list. The parser records each parameter's source span
+ * and declared name so an action can emit `name1, name2` plus K&R
+ * declarations. Abstract declarators are allowed for prototype-only
+ * parameters, but a definition parameter must have a usable name. *)
+parameterTypeList = parameterList [ "," "..." ] .
+parameterList = parameterDeclaration { "," parameterDeclaration } .
+parameterDeclaration = declarationSpecifiers
+                       [ declarator | abstractDeclarator ] .
+
+(* K&R input form, useful for recognizing already-converted definitions. *)
+oldStyleIdentifierList = identifier { "," identifier } .
+oldStyleDeclarationList = oldStyleParameterDeclaration
+                          { oldStyleParameterDeclaration } .
+oldStyleParameterDeclaration = declarationSpecifiers
+                               initDeclaratorList ";" .
+
+(* A declarator is parsed only far enough to know whether its outer type is
+ * a function. Preserve the original token ranges for all unmodified text. *)
+declarator = [ pointer ] directDeclarator .
+pointer = "*" { typeQualifier } [ pointer ] .
+directDeclarator = identifier { declaratorSuffix }
+                 | "(" declarator ")" { declaratorSuffix } .
+declaratorSuffix = "[" [ assignmentExpression ] "]"
+                 | "(" [ parameterTypeList | oldStyleIdentifierList ] ")" .
+
+abstractDeclarator = [ pointer ] [ directAbstractDeclarator ] .
+directAbstractDeclarator = "(" abstractDeclarator ")"
+                           { abstractDeclaratorSuffix } .
+abstractDeclaratorSuffix = "[" [ assignmentExpression ] "]"
+                          | "(" [ parameterTypeList ] ")" .
+
+declarationSpecifiers = ( storageClassSpecifier | typeSpecifier
+                        | typeQualifier | functionSpecifier )
+                        { storageClassSpecifier | typeSpecifier
+                        | typeQualifier | functionSpecifier } .
+typeSpecifier = "void" | "char" | "short" | "int" | "long"
+              | "float" | "double" | "signed" | "unsigned"
+              | "struct" [ identifier ] [ structBody ]
+              | "union" [ identifier ] [ structBody ]
+              | "enum" [ identifier ] [ enumBody ]
+              | typedefName .
+typeQualifier = "const" | "volatile" .
+storageClassSpecifier = "typedef" | "extern" | "static"
+                      | "auto" | "register" .
+functionSpecifier = "inline" .
+
+initDeclaratorList = initDeclarator { "," initDeclarator } .
+initDeclarator = declarator [ "=" initializer ] .
+
+(* The body scanner balances braces. Parentheses and brackets inside the body
+ * do not affect the brace depth; comments and literals are opaque tokens, so
+ * braces inside them do not affect it either. *)
+compoundBody = "{" { bodyItem } "}" .
+bodyItem = compoundBody | comment | stringLiteral | characterLiteral
+         | preprocessingLine | ordinaryToken .
+
+(* Lexical token classes supplied by the scanner. *)
+identifier = ? C identifier token ? .
+typedefName = ? identifier known as a typedef in the current scope ? .
+comment = ? C comment token ? .
+stringLiteral = ? string-literal token ? .
+characterLiteral = ? character-constant token ? .
+preprocessingLine = ? logical line whose first non-space token is # ? .
+ordinaryToken = ? any token not consumed by a successful candidate ? .
+
+(* Required semantic checks/actions:
+ *
+ * 1. At file scope, only accept a candidate when the function declarator is
+ *    followed by a body, or by old-style parameter declarations and then a
+ *    body. A following `;` is a declaration, not a definition.
+ * 2. For an ANSI definition, emit the function's identifier list, followed
+ *    by parameter declarations derived from each parsed parameter.
+ * 3. For an old-style compiler declaration/prototype, the output policy must
+ *    be explicit: e.g. retain a non-prototype `f()` declaration where the
+ *    original prototype was `f(type, ...)`.
+ * 4. Keep comments and source spans attached to copied text where possible.
+ * 5. Do not guess on unsupported declarators; copy the candidate unchanged
+ *    and report its file and line.
+ *
+ * C caveats: `typedefName` requires a small symbol table. Preprocessor
+ * branches can declare typedefs, so the lexer/parser must either follow the
+ * selected build configuration or treat conditional groups conservatively.
+ *)

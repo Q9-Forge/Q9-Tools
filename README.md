@@ -1,0 +1,30 @@
+# Q9-Tools
+
+Q9-Tools contains system, network and language utilities for the Q9-System.
+
+The tools are grouped by purpose:
+
+- `SYSTEM/` — system and file commands (`dir`, `copy`, `procs`, ...)
+- `NETWORK/` — network utilities and services (`ping`, `telnet`, `rpcinfo`, ...)
+- `LANGUAGE/` — host-side source converters (`iso2kr`, `kr2iso`)
+
+Each tool has its own directory inside its group, for example `SYSTEM/dir/`,
+holding its source, its `Makefile`, its `q9makefile` and, where present, a
+README. Each group has a `q9makefile` that lists its tools; the top-level
+`q9makefile` builds the groups. Status notes for the system and network tools
+are in [`docs/`](docs/).
+
+Build with `qmake` from this directory, for example `qmake all` for the target
+system and network tools or `qmake macCla` for the host tools; `qmake` alone
+lists the targets. The output directory is set once in the top-level
+`q9makefile` and handed to every tool with `EXPORT`; the tool directories do
+not set it. `EXPORT` needs a `qmake` that supports it.
+
+The collection is under active development.
+
+## License
+
+Q9-Tools is licensed under the [MIT License](LICENSE), except for
+[`LANGUAGE/iso2kr/iso2kr.c`](LANGUAGE/iso2kr/iso2kr.c) (`ansi2knr` by L. Peter
+Deutsch, Aladdin Enterprises), which is distributed under the GNU General
+Public License (GPL) as stated in its file header.

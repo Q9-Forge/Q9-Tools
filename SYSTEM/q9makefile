@@ -1,0 +1,78 @@
+# Q9 system and file utilities.
+[global]
+TOOLCHAIN_FILE = ../../Q9-QCC/Q9-Make/toolchains/qmake.conf
+
+[AQQ]
+SUBDIRS = attr binex break build chown cmp copy count date dcheck deiniz del deldir devs dir dump echo events fixmod free grep help hostname ident iniz link list load makdir mbr mdir mfree mv paths pd pr printenv procs qid qsort rename save setime sleep tee touch tr unlink what
+all:
+clean:
+
+[IQQ]
+SUBDIRS = attr binex break build chown cmp copy count date dcheck deiniz del deldir devs dir dump echo events fixmod free grep help hostname ident iniz link list load makdir mbr mdir mfree mv paths pd pr printenv procs qid qsort rename save setime sleep tee touch tr unlink what
+all:
+clean:
+
+[LQQ]
+SUBDIRS = attr binex break build chown cmp copy count date dcheck deiniz del deldir devs dir dump echo events fixmod free grep help hostname ident iniz link list load makdir mbr mdir mfree mv paths pd pr printenv procs qid qsort rename save setime sleep tee touch tr unlink what
+all:
+clean:
+
+[RQQ]
+SUBDIRS = attr binex break build chown cmp copy count date dcheck deiniz del deldir devs dir dump echo events fixmod free grep help hostname ident iniz link list load makdir mbr mdir mfree mv paths pd pr printenv procs qid qsort rename save setime sleep tee touch tr unlink what
+all:
+clean:
+
+[WQQ]
+SUBDIRS = attr binex break build chown cmp copy count date dcheck deiniz del deldir devs dir dump echo events fixmod free grep help hostname ident iniz link list load makdir mbr mdir mfree mv paths pd pr printenv procs qid qsort rename save setime sleep tee touch tr unlink what
+all:
+clean:
+
+[QQQ]
+SUBDIRS = attr binex break build chown cmp copy count date dcheck deiniz del deldir devs dir dump echo events fixmod free grep help hostname ident iniz link list load makdir mbr mdir mfree mv paths pd pr printenv procs qid qsort rename save setime sleep tee touch tr unlink what
+all:
+clean:
+
+[QMQ]
+SUBDIRS = attr binex break build chown cmp copy count date dcheck deiniz del deldir devs dir dump echo events fixmod free grep help hostname ident iniz link list load makdir mbr mdir mfree mv paths pd pr printenv procs qid qsort rename save setime sleep tee touch tr unlink what
+all:
+clean:
+
+[AXQ]
+SUBDIRS = attr binex break build chown cmp copy count date dcheck deiniz del deldir devs dir dump echo events fixmod free grep help hostname ident iniz link list load makdir mbr mdir mfree mv paths pd pr printenv procs qid qsort rename save setime sleep tee touch tr unlink what
+all:
+clean:
+
+[LXQ]
+SUBDIRS = attr binex break build chown cmp copy count date dcheck deiniz del deldir devs dir dump echo events fixmod free grep help hostname ident iniz link list load makdir mbr mdir mfree mv paths pd pr printenv procs qid qsort rename save setime sleep tee touch tr unlink what
+all:
+clean:
+
+[WXQ]
+SUBDIRS = attr binex break build chown cmp copy count date dcheck deiniz del deldir devs dir dump echo events fixmod free grep help hostname ident iniz link list load makdir mbr mdir mfree mv paths pd pr printenv procs qid qsort rename save setime sleep tee touch tr unlink what
+all:
+clean:
+
+[AQP]
+SUBDIRS = attr binex break build chown cmp copy count date dcheck deiniz del deldir devs dir dump echo events fixmod free grep help hostname ident iniz link list load makdir mbr mdir mfree mv paths pd pr printenv procs qid qsort rename save setime sleep tee touch tr unlink what
+all:
+clean:
+
+[LQP]
+SUBDIRS = attr binex break build chown cmp copy count date dcheck deiniz del deldir devs dir dump echo events fixmod free grep help hostname ident iniz link list load makdir mbr mdir mfree mv paths pd pr printenv procs qid qsort rename save setime sleep tee touch tr unlink what
+all:
+clean:
+
+[WQP]
+SUBDIRS = attr binex break build chown cmp copy count date dcheck deiniz del deldir devs dir dump echo events fixmod free grep help hostname ident iniz link list load makdir mbr mdir mfree mv paths pd pr printenv procs qid qsort rename save setime sleep tee touch tr unlink what
+all:
+clean:
+
+[QQP]
+SUBDIRS = attr binex break build chown cmp copy count date dcheck deiniz del deldir devs dir dump echo events fixmod free grep help hostname ident iniz link list load makdir mbr mdir mfree mv paths pd pr printenv procs qid qsort rename save setime sleep tee touch tr unlink what
+all:
+clean:
+
+[PQP]
+SUBDIRS = attr binex break build chown cmp copy count date dcheck deiniz del deldir devs dir dump echo events fixmod free grep help hostname ident iniz link list load makdir mbr mdir mfree mv paths pd pr printenv procs qid qsort rename save setime sleep tee touch tr unlink what
+all:
+clean:
