@@ -1,0 +1,376 @@
+ nam mp3play
+ ttl Q9 MP3/WAV/FLAC-Player fuer den VS1053b (/mp3)
+
+*****************************************************************************
+* mp3play - spielt MP3-, WAV- und FLAC-Dateien ueber den VS1053b-Treiber /mp3.
+*
+* Aufruf:  mp3play <datei>        Abbruch mit ^C
+*
+* Die Datei wird in 2-KB-Bloecken gelesen und mit SS.DatBlk in den Daten-
+* strom des Chips geschrieben; der Treiber wartet dabei auf DREQ, das Tempo
+* gibt also der Decoder vor. Ab dem vierten Block wird das Format gemeldet,
+* sobald SCI_AUDATA die Abtastrate zeigt (bei FLAC erst nach den Metadaten,
+* z.B. einem Coverbild): SCI_HDAT1 "ve" = WAV, "fL" = FLAC, sonst MP3;
+* SCI_AUDATA Abtastrate, Bit 0 Stereo. Am Dateiende folgen wie beim echten
+* Chip 2052 Fuellbytes (0), dann klingen die letzten Frames aus (FLAC: bis
+* zu zwei Frames im Chip) und SM_CANCEL beendet den Datenstrom; gemeldet
+* wird die gespielte Zeit aus SCI_DECODE_TIME.
+*
+* Edition History
+*  #   date     comments                                                   by
+* -- -------- ------------------------------------------------------------ ---
+* 01 26-11-28 Erstausgabe                                                    Ada
+* 02 26-11-28 Parameter enden mit 0 (nicht nur CR): Aufruf ohne Datei      Ada
+*    zeigt jetzt die Aufrufhilfe
+* 03 26-11-29 FLAC; Format erst melden, wenn die Abtastrate bekannt ist;   Ada
+*    250 ms statt 100 ms Ausklingen vor SM_CANCEL
+* 04 26-11-29 nach Q9-Tools/MEDIA umgezogen; meldet Fehler jetzt             Ada
+*    selbst auf der Fehlerausgabe (vorher nur der Exit-Code)
+*****************************************************************************
+
+Edition equ 4
+Typ_Lang set (Prgrm<<8)+Objct
+Attr_Rev set (ReEnt<<8)+0
+
+ psect mp3play,Typ_Lang,Attr_Rev,Edition,2048,Start
+
+ use <oskdefs.d>
+
+SS.RegRd equ $100 GetStt: SCI-Register D2.b nach (D4.l), ein Wort
+SS.RegWr equ $101 SetStt: SCI-Register D2.b = D3.w
+SS.DatBlk equ $1102 SetStt: D2.w Bytes ab D4.l in den Datenstrom
+
+SCI_MODE equ 0
+SCI_DTIME equ 4
+SCI_AUDATA equ 5
+SCI_HDAT1 equ 9
+MODE_CANCEL equ $0808 SM_SDINEW + SM_CANCEL
+
+BLKSIZE equ 2048
+FILLSIZE equ 2052
+
+ vsect
+InPath ds.w 1 Pfad zur Datei
+DevPath ds.w 1 Pfad zu /mp3
+Word ds.w 1 Ergebnis von SS.RegRd
+Blocks ds.w 1 geschriebene Bloecke
+Stop ds.b 1 1 = ^C/^E
+Shown ds.b 1 1 = Format gemeldet
+Line ds.b 80 Ausgabezeile
+Buf ds.b FILLSIZE Datenblock
+ ends
+
+ pag
+********************
+* Start
+*
+Start:
+ lea.l Icpt(pc),a0
+ OS9 F$Icpt
+ clr.b Stop(a6)
+ clr.b Shown(a6)
+ clr.w Blocks(a6)
+
+ bsr SkipSp
+ tst.b (a5) kein Dateiname? (Parameter enden mit 0 oder CR)
+ beq Usage
+ cmpi.b #C$CR,(a5)
+ beq Usage
+ movea.l a5,a0 Datei oeffnen
+ moveq.l #Read_,d0
+ OS9 I$Open
+ bcs FileErr
+ move.w d0,InPath(a6)
+ lea.l DevName(pc),a0 /mp3 oeffnen
+ moveq.l #Write_,d0
+ OS9 I$Open
+ bcs DevErr
+ move.w d0,DevPath(a6)
+ moveq.l #SCI_DTIME,d2 Spielzeit auf 0 ("zweimal 0 schreiben")
+ moveq.l #0,d3
+ bsr SciWr
+ bsr SciWr
+
+ pag
+********************
+* Datei blockweise in den Chip
+*
+Loop move.w InPath(a6),d0
+ lea.l Buf(a6),a0
+ move.l #BLKSIZE,d1
+ OS9 I$Read
+ bcs.s Loop50 Dateiende (oder Lesefehler)
+ move.w d1,d2
+ bsr SendBlk
+ bcs.s Loop40 Signal beim Warten auf DREQ
+ tst.b Stop(a6)
+ bne Stopped
+ addq.w #1,Blocks(a6)
+ tst.b Shown(a6) Format schon gemeldet?
+ bne.s Loop
+ cmpi.w #4,Blocks(a6) fruehestens nach vier Bloecken
+ blo.s Loop
+ moveq.l #SCI_AUDATA,d2 Abtastrate schon bekannt?
+ bsr SciRd
+ tst.w Word(a6)
+ beq.s Loop
+ move.b #1,Shown(a6)
+ bsr Info
+ bra.s Loop
+
+Loop40 tst.b Stop(a6) ^C?
+ bne Stopped
+ bra Error
+
+Loop50 cmpi.w #E$EOF,d1
+ bne Error
+
+* Ende: Fuellbytes, ausklingen, SM_CANCEL
+ lea.l Buf(a6),a0
+ move.w #FILLSIZE-1,d0
+Fill10 clr.b (a0)+
+ dbra d0,Fill10
+ move.w #FILLSIZE,d2
+ bsr SendBlk
+ bcs.s Loop40
+ moveq.l #25,d0 letzte Frames klingen aus
+ OS9 F$Sleep
+ moveq.l #SCI_DTIME,d2 Spielzeit holen
+ bsr SciRd
+ moveq.l #SCI_MODE,d2
+ move.w #MODE_CANCEL,d3
+ bsr SciWr
+ bsr Close
+ lea.l Line(a6),a1
+ lea.l EndMsg(pc),a0
+ bsr PutStr
+ moveq.l #0,d0
+ move.w Word(a6),d0
+ bsr PutNum
+ lea.l SecMsg(pc),a0
+ bsr PutStr
+ bsr PutLine
+ moveq.l #0,d1
+ OS9 F$Exit
+
+Stopped moveq.l #SCI_MODE,d2
+ move.w #MODE_CANCEL,d3
+ bsr SciWr
+ bsr Close
+ lea.l StopMsg(pc),a0
+ bsr Print
+ moveq.l #0,d1
+ OS9 F$Exit
+
+Usage lea.l UseMsg(pc),a0
+ bsr Print
+ moveq.l #0,d1
+ OS9 F$Exit
+
+ pag
+********************
+* Fehler: Meldung auf die Fehlerausgabe, dann Ende mit dem Fehlercode
+*
+* FileErr: Datei aus den Parametern (a5) nicht zu oeffnen, d1.w = Fehlercode
+* DevErr:  Geraet DevName nicht zu oeffnen, d1.w = Fehlercode
+* OpenErr: a0 = Name (endet mit 0, CR oder Leerzeichen), d1.w = Fehlercode
+*          "mp3play: kann <name> nicht oeffnen - Fehler #000:216"
+* Error:   d1.w = Fehlercode
+*          "mp3play: Fehler #000:216"
+*
+ERRLEN equ 120 Zeilenpuffer auf dem Stapel
+ERRNAME equ 60 hoechstens so viele Zeichen des Namens
+
+FileErr movea.l a5,a0
+ bra OpenErr
+DevErr lea.l DevName(pc),a0
+OpenErr movea.l a0,a2 Name
+ move.w d1,d7 Fehlercode
+ lea.l -ERRLEN(a7),a7 Zeilenpuffer
+ movea.l a7,a1
+ lea.l ErrPre(pc),a0
+ bsr PutStr
+ lea.l CantMsg(pc),a0
+ bsr PutStr
+ moveq.l #ERRNAME-1,d2
+OpenE10 move.b (a2)+,d0
+ cmpi.b #$20,d0 0, CR oder Leerzeichen beenden den Namen
+ bls.s OpenE20
+ move.b d0,(a1)+
+ dbra d2,OpenE10
+OpenE20 lea.l NotOpMsg(pc),a0
+ bsr PutStr
+ bra ErrNum
+
+Error move.w d1,d7 Fehlercode
+ lea.l -ERRLEN(a7),a7 Zeilenpuffer
+ movea.l a7,a1
+ lea.l ErrPre(pc),a0
+ bsr PutStr
+ErrNum lea.l ErrMsg(pc),a0
+ bsr PutStr
+ move.w d7,d0 Gruppe
+ lsr.w #8,d0
+ bsr Dec3
+ move.b #$3A,(a1)+ ":"
+ move.w d7,d0 Nummer
+ bsr Dec3
+ move.b #C$CR,(a1)+
+ moveq.l #2,d0 Fehlerausgabe
+ movea.l a7,a0
+ moveq.l #ERRLEN,d1
+ OS9 I$WritLn
+ moveq.l #0,d1
+ move.w d7,d1
+ OS9 F$Exit
+
+* Dec3: d0.b dreistellig dezimal nach (a1)+
+Dec3 andi.l #$FF,d0
+ divu.w #100,d0
+ addi.b #$30,d0
+ move.b d0,(a1)+
+ clr.w d0
+ swap d0
+ divu.w #10,d0
+ addi.b #$30,d0
+ move.b d0,(a1)+
+ swap d0
+ addi.b #$30,d0
+ move.b d0,(a1)+
+ rts
+
+ pag
+********************
+* Unterprogramme
+*
+
+* SendBlk: d2.w Bytes aus Buf mit SS.DatBlk schreiben (carry = Fehler/Signal)
+SendBlk move.w DevPath(a6),d0
+ move.w #SS.DatBlk,d1
+ lea.l Buf(a6),a0
+ move.l a0,d4
+ OS9 I$SetStt
+ rts
+
+* SciWr: SCI-Register d2 = d3.w
+SciWr move.w DevPath(a6),d0
+ move.w #SS.RegWr,d1
+ OS9 I$SetStt
+ rts
+
+* SciRd: SCI-Register d2 nach Word(a6)
+SciRd move.w DevPath(a6),d0
+ move.w #SS.RegRd,d1
+ lea.l Word(a6),a0
+ move.l a0,d4
+ OS9 I$GetStt
+ rts
+
+* Close: beide Pfade schliessen
+Close move.w DevPath(a6),d0
+ OS9 I$Close
+ move.w InPath(a6),d0
+ OS9 I$Close
+ rts
+
+* Info: "mp3play: MP3 44100 Hz Stereo"
+Info lea.l Line(a6),a1
+ lea.l PreMsg(pc),a0
+ bsr PutStr
+ moveq.l #SCI_HDAT1,d2
+ bsr SciRd
+ lea.l WavMsg(pc),a0
+ cmpi.w #$7665,Word(a6) "ve" = WAV
+ beq.s Info10
+ lea.l FlacMsg(pc),a0
+ cmpi.w #$664C,Word(a6) "fL" = FLAC
+ beq.s Info10
+ lea.l Mp3Msg(pc),a0
+Info10 bsr PutStr
+ moveq.l #SCI_AUDATA,d2
+ bsr SciRd
+ moveq.l #0,d0
+ move.w Word(a6),d0
+ andi.w #$FFFE,d0 Abtastrate
+ bsr PutNum
+ lea.l HzMsg(pc),a0
+ bsr PutStr
+ lea.l MonoMsg(pc),a0
+ btst.b #0,Word+1(a6) Bit 0: Stereo
+ beq.s Info20
+ lea.l StMsg(pc),a0
+Info20 bsr PutStr
+* weiter in PutLine
+
+* PutLine: CR anhaengen, Line ausgeben
+PutLine move.b #C$CR,(a1)+
+ lea.l Line(a6),a0
+* Print: Zeile ab (a0) auf die Standardausgabe
+Print moveq.l #1,d0
+ moveq.l #80,d1
+ OS9 I$WritLn
+ rts
+
+* PutStr: Zeichenkette (a0), mit 0 beendet, nach (a1)+
+PutStr move.b (a0)+,d0
+ beq.s PutStr10
+ move.b d0,(a1)+
+ bra.s PutStr
+PutStr10 rts
+
+* PutNum: d0.l (< 655360) dezimal nach (a1)+
+PutNum movem.l d0-d2,-(a7)
+ moveq.l #0,d2
+PutNum10 divu.w #10,d0
+ swap d0
+ move.w d0,-(a7) Ziffer
+ clr.w d0
+ swap d0
+ addq.w #1,d2
+ tst.l d0
+ bne.s PutNum10
+PutNum20 move.w (a7)+,d1
+ addi.b #$30,d1
+ move.b d1,(a1)+
+ subq.w #1,d2
+ bne.s PutNum20
+ movem.l (a7)+,d0-d2
+ rts
+
+* SkipSp: Leerzeichen in den Parametern ueberspringen
+SkipSp cmpi.b #$20,(a5)
+ bne.s SkipSp10
+ addq.l #1,a5
+ bra.s SkipSp
+SkipSp10 rts
+
+* Icpt: jedes Signal (^C, ^E) bricht ab
+Icpt move.b #1,Stop(a6)
+ OS9 F$RTE
+
+ pag
+********************
+* Daten
+*
+DevName dc.b "/mp3",0
+PreMsg dc.b "mp3play: ",0
+Mp3Msg dc.b "MP3 ",0
+WavMsg dc.b "WAV ",0
+FlacMsg dc.b "FLAC ",0
+HzMsg dc.b " Hz ",0
+StMsg dc.b "Stereo",0
+MonoMsg dc.b "Mono",0
+EndMsg dc.b "mp3play: Ende nach ",0
+SecMsg dc.b " s",0
+StopMsg dc.b "mp3play: abgebrochen",C$CR
+UseMsg dc.b "Aufruf: mp3play <datei.mp3|datei.wav|datei.flac>",C$CR
+ErrPre dc.b "mp3play: ",0
+CantMsg dc.b "kann ",0
+NotOpMsg dc.b " nicht oeffnen - ",0
+ErrMsg dc.b "Fehler #",0
+
+ ends
+
+*****************************************************************************
+* EOF mp3play.a
+*****************************************************************************

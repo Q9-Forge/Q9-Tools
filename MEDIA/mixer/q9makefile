@@ -1,0 +1,19 @@
+# Build mixer for Q9/68k: 68k assembler, assembled and linked with the QCC
+# chain (qr68k, ql68k). The source uses the Microware definitions <oskdefs.d>
+# and links against sys.l from the Microware OS-9 tree in MWOS_ROOT (set by
+# os9-toolchain.sh).
+[global]
+TOOLCHAIN_FILE = ../../../Q9-QCC/Q9-Make/toolchains/qmake.conf
+APP = mixer
+MODULE = mixer
+SOURCE = mixer.a
+
+[AQQ]
+QR68 = $(Q9SDK)/macOS/ARM64/CMDS/qr68k
+QL68 = $(Q9SDK)/macOS/ARM64/CMDS/ql68k
+all: $(TARGET_OUTPUT_DIR)/$(APP)
+$(TARGET_OUTPUT_DIR)/$(APP): mixer.a
+	test -f "$(MWOS_ROOT)/OS9/SRC/DEFS/oskdefs.d" || { echo "$(APP): MWOS_ROOT must point to the Microware OS-9 tree" >&2; exit 1; }
+	mkdir -p build "$(TARGET_OUTPUT_DIR)" && $(QR68) -q -b -u="$(MWOS_ROOT)/OS9/SRC/DEFS" -o=build/$(MODULE).r $(SOURCE) && $(QL68) -l="$(MWOS_ROOT)/OS9/68000/LIB/sys.l" -gu=0.0 build/$(MODULE).r -O="$(TARGET_OUTPUT_DIR)/$(APP)"
+clean:
+	rm -f build/$(MODULE).r "$(TARGET_OUTPUT_DIR)/$(APP)"

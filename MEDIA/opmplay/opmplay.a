@@ -1,0 +1,510 @@
+ nam opmplay
+ ttl Q9 VGM-Player fuer den YM2151 (/snd)
+
+*****************************************************************************
+* opmplay - spielt VGM-Dateien (Video Game Music, das offene Register-Log-
+* Format fuer Soundchips) ueber den YM2151-Treiber /snd.
+*
+* Aufruf:  opmplay <datei.vgm>        Abbruch mit ^C
+*
+* Die Datei wird ganz in den Speicher gelesen (gepackte .vgz-Dateien vorher
+* auf dem Wirt entpacken). Von den VGM-Befehlen werden die YM2151-Schreib-
+* zugriffe (0x54) ausgefuehrt und die Wartezeiten (0x61-0x63, 0x7n, 0x8n)
+* eingehalten; Befehle fuer andere Chips werden uebersprungen.
+*
+* Takt: Timer A des YM2151 laeuft mit 280 Chip-Samples (5,006 ms); der
+* Treiber schickt bei jedem Interrupt ein Signal (SS.TmrSig). Je Signal
+* wachsen die "verfuegbaren" VGM-Samples um 220,77 (gerechnet in
+* Sechzehnteln: 3532). Die Timer-Register $10-$14 gehoeren deshalb dem
+* Player; Schreibzugriffe der Datei darauf werden ausgelassen.
+* Warum nicht feiner: im Emulator schlaeft die Hauptschleife bei
+* untaetiger CPU je etwa 1 ms -- mit einem 1-ms-Timer fielen dabei zwei
+* Ueberlaeufe in dieselbe Runde, und der Player verlor rund 30 % seiner
+* Ticks (gemessen: 36,3 statt 25,3 s). 5 ms ist auch die Groessenordnung
+* der damaligen X68000-Player.
+*
+* Registerpaare werden gesammelt und vor jeder Wartezeit mit einem einzigen
+* SS.RegBlk-Aufruf an den Treiber gegeben.
+*
+* Register im Abspielteil:
+*   a3 = naechster VGM-Befehl, a4 = Dateiende, a1 = Schreibzeiger Paarpuffer
+*   d5 = Paare im Puffer, d6 = Zeitguthaben (VGM-Samples x 16, mit Vorzeichen)
+*   d7 = bereits verrechnete Timer-Signale
+*
+* Edition History
+*  #   date     comments                                                   by
+* -- -------- ------------------------------------------------------------ ---
+* 01 26-11-28 Erstausgabe                                                    Ada
+* 02 26-11-28 Parameter enden mit 0 (nicht nur CR): Aufruf ohne Datei      Ada
+*    zeigt jetzt die Aufrufhilfe
+* 03 26-11-29 nach Q9-Tools/MEDIA umgezogen; meldet Fehler jetzt             Ada
+*    selbst auf der Fehlerausgabe (vorher nur der Exit-Code)
+*****************************************************************************
+
+Edition equ 3
+Typ_Lang set (Prgrm<<8)+Objct
+Attr_Rev set (ReEnt<<8)+0
+
+ psect opmplay,Typ_Lang,Attr_Rev,Edition,2048,Start
+
+ use <oskdefs.d>
+
+SS.RegBlk equ $1100 SetStt: D2.w Paare ab D4.l
+SS.TmrSig equ $1101 SetStt: D2.w Signal je Timer-Interrupt, 0 = aus
+
+TICKSIG equ 200 Signal je Timer-Interrupt
+TIMERNA equ 744 Timer A: 1024-744 = 280 Chip-Samples = 5,006 ms
+TICK16 equ 3532 VGM-Samples (44,1 kHz) je Timer-Signal, mal 16
+MAXPAIRS equ 256 Paare je SS.RegBlk
+
+ vsect
+SndPath ds.w 1 Pfad zu /snd
+Count ds.l 1 empfangene Timer-Signale (Intercept)
+FileBuf ds.l 1 VGM-Datei im Speicher
+FileEnd ds.l 1 Ende der Datei im Speicher
+Stop ds.b 1 1 = Abbruch (^C/^E)
+ ds.b 1
+Pairs ds.b MAXPAIRS*2 gesammelte Registerpaare
+ ends
+
+ pag
+********************
+* Start: Datei lesen, Kopf pruefen, /snd vorbereiten
+*
+* Passed:  (a5) = Parameter, (a6) = Statikspeicher
+*
+Start:
+ lea.l Icpt(pc),a0 Signale abfangen
+ OS9 F$Icpt
+ clr.l Count(a6)
+ clr.b Stop(a6)
+
+ bsr SkipSp
+ tst.b (a5) kein Dateiname? (Parameter enden mit 0 oder CR)
+ beq Usage
+ cmpi.b #C$CR,(a5) kein Dateiname?
+ beq Usage
+
+* Datei ganz einlesen
+ movea.l a5,a0
+ moveq.l #Read_,d0
+ OS9 I$Open
+ bcs FileErr
+ move.w d0,d3 Dateipfad
+ move.w #SS_Size,d1
+ OS9 I$GetStt d2.l = Dateigroesse
+ bcs Error
+ move.l d2,d4
+ move.l d2,d0
+ OS9 F$SRqMem a2 = Speicher
+ bcs Error
+ move.l a2,FileBuf(a6)
+ movea.l a2,a0
+ move.w d3,d0
+ move.l d4,d1
+ OS9 I$Read
+ bcs Error
+ move.l a2,d0
+ add.l d1,d0
+ move.l d0,FileEnd(a6)
+ move.w d3,d0
+ OS9 I$Close
+
+* Kopf: "Vgm ", YM2151-Takt, Datenbeginn
+ movea.l FileBuf(a6),a0
+ cmpi.l #$56676D20,(a0) "Vgm "?
+ bne NotVgm
+ lea.l $30(a0),a0 YM2151-Takt
+ bsr RdLE
+ tst.l d0
+ beq NoOpm
+ movea.l FileBuf(a6),a0
+ addq.l #8,a0 Version
+ bsr RdLE
+ movea.l FileBuf(a6),a3
+ lea.l $40(a3),a3 Daten ab $40 (alte Versionen)
+ cmpi.l #$150,d0
+ blo.s Head10
+ movea.l FileBuf(a6),a0
+ lea.l $34(a0),a0 ab 1.50: Datenoffset relativ zu $34
+ bsr RdLE
+ tst.l d0
+ beq.s Head10
+ movea.l FileBuf(a6),a3
+ lea.l $34(a3),a3
+ adda.l d0,a3
+Head10 movea.l FileEnd(a6),a4
+
+* /snd: Ruhe, Tick-Timer starten, Signal bestellen
+ lea.l DevName(pc),a0
+ moveq.l #Write_,d0
+ OS9 I$Open
+ bcs DevErr
+ move.w d0,SndPath(a6)
+ lea.l InitTab(pc),a0
+ move.l a0,d4
+ move.w #InitN,d2
+ move.w SndPath(a6),d0
+ move.w #SS.RegBlk,d1
+ OS9 I$SetStt
+ bcs Error
+ move.w SndPath(a6),d0
+ move.w #SS.TmrSig,d1
+ move.w #TICKSIG,d2
+ OS9 I$SetStt
+ bcs Error
+
+ lea.l PlayMsg(pc),a0
+ bsr Print
+ moveq.l #0,d5 keine Paare gesammelt
+ lea.l Pairs(a6),a1
+ moveq.l #0,d6 kein Zeitguthaben
+ moveq.l #0,d7 keine Signale verrechnet
+
+ pag
+********************
+* Abspielschleife
+*
+Next tst.b Stop(a6) ^C?
+ bne Stopped
+ cmpa.l a4,a3 Dateiende?
+ bhs EndData
+ moveq.l #0,d0
+ move.b (a3)+,d0 Befehl
+ cmpi.b #$54,d0 YM2151 schreiben
+ beq.s CmdOpm
+ cmpi.b #$61,d0 warten nn nn
+ beq.s CmdW16
+ cmpi.b #$62,d0 warten 1/60 s
+ beq.s CmdW735
+ cmpi.b #$63,d0 warten 1/50 s
+ beq.s CmdW882
+ cmpi.b #$66,d0 Ende der Daten
+ beq EndData
+ cmpi.b #$67,d0 Datenblock
+ beq CmdBlock
+ move.b d0,d1
+ andi.b #$F0,d1
+ cmpi.b #$70,d1 warten n+1
+ beq.s CmdW7x
+ cmpi.b #$80,d1 YM2612-DAC + warten n
+ beq.s CmdW8x
+ bsr OpLen anderer Chip: Operanden ueberspringen
+ tst.w d1
+ bmi BadCmd
+ adda.w d1,a3
+ bra.s Next
+
+CmdOpm move.b (a3)+,d0 Register
+ move.b (a3)+,d1 Wert
+ cmpi.b #$10,d0 Timer-Register gehoeren dem Player
+ beq.s Next
+ cmpi.b #$11,d0
+ beq.s Next
+ cmpi.b #$12,d0
+ beq.s Next
+ cmpi.b #$14,d0
+ beq.s Next
+ move.b d0,(a1)+
+ move.b d1,(a1)+
+ addq.w #1,d5
+ cmpi.w #MAXPAIRS,d5 Puffer voll?
+ blo.s Next
+ bsr Flush
+ bra.s Next
+
+CmdW16 moveq.l #0,d0
+ move.b (a3)+,d0 low byte
+ moveq.l #0,d1
+ move.b (a3)+,d1 high byte
+ lsl.w #8,d1
+ or.w d1,d0
+ bra.s DoWait
+CmdW735 move.l #735,d0
+ bra.s DoWait
+CmdW882 move.l #882,d0
+ bra.s DoWait
+CmdW7x andi.l #$0F,d0
+ addq.l #1,d0
+ bra.s DoWait
+CmdW8x andi.l #$0F,d0
+
+* DoWait: d0.l VGM-Samples warten
+DoWait lsl.l #4,d0
+ sub.l d0,d6 Guthaben verbrauchen
+Wait10 tst.l d6 noch im Plus?
+ bpl Next ..ja: weiter
+ bsr Flush gesammelte Register jetzt schreiben
+ move.l Count(a6),d0
+ sub.l d7,d0 neue Timer-Signale?
+ bne.s Wait20
+ tst.b Stop(a6)
+ bne Stopped
+ moveq.l #0,d0 bis zum naechsten Signal schlafen
+ OS9 F$Sleep
+ bra.s Wait10
+Wait20 add.l d0,d7
+ mulu.w #TICK16,d0
+ add.l d0,d6 Guthaben aufstocken
+ bra.s Wait10
+
+CmdBlock addq.l #2,a3 $66 und Typ
+ movea.l a3,a0
+ bsr RdLE Groesse
+ addq.l #4,a3
+ adda.l d0,a3 Block ueberspringen
+ bra Next
+
+ pag
+********************
+* Ende, Abbruch
+*
+EndData bsr Flush
+ lea.l EndMsg(pc),a2
+ moveq.l #50,d3 Nachklang 0,5 s
+ bra.s Finish
+Stopped lea.l StopMsg(pc),a2
+ moveq.l #0,d3
+
+Finish move.w SndPath(a6),d0 Signal abbestellen
+ move.w #SS.TmrSig,d1
+ moveq.l #0,d2
+ OS9 I$SetStt
+ move.w SndPath(a6),d0 alle Kanaele los, Timer aus
+ move.w #SS.RegBlk,d1
+ move.w #OffN,d2
+ lea.l OffTab(pc),a0
+ move.l a0,d4
+ OS9 I$SetStt
+ move.l d3,d0
+ beq.s Finish10
+ OS9 F$Sleep
+Finish10 move.w SndPath(a6),d0
+ OS9 I$Close
+ movea.l a2,a0
+ bsr Print
+ moveq.l #0,d1
+ OS9 F$Exit
+
+Usage lea.l UseMsg(pc),a0
+ bsr Print
+ moveq.l #0,d1
+ OS9 F$Exit
+
+NotVgm lea.l VgmMsg(pc),a0
+ bra.s Fail
+NoOpm lea.l OpmMsg(pc),a0
+ bra.s Fail
+BadCmd lea.l CmdMsg(pc),a0
+Fail bsr Print
+ moveq.l #1,d1
+ OS9 F$Exit
+
+ pag
+********************
+* Fehler: Meldung auf die Fehlerausgabe, dann Ende mit dem Fehlercode
+*
+* FileErr: Datei aus den Parametern (a5) nicht zu oeffnen, d1.w = Fehlercode
+* DevErr:  Geraet DevName nicht zu oeffnen, d1.w = Fehlercode
+* OpenErr: a0 = Name (endet mit 0, CR oder Leerzeichen), d1.w = Fehlercode
+*          "opmplay: kann <name> nicht oeffnen - Fehler #000:216"
+* Error:   d1.w = Fehlercode
+*          "opmplay: Fehler #000:216"
+*
+ERRLEN equ 120 Zeilenpuffer auf dem Stapel
+ERRNAME equ 60 hoechstens so viele Zeichen des Namens
+
+FileErr movea.l a5,a0
+ bra OpenErr
+DevErr lea.l DevName(pc),a0
+OpenErr movea.l a0,a2 Name
+ move.w d1,d7 Fehlercode
+ lea.l -ERRLEN(a7),a7 Zeilenpuffer
+ movea.l a7,a1
+ lea.l ErrPre(pc),a0
+ bsr PutStr
+ lea.l CantMsg(pc),a0
+ bsr PutStr
+ moveq.l #ERRNAME-1,d2
+OpenE10 move.b (a2)+,d0
+ cmpi.b #$20,d0 0, CR oder Leerzeichen beenden den Namen
+ bls.s OpenE20
+ move.b d0,(a1)+
+ dbra d2,OpenE10
+OpenE20 lea.l NotOpMsg(pc),a0
+ bsr PutStr
+ bra ErrNum
+
+Error move.w d1,d7 Fehlercode
+ lea.l -ERRLEN(a7),a7 Zeilenpuffer
+ movea.l a7,a1
+ lea.l ErrPre(pc),a0
+ bsr PutStr
+ErrNum lea.l ErrMsg(pc),a0
+ bsr PutStr
+ move.w d7,d0 Gruppe
+ lsr.w #8,d0
+ bsr Dec3
+ move.b #$3A,(a1)+ ":"
+ move.w d7,d0 Nummer
+ bsr Dec3
+ move.b #C$CR,(a1)+
+ moveq.l #2,d0 Fehlerausgabe
+ movea.l a7,a0
+ moveq.l #ERRLEN,d1
+ OS9 I$WritLn
+ moveq.l #0,d1
+ move.w d7,d1
+ OS9 F$Exit
+
+* Dec3: d0.b dreistellig dezimal nach (a1)+
+Dec3 andi.l #$FF,d0
+ divu.w #100,d0
+ addi.b #$30,d0
+ move.b d0,(a1)+
+ clr.w d0
+ swap d0
+ divu.w #10,d0
+ addi.b #$30,d0
+ move.b d0,(a1)+
+ swap d0
+ addi.b #$30,d0
+ move.b d0,(a1)+
+ rts
+
+ pag
+********************
+* Unterprogramme
+*
+
+* Flush: gesammelte Paare mit einem SS.RegBlk schreiben
+Flush tst.w d5
+ beq.s Flush90
+ movem.l d0-d4/a0,-(a7)
+ move.w SndPath(a6),d0
+ move.w #SS.RegBlk,d1
+ move.w d5,d2
+ lea.l Pairs(a6),a0
+ move.l a0,d4
+ OS9 I$SetStt
+ movem.l (a7)+,d0-d4/a0
+ moveq.l #0,d5
+ lea.l Pairs(a6),a1
+Flush90 rts
+
+* OpLen: Operandenlaenge des VGM-Befehls d0.b nach d1.w, -1 = unbekannt
+OpLen moveq.l #1,d1
+ cmpi.b #$30,d0
+ blo.s OpBad
+ cmpi.b #$3F,d0 $30-$3F: 1 Byte
+ bls.s OpEx
+ moveq.l #2,d1
+ cmpi.b #$4E,d0 $40-$4E: 2 Byte
+ bls.s OpEx
+ moveq.l #1,d1
+ cmpi.b #$50,d0 $4F-$50: 1 Byte (PSG)
+ bls.s OpEx
+ moveq.l #2,d1
+ cmpi.b #$5F,d0 $51-$5F: 2 Byte (andere FM-Chips)
+ bls.s OpEx
+ moveq.l #11,d1
+ cmpi.b #$68,d0 $68: PCM-RAM-Schreiben
+ beq.s OpEx
+ cmpi.b #$90,d0
+ blo.s OpBad
+ cmpi.b #$95,d0 $90-$95: DAC-Stream-Steuerung
+ bhi.s OpLen20
+ move.w d0,d1
+ subi.w #$90,d1
+ lea.l Len9x(pc),a0
+ move.b (a0,d1.w),d1
+ ext.w d1
+ rts
+OpLen20 moveq.l #2,d1
+ cmpi.b #$A0,d0
+ blo.s OpBad
+ cmpi.b #$BF,d0 $A0-$BF: 2 Byte
+ bls.s OpEx
+ moveq.l #3,d1
+ cmpi.b #$DF,d0 $C0-$DF: 3 Byte
+ bls.s OpEx
+ moveq.l #4,d1 $E0-$FF: 4 Byte
+OpEx rts
+OpBad moveq.l #-1,d1
+ rts
+
+* RdLE: 32 Bit little-endian ab (a0) nach d0.l
+RdLE move.b 3(a0),d0
+ lsl.l #8,d0
+ move.b 2(a0),d0
+ lsl.l #8,d0
+ move.b 1(a0),d0
+ lsl.l #8,d0
+ move.b (a0),d0
+ rts
+
+* SkipSp: Leerzeichen in den Parametern ueberspringen
+SkipSp cmpi.b #$20,(a5) Leerzeichen?
+ bne.s SkipSp10
+ addq.l #1,a5
+ bra.s SkipSp
+SkipSp10 rts
+
+* Print: Zeile ab (a0) auf die Standardausgabe
+Print moveq.l #1,d0
+ moveq.l #80,d1
+ OS9 I$WritLn
+ rts
+
+* PutStr: Zeichenkette (a0), mit 0 beendet, nach (a1)+
+PutStr move.b (a0)+,d0
+ beq.s PutStr10
+ move.b d0,(a1)+
+ bra.s PutStr
+PutStr10 rts
+
+* Icpt: Timer-Signale zaehlen, alles andere (^C, ^E) bricht ab
+Icpt cmpi.w #TICKSIG,d1
+ bne.s Icpt10
+ addq.l #1,Count(a6)
+ OS9 F$RTE
+Icpt10 move.b #1,Stop(a6)
+ OS9 F$RTE
+
+ pag
+********************
+* Daten
+*
+DevName dc.b "/snd",0
+Len9x dc.b 4,4,5,10,1,4 Operandenlaengen $90-$95
+
+* Ruhe und Tick-Timer: alle Kanaele los, Timer A 280 Chip-Samples, LOAD+IRQEN
+InitTab dc.b $08,0,$08,1,$08,2,$08,3,$08,4,$08,5,$08,6,$08,7
+ dc.b $10,186,$11,0 NA = 744 = 186*4+0
+ dc.b $14,$15
+InitEnd
+InitN equ (InitEnd-InitTab)/2
+
+* Schluss: alle Kanaele los, Timer aus
+OffTab dc.b $08,0,$08,1,$08,2,$08,3,$08,4,$08,5,$08,6,$08,7
+ dc.b $14,$30
+OffEnd
+OffN equ (OffEnd-OffTab)/2
+
+PlayMsg dc.b "opmplay: spielt (Abbruch mit ^C)",C$CR
+EndMsg dc.b "opmplay: Ende",C$CR
+StopMsg dc.b "opmplay: abgebrochen",C$CR
+UseMsg dc.b "Aufruf: opmplay <datei.vgm>",C$CR
+VgmMsg dc.b "opmplay: keine VGM-Datei",C$CR
+OpmMsg dc.b "opmplay: Datei enthaelt keine YM2151-Musik",C$CR
+CmdMsg dc.b "opmplay: unbekannter VGM-Befehl",C$CR
+ErrPre dc.b "opmplay: ",0
+CantMsg dc.b "kann ",0
+NotOpMsg dc.b " nicht oeffnen - ",0
+ErrMsg dc.b "Fehler #",0
+
+ ends
+
+*****************************************************************************
+* EOF opmplay.a
+*****************************************************************************

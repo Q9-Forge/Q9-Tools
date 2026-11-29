@@ -1,0 +1,440 @@
+ nam mixer
+ ttl Q9 Klangregler einstellen (/mix)
+
+*****************************************************************************
+* mixer - stellt den Klangregler /mix ein und zeigt die Einstellungen.
+*
+* Aufruf:  mixer                     Einstellungen anzeigen
+*          mixer <wert>...           einstellen, danach anzeigen
+*
+*   vol=<dB>     Gesamtlautstaerke   -80..0 dB
+*   left=<dB>    links               -40..0 dB
+*   right=<dB>   rechts              -40..0 dB
+*   bass=<dB>    Baesse              -12..+12 dB
+*   treble=<dB>  Hoehen              -12..+12 dB
+*   src=<liste>  Quellen in der Summe: ym, mp3, gus, all, none, mit + oder
+*                Komma verbunden (z.B. src=ym+mp3)
+*
+* Die Werte gehen in 2-dB-Schritten (ungerade Werte werden abgerundet),
+* zu grosse oder zu kleine Werte begrenzt der Regler.
+*
+* Edition History
+*  #   date     comments                                                   by
+* -- -------- ------------------------------------------------------------ ---
+* 01 26-11-28 Erstausgabe                                                    Ada
+* 02 26-11-29 nach Q9-Tools/MEDIA umgezogen; meldet Fehler jetzt             Ada
+*    selbst auf der Fehlerausgabe (vorher nur der Exit-Code)
+*****************************************************************************
+
+Edition equ 2
+Typ_Lang set (Prgrm<<8)+Objct
+Attr_Rev set (ReEnt<<8)+0
+
+ psect mixer,Typ_Lang,Attr_Rev,Edition,1024,Start
+
+ use <oskdefs.d>
+
+SS.RegRd equ $100 GetStt: Register D2.b nach (D4.l)
+SS.RegWr equ $101 SetStt: Register D2.b = D3.b
+
+R_MASTER equ 0
+R_LEFT equ 1
+R_RIGHT equ 2
+R_BASS equ 3
+R_TREBLE equ 4
+R_INPUT equ 5
+
+ vsect
+Path ds.w 1
+Byte ds.b 1 Ergebnis von SS.RegRd
+ ds.b 1
+Line ds.b 120
+ ends
+
+ pag
+Start:
+ lea.l DevName(pc),a0
+ moveq.l #Updat_,d0
+ OS9 I$Open
+ bcs DevErr
+ move.w d0,Path(a6)
+
+Parse bsr SkipSp
+ tst.b (a5) fertig? (die Shell beendet die Parameter mit 0 ...
+ beq Show
+ cmpi.b #C$CR,(a5) ... oder CR)
+ beq Show
+ lea.l KeyVol(pc),a0
+ bsr Match
+ beq.s DoVol
+ lea.l KeyLeft(pc),a0
+ bsr Match
+ beq.s DoLeft
+ lea.l KeyRight(pc),a0
+ bsr Match
+ beq.s DoRight
+ lea.l KeyBass(pc),a0
+ bsr Match
+ beq.s DoBass
+ lea.l KeyTreb(pc),a0
+ bsr Match
+ beq.s DoTreb
+ lea.l KeySrc(pc),a0
+ bsr Match
+ beq DoSrc
+ bra Usage
+
+* dB -> Register: Basis + dB/2
+DoVol moveq.l #R_MASTER,d2
+ moveq.l #40,d3
+ bra.s SetDb
+DoLeft moveq.l #R_LEFT,d2
+ moveq.l #20,d3
+ bra.s SetDb
+DoRight moveq.l #R_RIGHT,d2
+ moveq.l #20,d3
+ bra.s SetDb
+DoBass moveq.l #R_BASS,d2
+ moveq.l #6,d3
+ bra.s SetDb
+DoTreb moveq.l #R_TREBLE,d2
+ moveq.l #6,d3
+SetDb bsr ParseNum d0 = dB
+ asr.l #1,d0 Schritte zu 2 dB
+ add.l d0,d3
+ bpl.s SetDb10
+ moveq.l #0,d3 unter 0: 0 (der Regler begrenzt nach oben)
+SetDb10 cmpi.l #255,d3
+ bls.s SetDb20
+ move.l #255,d3
+SetDb20 bsr SetReg
+ bcs Error
+ bra Parse
+
+DoSrc moveq.l #0,d3 Bitmaske
+Src10 lea.l NamYm(pc),a0
+ bsr Match
+ bne.s Src20
+ ori.b #1,d3
+ bra.s Src80
+Src20 lea.l NamMp3(pc),a0
+ bsr Match
+ bne.s Src30
+ ori.b #2,d3
+ bra.s Src80
+Src30 lea.l NamGus(pc),a0
+ bsr Match
+ bne.s Src40
+ ori.b #4,d3
+ bra.s Src80
+Src40 lea.l NamAll(pc),a0
+ bsr Match
+ bne.s Src50
+ move.b #$FF,d3
+ bra.s Src80
+Src50 lea.l NamNone(pc),a0
+ bsr Match
+ bne Usage
+Src80 cmpi.b #$2B,(a5) weitere Quelle?
+ beq.s Src85
+ cmpi.b #$2C,(a5)
+ bne.s Src90
+Src85 addq.l #1,a5
+ bra.s Src10
+Src90 moveq.l #R_INPUT,d2
+ bsr SetReg
+ bcs Error
+ bra Parse
+
+ pag
+********************
+* Show: "mixer: vol -10 dB, links 0 dB, rechts 0 dB, bass +4 dB, ..."
+*
+Show lea.l Line(a6),a1
+ lea.l MsgVol(pc),a0
+ moveq.l #R_MASTER,d2
+ moveq.l #40,d3
+ moveq.l #0,d4 ohne Plus
+ bsr ShowDb
+ lea.l MsgLeft(pc),a0
+ moveq.l #R_LEFT,d2
+ moveq.l #20,d3
+ bsr ShowDb
+ lea.l MsgRight(pc),a0
+ moveq.l #R_RIGHT,d2
+ moveq.l #20,d3
+ bsr ShowDb
+ lea.l MsgBass(pc),a0
+ moveq.l #R_BASS,d2
+ moveq.l #6,d3
+ moveq.l #1,d4 mit Plus
+ bsr ShowDb
+ lea.l MsgTreb(pc),a0
+ moveq.l #R_TREBLE,d2
+ moveq.l #6,d3
+ bsr ShowDb
+ lea.l MsgSrc(pc),a0
+ bsr PutStr
+ moveq.l #R_INPUT,d2
+ bsr GetReg
+ bcs Error
+ move.b Byte(a6),d5
+ moveq.l #0,d6 schon eine Quelle ausgegeben?
+ lea.l NamYm(pc),a0
+ btst.l #0,d5
+ beq.s Show10
+ bsr PutSrc
+Show10 lea.l NamMp3(pc),a0
+ btst.l #1,d5
+ beq.s Show20
+ bsr PutSrc
+Show20 lea.l NamGus(pc),a0
+ btst.l #2,d5
+ beq.s Show30
+ bsr PutSrc
+Show30 tst.w d6
+ bne.s Show40
+ lea.l NamNone(pc),a0
+ bsr PutStr
+Show40 move.b #C$CR,(a1)+
+ moveq.l #1,d0
+ lea.l Line(a6),a0
+ moveq.l #120,d1
+ OS9 I$WritLn
+ move.w Path(a6),d0
+ OS9 I$Close
+ moveq.l #0,d1
+ OS9 F$Exit
+
+Usage moveq.l #2,d0 Fehlerausgabe
+ lea.l UseMsg(pc),a0
+ move.l #UseLen,d1
+ OS9 I$Write
+ moveq.l #1,d1
+ OS9 F$Exit
+
+ pag
+********************
+* Fehler: Meldung auf die Fehlerausgabe, dann Ende mit dem Fehlercode
+*
+* DevErr:  Geraet DevName nicht zu oeffnen, d1.w = Fehlercode
+* OpenErr: a0 = Name (endet mit 0, CR oder Leerzeichen), d1.w = Fehlercode
+*          "mixer: kann <name> nicht oeffnen - Fehler #000:216"
+* Error:   d1.w = Fehlercode
+*          "mixer: Fehler #000:216"
+*
+ERRLEN equ 120 Zeilenpuffer auf dem Stapel
+ERRNAME equ 60 hoechstens so viele Zeichen des Namens
+
+DevErr lea.l DevName(pc),a0
+OpenErr movea.l a0,a2 Name
+ move.w d1,d7 Fehlercode
+ lea.l -ERRLEN(a7),a7 Zeilenpuffer
+ movea.l a7,a1
+ lea.l ErrPre(pc),a0
+ bsr PutStr
+ lea.l CantMsg(pc),a0
+ bsr PutStr
+ moveq.l #ERRNAME-1,d2
+OpenE10 move.b (a2)+,d0
+ cmpi.b #$20,d0 0, CR oder Leerzeichen beenden den Namen
+ bls.s OpenE20
+ move.b d0,(a1)+
+ dbra d2,OpenE10
+OpenE20 lea.l NotOpMsg(pc),a0
+ bsr PutStr
+ bra ErrNum
+
+Error move.w d1,d7 Fehlercode
+ lea.l -ERRLEN(a7),a7 Zeilenpuffer
+ movea.l a7,a1
+ lea.l ErrPre(pc),a0
+ bsr PutStr
+ErrNum lea.l ErrMsg(pc),a0
+ bsr PutStr
+ move.w d7,d0 Gruppe
+ lsr.w #8,d0
+ bsr Dec3
+ move.b #$3A,(a1)+ ":"
+ move.w d7,d0 Nummer
+ bsr Dec3
+ move.b #C$CR,(a1)+
+ moveq.l #2,d0 Fehlerausgabe
+ movea.l a7,a0
+ moveq.l #ERRLEN,d1
+ OS9 I$WritLn
+ moveq.l #0,d1
+ move.w d7,d1
+ OS9 F$Exit
+
+* Dec3: d0.b dreistellig dezimal nach (a1)+
+Dec3 andi.l #$FF,d0
+ divu.w #100,d0
+ addi.b #$30,d0
+ move.b d0,(a1)+
+ clr.w d0
+ swap d0
+ divu.w #10,d0
+ addi.b #$30,d0
+ move.b d0,(a1)+
+ swap d0
+ addi.b #$30,d0
+ move.b d0,(a1)+
+ rts
+
+ pag
+********************
+* Unterprogramme
+*
+
+* ShowDb: Text (a0), dann (Register d2 - Basis d3) * 2 als dB, d4 = 1: "+" vor positiven
+ShowDb bsr PutStr
+ bsr GetReg
+ bcs Error
+ moveq.l #0,d0
+ move.b Byte(a6),d0
+ sub.l d3,d0
+ add.l d0,d0 dB
+ bpl.s ShowDb10
+ move.b #$2D,(a1)+
+ neg.l d0
+ bra.s ShowDb20
+ShowDb10 tst.w d4
+ beq.s ShowDb20
+ tst.l d0
+ beq.s ShowDb20
+ move.b #$2B,(a1)+
+ShowDb20 bsr PutNum
+ lea.l MsgDb(pc),a0
+ bra PutStr
+
+* PutSrc: Quellenname (a0), bei Bedarf mit "+" davor
+PutSrc tst.w d6
+ beq.s PutSrc10
+ move.b #$2B,(a1)+
+PutSrc10 moveq.l #1,d6
+ bra PutStr
+
+* SetReg: Register d2 = d3.b
+SetReg move.w Path(a6),d0
+ move.w #SS.RegWr,d1
+ OS9 I$SetStt
+ rts
+
+* GetReg: Register d2 nach Byte(a6)
+GetReg movem.l d4/a0,-(a7)
+ move.w Path(a6),d0
+ move.w #SS.RegRd,d1
+ lea.l Byte(a6),a0
+ move.l a0,d4
+ OS9 I$GetStt
+ movem.l (a7)+,d4/a0
+ rts
+
+* Match: steht der Text (a0), mit 0 beendet, bei (a5)? Ja: a5 dahinter, Z gesetzt
+Match movea.l a5,a2
+Match10 move.b (a0)+,d0
+ beq.s Match20
+ cmp.b (a2)+,d0
+ beq.s Match10
+ moveq.l #1,d0 Z loeschen: passt nicht
+ rts
+Match20 movea.l a2,a5
+ moveq.l #0,d0 Z setzen: passt
+ rts
+
+* ParseNum: [+|-]Ziffern ab (a5) nach d0.l (veraendert d1/d4, nicht d2/d3)
+ParseNum moveq.l #0,d0
+ moveq.l #0,d4
+ cmpi.b #$2D,(a5)
+ bne.s PNum10
+ moveq.l #1,d4
+ addq.l #1,a5
+ bra.s PNum20
+PNum10 cmpi.b #$2B,(a5)
+ bne.s PNum20
+ addq.l #1,a5
+PNum20 moveq.l #0,d1
+ move.b (a5),d1
+ subi.b #$30,d1
+ bcs.s PNum30
+ cmpi.b #9,d1
+ bhi.s PNum30
+ mulu.w #10,d0
+ add.l d1,d0
+ addq.l #1,a5
+ bra.s PNum20
+PNum30 tst.w d4
+ beq.s PNum40
+ neg.l d0
+PNum40 rts
+
+* PutStr: Text (a0), mit 0 beendet, nach (a1)+
+PutStr move.b (a0)+,d0
+ beq.s PutStr10
+ move.b d0,(a1)+
+ bra.s PutStr
+PutStr10 rts
+
+* PutNum: d0.l (< 655360) dezimal nach (a1)+
+PutNum movem.l d0-d2,-(a7)
+ moveq.l #0,d2
+PutNum10 divu.w #10,d0
+ swap d0
+ move.w d0,-(a7)
+ clr.w d0
+ swap d0
+ addq.w #1,d2
+ tst.l d0
+ bne.s PutNum10
+PutNum20 move.w (a7)+,d1
+ addi.b #$30,d1
+ move.b d1,(a1)+
+ subq.w #1,d2
+ bne.s PutNum20
+ movem.l (a7)+,d0-d2
+ rts
+
+* SkipSp: Leerzeichen ueberspringen
+SkipSp cmpi.b #$20,(a5)
+ bne.s SkipSp10
+ addq.l #1,a5
+ bra.s SkipSp
+SkipSp10 rts
+
+ pag
+********************
+* Daten
+*
+DevName dc.b "/mix",0
+KeyVol dc.b "vol=",0
+KeyLeft dc.b "left=",0
+KeyRight dc.b "right=",0
+KeyBass dc.b "bass=",0
+KeyTreb dc.b "treble=",0
+KeySrc dc.b "src=",0
+NamYm dc.b "ym",0
+NamMp3 dc.b "mp3",0
+NamGus dc.b "gus",0
+NamAll dc.b "all",0
+NamNone dc.b "none",0
+MsgVol dc.b "mixer: vol ",0
+MsgLeft dc.b ", left ",0
+MsgRight dc.b ", right ",0
+MsgBass dc.b ", bass ",0
+MsgTreb dc.b ", treble ",0
+MsgSrc dc.b ", src ",0
+MsgDb dc.b " dB",0
+UseMsg dc.b "Aufruf: mixer [vol=<dB>] [left=<dB>] [right=<dB>] [bass=<dB>] "
+ dc.b "[treble=<dB>] [src=ym+mp3+gus|all|none]",C$CR,C$LF
+UseLen equ *-UseMsg
+ErrPre dc.b "mixer: ",0
+CantMsg dc.b "kann ",0
+NotOpMsg dc.b " nicht oeffnen - ",0
+ErrMsg dc.b "Fehler #",0
+
+ ends
+
+*****************************************************************************
+* EOF mixer.a
+*****************************************************************************

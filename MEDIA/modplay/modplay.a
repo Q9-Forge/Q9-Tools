@@ -1,0 +1,1160 @@
+ nam modplay
+ ttl Q9 MOD-Player fuer den GF1 (/gus)
+
+*****************************************************************************
+* modplay - spielt 4-Kanal-MOD-Dateien (ProTracker/NoiseTracker, Kennung
+* M.K., M!K!, FLT4 oder 4CHN, 31 Samples) ueber den GF1-Treiber /gus.
+*
+* Aufruf:  modplay <datei.mod>       Abbruch mit ^C
+*
+* Ablauf wie auf dem Amiga: die Samples liegen im Klangchip (GF1-DRAM, per
+* SS.DramWr geladen), der 68k fuehrt nur die Muster aus. Je Tick (Timer 1
+* des GF1, 2,5/BPM s; unter 123 BPM Timer 2) kommt ein Signal; der Player
+* rechnet dann die vier Kanaele und schreibt alle geaenderten GF1-Register
+* mit einem SS.RegBlk-Aufruf. Die Stimmen 0..3 spielen die Kanaele mit
+* Amiga-Panorama (links, rechts, rechts, links, nicht ganz hart).
+*
+* Effekte: 0 Arpeggio, 1/2 Portamento, 3 Tonportamento, 4 Vibrato, 5/6
+* Tonportamento/Vibrato + Lautstaerke, 9 Sample-Offset, A Lautstaerke-
+* Rutsche, B Positionssprung, C Lautstaerke, D Musterabbruch, F Tempo/BPM,
+* E1/E2 Feinportamento, E9 Neuanschlag, EA/EB feine Lautstaerke, EC Note
+* abschneiden, ED Note verzoegern. Nicht: E3-E8, EE, EF (wirken als nichts).
+* Finetune der Samples wird beachtet.
+*
+* Tonhoehe: GF1-Frequenzwert FC = 3546895 * 1024 / 44100 / Periode
+* (= 82361 / Periode, PAL-Amiga-Takt, 14 Stimmen = 44,1 kHz).
+* Lautstaerke 0..64 ueber VolTab (GF1-Logarithmus, 64 = halbe Aussteuerung,
+* damit vier Kanaele nicht uebersteuern).
+*
+* Edition History
+*  #   date     comments                                                   by
+* -- -------- ------------------------------------------------------------ ---
+* 01 26-11-29 Erstausgabe                                                    Ada
+* 02 26-11-29 nach Q9-Tools/MEDIA umgezogen; meldet Fehler jetzt             Ada
+*    selbst auf der Fehlerausgabe (vorher nur der Exit-Code)
+*****************************************************************************
+
+Edition equ 2
+Typ_Lang set (Prgrm<<8)+Objct
+Attr_Rev set (ReEnt<<8)+0
+
+ psect modplay,Typ_Lang,Attr_Rev,Edition,4096,Start
+
+ use <oskdefs.d>
+
+SS.RegWr equ $101 SetStt: D2.w Stimme*256+Register, D3.w Wert
+SS.RegBlk equ $1100 SetStt: D2.w Eintraege {Stimme,Reg,Wert.w} ab D4.l
+SS.TmrSig equ $1101 SetStt: D2.w Signal je Timer-Interrupt, 0 = aus
+SS.DramWr equ $1103 SetStt: D2.w Bytes ab D4.l nach GF1-Adresse D3.l
+
+TICKSIG equ 200
+NCH equ 4
+PMIN equ 113
+PMAX equ 856
+FCNUM equ 82361
+MAXBLK equ 64 Registereintraege je Tick
+
+* GF1-Register
+R_CTRL equ $00
+R_FC equ $01
+R_START equ $02 (+1 low)
+R_END equ $04 (+1 low)
+R_VOL equ $09
+R_CUR equ $0A (+1 low)
+R_PAN equ $0C
+R_ACTIVE equ $0E
+R_TMRCTL equ $45
+R_T1 equ $46
+R_T2 equ $47
+
+* Sample-Tabelle (Index 1..31)
+S_ADDR equ 0 GF1-Adresse
+S_LEN equ 4 Laenge in Byte
+S_LSTART equ 8 Schleifenanfang in Byte
+S_LLEN equ 12 Schleifenlaenge in Byte
+S_VOL equ 16 Lautstaerke 0..64
+S_FT equ 17 Finetune 0..15
+S_SIZE equ 20
+
+* Kanaele
+C_SMP equ 0 .w Sample
+C_PER equ 2 .w Periode
+C_OUT equ 4 .w Periode fuer diesen Tick (Vibrato/Arpeggio)
+C_TARGET equ 6 .w Ziel des Tonportamentos
+C_NOTE equ 8 .w Periode der Note dieser Zeile
+C_VOL equ 10 .b Lautstaerke 0..64
+C_PSPD equ 11 .b Tonportamento-Geschwindigkeit
+C_EFF equ 12 .b Effekt
+C_PARM equ 13 .b Parameter
+C_VIBPOS equ 14 .b
+C_VIBSPD equ 15 .b
+C_VIBDEP equ 16 .b
+C_FT equ 17 .b Finetune
+C_TRIG equ 18 .b 1 = Note anschlagen
+C_OFFS equ 19 .b Sample-Offset (x 256) beim Anschlag
+C_LASTOFF equ 20 .b letzter 9xx-Parameter
+C_SIZE equ 24
+
+ vsect
+SndPath ds.w 1
+Count ds.l 1 empfangene Timer-Signale
+Done ds.l 1 verarbeitete Ticks
+FileBuf ds.l 1
+FileEnd ds.l 1
+PatBase ds.l 1 Muster 0 in der Datei
+DramTop ds.l 1 belegte GF1-Bytes
+SongLen ds.w 1
+NPat ds.w 1
+Pos ds.w 1
+Row ds.w 1
+Tick ds.w 1
+Speed ds.w 1
+Bpm ds.w 1
+JumpPos ds.w 1 -1 = kein Sprung
+BreakRow ds.w 1 -1 = kein Abbruch
+NBlk ds.w 1
+Stop ds.b 1
+Ended ds.b 1
+Samples ds.b 32*S_SIZE
+Chan ds.b NCH*C_SIZE
+Blk ds.b MAXBLK*4
+Line ds.b 100
+ ends
+
+ pag
+********************
+* Start: Datei laden und pruefen
+*
+Start:
+ lea.l Icpt(pc),a0
+ OS9 F$Icpt
+ clr.l Count(a6)
+ clr.l Done(a6)
+ clr.b Stop(a6)
+ clr.b Ended(a6)
+
+ bsr SkipSp
+ tst.b (a5) kein Dateiname? (Parameter enden mit 0 oder CR)
+ beq Usage
+ cmpi.b #C$CR,(a5)
+ beq Usage
+ movea.l a5,a0
+ moveq.l #Read_,d0
+ OS9 I$Open
+ bcs FileErr
+ move.w d0,d3
+ move.w #SS_Size,d1
+ OS9 I$GetStt
+ bcs Error
+ move.l d2,d4
+ move.l d2,d0
+ OS9 F$SRqMem
+ bcs Error
+ move.l a2,FileBuf(a6)
+ movea.l a2,a0
+ move.w d3,d0
+ move.l d4,d1
+ OS9 I$Read
+ bcs Error
+ move.l a2,d0
+ add.l d1,d0
+ move.l d0,FileEnd(a6)
+ move.w d3,d0
+ OS9 I$Close
+
+ movea.l FileBuf(a6),a2
+ move.l FileEnd(a6),d0
+ sub.l a2,d0
+ cmpi.l #1084,d0
+ blo NotMod
+ move.l 1080(a2),d0 Kennung
+ cmpi.l #$4D2E4B2E,d0 M.K.
+ beq.s Head10
+ cmpi.l #$4D214B21,d0 M!K!
+ beq.s Head10
+ cmpi.l #$464C5434,d0 FLT4
+ beq.s Head10
+ cmpi.l #$3443484E,d0 4CHN
+ bne NotMod
+Head10 moveq.l #0,d0
+ move.b 950(a2),d0 Songlaenge
+ beq NotMod
+ cmpi.w #128,d0
+ bhi NotMod
+ move.w d0,SongLen(a6)
+ lea.l 952(a2),a0 Musteranzahl = groesster Eintrag + 1
+ moveq.l #0,d1
+ moveq.l #127,d2
+Head20 move.b (a0)+,d0
+ cmp.b d1,d0
+ bls.s Head30
+ move.b d0,d1
+Head30 dbra d2,Head20
+ addq.w #1,d1
+ move.w d1,NPat(a6)
+ lea.l 1084(a2),a0
+ move.l a0,PatBase(a6)
+ moveq.l #0,d0
+ move.w d1,d0
+ moveq.l #10,d1
+ lsl.l d1,d0 x 1024
+ adda.l d0,a0 a0 = Sampledaten
+ cmpa.l FileEnd(a6),a0
+ bhi NotMod
+ movea.l a0,a4
+
+ pag
+********************
+* /gus oeffnen, Samples in den GF1-Speicher laden
+*
+ lea.l DevName(pc),a0
+ moveq.l #Write_,d0
+ OS9 I$Open
+ bcs DevErr
+ move.w d0,SndPath(a6)
+
+ movea.l FileBuf(a6),a1
+ lea.l 20(a1),a1 Kopf von Sample 1
+ lea.l Samples+S_SIZE(a6),a3
+ moveq.l #0,d7 GF1-Adresse
+ moveq.l #30,d6 31 Samples
+Smp10 moveq.l #0,d0
+ move.w 22(a1),d0 Laenge in Worten
+ add.l d0,d0
+ move.l FileEnd(a6),d1 abgeschnittene Datei: nur, was da ist
+ sub.l a4,d1
+ cmp.l d1,d0
+ bls.s Smp20
+ move.l d1,d0
+Smp20 move.l d0,S_LEN(a3)
+ move.l d7,S_ADDR(a3)
+ move.b 24(a1),d1
+ andi.b #$0F,d1
+ move.b d1,S_FT(a3)
+ move.b 25(a1),d1
+ cmpi.b #64,d1
+ bls.s Smp30
+ moveq.l #64,d1
+Smp30 move.b d1,S_VOL(a3)
+ moveq.l #0,d1
+ move.w 26(a1),d1
+ add.l d1,d1
+ move.l d1,S_LSTART(a3)
+ moveq.l #0,d1
+ move.w 28(a1),d1
+ add.l d1,d1
+ move.l d1,S_LLEN(a3)
+ move.l d0,d5 Laenge
+ move.l d7,d3 GF1-Adresse
+ movea.l a4,a0 Quelle
+ bsr Upload
+ bcs Error
+ adda.l d0,a4
+ add.l d0,d7
+ addq.l #2,d7 Abstand + gerade Adresse
+ andi.l #$FFFFFFFE,d7
+ cmpi.l #$100000,d7
+ bhi TooBig
+ lea.l 30(a1),a1
+ lea.l S_SIZE(a3),a3
+ dbra d6,Smp10
+ move.l d7,DramTop(a6)
+
+ pag
+********************
+* GF1 und Abspielzustand vorbereiten, Tick-Timer starten
+*
+ move.w #R_ACTIVE,d2 14 Stimmen = 44,1 kHz
+ move.w #$CD,d3
+ bsr RegWr
+ lea.l Chan(a6),a3
+ moveq.l #0,d7 Kanal
+Init10 move.w d7,d2 Stimme anhalten, leise, Panorama
+ lsl.w #8,d2
+ move.b #R_CTRL,d2
+ moveq.l #3,d3
+ bsr RegWr
+ move.b #R_VOL,d2
+ moveq.l #0,d3
+ bsr RegWr
+ move.b #R_PAN,d2
+ lea.l PanTab(pc),a0
+ moveq.l #0,d3
+ move.b (a0,d7.w),d3
+ bsr RegWr
+ movea.l a3,a0 Kanal leeren
+ moveq.l #C_SIZE-1,d0
+Init20 clr.b (a0)+
+ dbra d0,Init20
+ lea.l C_SIZE(a3),a3
+ addq.w #1,d7
+ cmpi.w #NCH,d7
+ blo.s Init10
+
+ clr.w Pos(a6)
+ clr.w Row(a6)
+ clr.w Tick(a6)
+ move.w #6,Speed(a6)
+ move.w #-1,JumpPos(a6)
+ move.w #-1,BreakRow(a6)
+ move.w #125,d0
+ bsr SetTempo
+ move.w SndPath(a6),d0
+ move.w #SS.TmrSig,d1
+ move.w #TICKSIG,d2
+ OS9 I$SetStt
+ bcs Error
+ bsr Info
+
+ pag
+********************
+* Hauptschleife: je Timer-Signal ein Tick
+*
+Main tst.b Stop(a6)
+ bne Stopped
+ tst.b Ended(a6)
+ bne Finished
+ move.l Count(a6),d0
+ cmp.l Done(a6),d0
+ bhi.s Main10
+ moveq.l #0,d0 bis zum naechsten Signal schlafen
+ OS9 F$Sleep
+ bra.s Main
+Main10 addq.l #1,Done(a6)
+ bsr DoTick
+ bra.s Main
+
+Finished lea.l EndMsg(pc),a2
+ bra.s Quit
+Stopped lea.l StopMsg(pc),a2
+Quit move.w SndPath(a6),d0 Signal abbestellen, Timer aus
+ move.w #SS.TmrSig,d1
+ moveq.l #0,d2
+ OS9 I$SetStt
+ move.w #R_TMRCTL,d2
+ moveq.l #0,d3
+ bsr RegWr
+ moveq.l #0,d7 Stimmen anhalten
+Quit10 move.w d7,d2
+ lsl.w #8,d2
+ move.b #R_CTRL,d2
+ moveq.l #3,d3
+ bsr RegWr
+ addq.w #1,d7
+ cmpi.w #NCH,d7
+ blo.s Quit10
+ move.w SndPath(a6),d0
+ OS9 I$Close
+ movea.l a2,a0
+ bsr Print
+ moveq.l #0,d1
+ OS9 F$Exit
+
+Usage lea.l UseMsg(pc),a0
+ bra.s Fail0
+NotMod lea.l ModMsg(pc),a0
+ bra.s Fail
+TooBig lea.l BigMsg(pc),a0
+Fail bsr Print
+ moveq.l #1,d1
+ OS9 F$Exit
+Fail0 bsr Print
+ moveq.l #0,d1
+ OS9 F$Exit
+
+ pag
+********************
+* Fehler: Meldung auf die Fehlerausgabe, dann Ende mit dem Fehlercode
+*
+* FileErr: Datei aus den Parametern (a5) nicht zu oeffnen, d1.w = Fehlercode
+* DevErr:  Geraet DevName nicht zu oeffnen, d1.w = Fehlercode
+* OpenErr: a0 = Name (endet mit 0, CR oder Leerzeichen), d1.w = Fehlercode
+*          "modplay: kann <name> nicht oeffnen - Fehler #000:216"
+* Error:   d1.w = Fehlercode
+*          "modplay: Fehler #000:216"
+*
+ERRLEN equ 120 Zeilenpuffer auf dem Stapel
+ERRNAME equ 60 hoechstens so viele Zeichen des Namens
+
+FileErr movea.l a5,a0
+ bra OpenErr
+DevErr lea.l DevName(pc),a0
+OpenErr movea.l a0,a2 Name
+ move.w d1,d7 Fehlercode
+ lea.l -ERRLEN(a7),a7 Zeilenpuffer
+ movea.l a7,a1
+ lea.l ErrPre(pc),a0
+ bsr PutStr
+ lea.l CantMsg(pc),a0
+ bsr PutStr
+ moveq.l #ERRNAME-1,d2
+OpenE10 move.b (a2)+,d0
+ cmpi.b #$20,d0 0, CR oder Leerzeichen beenden den Namen
+ bls.s OpenE20
+ move.b d0,(a1)+
+ dbra d2,OpenE10
+OpenE20 lea.l NotOpMsg(pc),a0
+ bsr PutStr
+ bra ErrNum
+
+Error move.w d1,d7 Fehlercode
+ lea.l -ERRLEN(a7),a7 Zeilenpuffer
+ movea.l a7,a1
+ lea.l ErrPre(pc),a0
+ bsr PutStr
+ErrNum lea.l ErrMsg(pc),a0
+ bsr PutStr
+ move.w d7,d0 Gruppe
+ lsr.w #8,d0
+ bsr Dec3
+ move.b #$3A,(a1)+ ":"
+ move.w d7,d0 Nummer
+ bsr Dec3
+ move.b #C$CR,(a1)+
+ moveq.l #2,d0 Fehlerausgabe
+ movea.l a7,a0
+ moveq.l #ERRLEN,d1
+ OS9 I$WritLn
+ moveq.l #0,d1
+ move.w d7,d1
+ OS9 F$Exit
+
+* Dec3: d0.b dreistellig dezimal nach (a1)+
+Dec3 andi.l #$FF,d0
+ divu.w #100,d0
+ addi.b #$30,d0
+ move.b d0,(a1)+
+ clr.w d0
+ swap d0
+ divu.w #10,d0
+ addi.b #$30,d0
+ move.b d0,(a1)+
+ swap d0
+ addi.b #$30,d0
+ move.b d0,(a1)+
+ rts
+
+ pag
+********************
+* DoTick: Zeile lesen (Tick 0) oder Effekte (Tick > 0), Register schreiben,
+* Tick/Zeile/Position weiterzaehlen
+*
+DoTick clr.w NBlk(a6)
+ tst.w Tick(a6)
+ bne.s DoTick10
+ bsr ReadRow
+ bra.s DoTick20
+DoTick10 bsr TickFx
+DoTick20 bsr Output
+ bsr Flush
+ addq.w #1,Tick(a6)
+ move.w Tick(a6),d0
+ cmp.w Speed(a6),d0
+ blo.s DoTick90
+ clr.w Tick(a6)
+ move.w JumpPos(a6),d0 Sprung oder Abbruch?
+ move.w BreakRow(a6),d1
+ move.w d0,d2
+ and.w d1,d2
+ cmpi.w #-1,d2
+ beq.s DoTick40 ..keins von beiden
+ tst.w d0
+ bpl.s DoTick30
+ move.w Pos(a6),d0
+ addq.w #1,d0
+DoTick30 move.w d0,Pos(a6)
+ tst.w d1
+ bpl.s DoTick35
+ moveq.l #0,d1
+DoTick35 move.w d1,Row(a6)
+ move.w #-1,JumpPos(a6)
+ move.w #-1,BreakRow(a6)
+ bra.s DoTick50
+DoTick40 addq.w #1,Row(a6)
+ cmpi.w #64,Row(a6)
+ blo.s DoTick90
+ clr.w Row(a6)
+ addq.w #1,Pos(a6)
+DoTick50 move.w Pos(a6),d0
+ cmp.w SongLen(a6),d0
+ blo.s DoTick90
+ move.b #1,Ended(a6)
+DoTick90 rts
+
+ pag
+********************
+* ReadRow: Noten der aktuellen Zeile lesen, Effekte fuer Tick 0
+*
+ReadRow movea.l FileBuf(a6),a0
+ move.w Pos(a6),d0
+ moveq.l #0,d1
+ lea.l 952(a0),a0 Positionsliste
+ move.b (a0,d0.w),d1 Muster
+ moveq.l #10,d0
+ lsl.l d0,d1 x 1024
+ movea.l PatBase(a6),a4
+ adda.l d1,a4
+ move.w Row(a6),d0
+ lsl.w #4,d0 x 16
+ adda.w d0,a4
+ lea.l Chan(a6),a3
+ moveq.l #NCH-1,d7
+ReadRow10 bsr ReadNote
+ addq.l #4,a4
+ lea.l C_SIZE(a3),a3
+ dbra d7,ReadRow10
+ rts
+
+* ReadNote: Note (a4) in Kanal (a3)
+ReadNote moveq.l #0,d4 Sample = (b0 & $F0) | (b2 >> 4)
+ move.b (a4),d4
+ andi.b #$F0,d4
+ moveq.l #0,d0
+ move.b 2(a4),d0
+ lsr.b #4,d0
+ or.b d0,d4
+ moveq.l #0,d5 Periode = (b0 & $0F) << 8 | b1
+ move.b (a4),d5
+ andi.w #$0F,d5
+ lsl.w #8,d5
+ move.b 1(a4),d5
+ move.b 2(a4),d2 Effekt
+ andi.b #$0F,d2
+ move.b 3(a4),d3 Parameter
+ move.b d2,C_EFF(a3)
+ move.b d3,C_PARM(a3)
+ clr.b C_TRIG(a3)
+ clr.b C_OFFS(a3)
+
+ tst.b d4 neues Sample?
+ beq.s RNote10
+ cmpi.b #31,d4
+ bhi.s RNote10
+ move.w d4,C_SMP(a3)
+ mulu.w #S_SIZE,d4
+ lea.l Samples(a6),a0
+ move.b S_VOL(a0,d4.w),C_VOL(a3)
+ move.b S_FT(a0,d4.w),C_FT(a3)
+
+RNote10 tst.w d5 neue Note?
+ beq.s RNote30
+ bsr FineTune
+ move.w d5,C_NOTE(a3)
+ cmpi.b #3,d2 Tonportamento: nur Ziel
+ beq.s RNote20
+ cmpi.b #5,d2
+ beq.s RNote20
+ cmpi.b #$E,d2 EDx mit x > 0: Anschlag spaeter
+ bne.s RNote15
+ move.b d3,d0
+ andi.b #$F0,d0
+ cmpi.b #$D0,d0
+ bne.s RNote15
+ move.b d3,d0
+ andi.b #$0F,d0
+ bne.s RNote30
+RNote15 move.w d5,C_PER(a3)
+ move.b #1,C_TRIG(a3)
+ clr.b C_VIBPOS(a3)
+ bra.s RNote30
+RNote20 move.w d5,C_TARGET(a3)
+
+* Effekte, die nur in Tick 0 wirken
+RNote30 cmpi.b #3,d2
+ bne.s RNote40
+ tst.b d3
+ beq.s RNote90
+ move.b d3,C_PSPD(a3)
+ bra.s RNote90
+RNote40 cmpi.b #4,d2
+ bne.s RNote50
+ move.b d3,d0
+ lsr.b #4,d0
+ beq.s RNote42
+ move.b d0,C_VIBSPD(a3)
+RNote42 move.b d3,d0
+ andi.b #$0F,d0
+ beq.s RNote90
+ move.b d0,C_VIBDEP(a3)
+ bra.s RNote90
+RNote50 cmpi.b #9,d2
+ bne.s RNote60
+ tst.b d3
+ beq.s RNote52
+ move.b d3,C_LASTOFF(a3)
+RNote52 move.b C_LASTOFF(a3),C_OFFS(a3)
+ bra.s RNote90
+RNote60 cmpi.b #$B,d2 Positionssprung
+ bne.s RNote70
+ moveq.l #0,d0
+ move.b d3,d0
+ move.w d0,JumpPos(a6)
+ bra.s RNote90
+RNote70 cmpi.b #$C,d2 Lautstaerke
+ bne.s RNote80
+ cmpi.b #64,d3
+ bls.s RNote72
+ moveq.l #64,d3
+RNote72 move.b d3,C_VOL(a3)
+ bra.s RNote90
+RNote80 cmpi.b #$D,d2 Musterabbruch: Zeile = BCD
+ bne.s RNote85
+ moveq.l #0,d0
+ move.b d3,d0
+ lsr.b #4,d0
+ mulu.w #10,d0
+ andi.w #$0F,d3
+ add.w d3,d0
+ cmpi.w #63,d0
+ bls.s RNote82
+ moveq.l #0,d0
+RNote82 move.w d0,BreakRow(a6)
+ bra.s RNote90
+RNote85 cmpi.b #$F,d2 Tempo
+ bne.s RNote87
+ tst.b d3
+ beq.s RNote90
+ moveq.l #0,d0
+ move.b d3,d0
+ cmpi.w #32,d0
+ bhs.s RNote86
+ move.w d0,Speed(a6)
+ bra.s RNote90
+RNote86 bsr SetTempo
+ bra.s RNote90
+RNote87 cmpi.b #$E,d2
+ bne.s RNote90
+ bsr ExtFx0
+RNote90 move.w C_PER(a3),C_OUT(a3)
+ rts
+
+* ExtFx0: Exx in Tick 0 (E1/E2 Feinportamento, EA/EB feine Lautstaerke, EC0)
+ExtFx0 move.b d3,d0
+ lsr.b #4,d0
+ moveq.l #0,d1
+ move.b d3,d1
+ andi.b #$0F,d1
+ cmpi.b #1,d0
+ bne.s ExtFx10
+ move.w C_PER(a3),d0
+ sub.w d1,d0
+ bra Clamp
+ExtFx10 cmpi.b #2,d0
+ bne.s ExtFx20
+ move.w C_PER(a3),d0
+ add.w d1,d0
+ bra Clamp
+ExtFx20 cmpi.b #$A,d0
+ bne.s ExtFx30
+ move.b C_VOL(a3),d0
+ add.b d1,d0
+ cmpi.b #64,d0
+ bls.s ExtFx25
+ moveq.l #64,d0
+ExtFx25 move.b d0,C_VOL(a3)
+ rts
+ExtFx30 cmpi.b #$B,d0
+ bne.s ExtFx40
+ move.b C_VOL(a3),d0
+ sub.b d1,d0
+ bcc.s ExtFx35
+ moveq.l #0,d0
+ExtFx35 move.b d0,C_VOL(a3)
+ rts
+ExtFx40 cmpi.b #$C,d0 EC0: sofort stumm
+ bne.s ExtFx90
+ tst.b d1
+ bne.s ExtFx90
+ clr.b C_VOL(a3)
+ExtFx90 rts
+
+* Clamp: d0.w auf PMIN..PMAX begrenzen und als Periode speichern
+Clamp cmpi.w #PMIN,d0
+ bge.s Clamp10
+ move.w #PMIN,d0
+Clamp10 cmpi.w #PMAX,d0
+ ble.s Clamp20
+ move.w #PMAX,d0
+Clamp20 move.w d0,C_PER(a3)
+ rts
+
+* FineTune: Periode d5 mit dem Finetune des Kanals umrechnen
+FineTune moveq.l #0,d0
+ move.b C_FT(a3),d0
+ add.w d0,d0
+ lea.l FtTab(pc),a0
+ mulu.w (a0,d0.w),d5
+ moveq.l #15,d0
+ lsr.l d0,d5
+ rts
+
+ pag
+********************
+* TickFx: Effekte in Tick > 0
+*
+TickFx lea.l Chan(a6),a3
+ moveq.l #NCH-1,d7
+TickFx10 move.w C_PER(a3),C_OUT(a3)
+ move.b C_EFF(a3),d2
+ move.b C_PARM(a3),d3
+ bsr OneFx
+ lea.l C_SIZE(a3),a3
+ dbra d7,TickFx10
+ rts
+
+OneFx tst.b d2
+ bne.s OneFx10
+ tst.b d3 0xy: Arpeggio
+ beq OneFx99
+ moveq.l #0,d0
+ move.w Tick(a6),d0
+ divu.w #3,d0
+ swap d0 Rest
+ tst.w d0
+ beq OneFx99
+ moveq.l #0,d1
+ move.b d3,d1
+ cmpi.w #1,d0
+ bne.s OneFx05
+ lsr.b #4,d1
+ bra.s OneFx06
+OneFx05 andi.b #$0F,d1
+OneFx06 add.w d1,d1
+ lea.l SemiTab(pc),a0
+ moveq.l #0,d0
+ move.w C_PER(a3),d0
+ mulu.w (a0,d1.w),d0
+ moveq.l #15,d1
+ lsr.l d1,d0
+ move.w d0,C_OUT(a3)
+ rts
+OneFx10 cmpi.b #1,d2 Portamento hoch (Periode kleiner)
+ bne.s OneFx20
+ moveq.l #0,d1
+ move.b d3,d1
+ move.w C_PER(a3),d0
+ sub.w d1,d0
+ bsr Clamp
+ move.w C_PER(a3),C_OUT(a3)
+ rts
+OneFx20 cmpi.b #2,d2 Portamento runter
+ bne.s OneFx30
+ moveq.l #0,d1
+ move.b d3,d1
+ move.w C_PER(a3),d0
+ add.w d1,d0
+ bsr Clamp
+ move.w C_PER(a3),C_OUT(a3)
+ rts
+OneFx30 cmpi.b #3,d2
+ bne.s OneFx40
+ bra TonePorta
+OneFx40 cmpi.b #4,d2
+ bne.s OneFx50
+ bra Vibrato
+OneFx50 cmpi.b #5,d2
+ bne.s OneFx60
+ bsr TonePorta
+ bra VolSlide
+OneFx60 cmpi.b #6,d2
+ bne.s OneFx70
+ bsr Vibrato
+ bra VolSlide
+OneFx70 cmpi.b #$A,d2
+ bne.s OneFx80
+ bra VolSlide
+OneFx80 cmpi.b #$E,d2
+ bne OneFx99
+ move.b d3,d0 E9x/ECx/EDx
+ lsr.b #4,d0
+ moveq.l #0,d1
+ move.b d3,d1
+ andi.b #$0F,d1
+ beq OneFx99
+ cmpi.b #9,d0 E9x: alle x Ticks neu anschlagen
+ bne.s OneFx85
+ moveq.l #0,d0
+ move.w Tick(a6),d0
+ divu.w d1,d0
+ swap d0
+ tst.w d0
+ bne.s OneFx99
+ move.b #1,C_TRIG(a3)
+ rts
+OneFx85 cmpi.b #$C,d0 ECx: in Tick x abschneiden
+ bne.s OneFx87
+ cmp.w Tick(a6),d1
+ bne.s OneFx99
+ clr.b C_VOL(a3)
+ rts
+OneFx87 cmpi.b #$D,d0 EDx: in Tick x anschlagen
+ bne.s OneFx99
+ cmp.w Tick(a6),d1
+ bne.s OneFx99
+ move.w C_NOTE(a3),d0
+ beq.s OneFx99
+ move.w d0,C_PER(a3)
+ move.w d0,C_OUT(a3)
+ move.b #1,C_TRIG(a3)
+OneFx99 rts
+
+* TonePorta: Periode zum Ziel schieben
+TonePorta move.w C_TARGET(a3),d0
+ beq.s TPorta90
+ moveq.l #0,d1
+ move.b C_PSPD(a3),d1
+ move.w C_PER(a3),d4
+ cmp.w d0,d4
+ beq.s TPorta90
+ blo.s TPorta20
+ sub.w d1,d4
+ cmp.w d0,d4
+ bge.s TPorta30
+ move.w d0,d4
+ bra.s TPorta30
+TPorta20 add.w d1,d4
+ cmp.w d0,d4
+ ble.s TPorta30
+ move.w d0,d4
+TPorta30 move.w d4,C_PER(a3)
+ move.w d4,C_OUT(a3)
+TPorta90 rts
+
+* Vibrato: C_OUT = Periode +- Sinus * Tiefe / 128
+Vibrato moveq.l #0,d0
+ move.b C_VIBPOS(a3),d0
+ move.w d0,d1
+ andi.w #31,d1
+ lea.l SineTab(pc),a0
+ moveq.l #0,d4
+ move.b (a0,d1.w),d4
+ moveq.l #0,d1
+ move.b C_VIBDEP(a3),d1
+ mulu.w d1,d4
+ lsr.w #7,d4
+ move.w C_PER(a3),d1
+ btst.l #5,d0
+ beq.s Vib10
+ sub.w d4,d1
+ bra.s Vib20
+Vib10 add.w d4,d1
+Vib20 move.w d1,C_OUT(a3)
+ move.b C_VIBSPD(a3),d1
+ add.b d1,C_VIBPOS(a3)
+ andi.b #63,C_VIBPOS(a3)
+ rts
+
+* VolSlide: Parameter d3 (high: hoch, sonst low: runter)
+VolSlide move.b d3,d0
+ lsr.b #4,d0
+ beq.s VSlide20
+ add.b C_VOL(a3),d0
+ cmpi.b #64,d0
+ bls.s VSlide10
+ moveq.l #64,d0
+VSlide10 move.b d0,C_VOL(a3)
+ rts
+VSlide20 move.b C_VOL(a3),d0
+ move.b d3,d1
+ andi.b #$0F,d1
+ sub.b d1,d0
+ bcc.s VSlide30
+ moveq.l #0,d0
+VSlide30 move.b d0,C_VOL(a3)
+ rts
+
+ pag
+********************
+* Output: GF1-Register der vier Kanaele in den Block schreiben
+*
+Output lea.l Chan(a6),a3
+ lea.l Blk(a6),a1
+ moveq.l #0,d7 Kanal = Stimme
+Out10 tst.b C_TRIG(a3)
+ beq Out50
+ clr.b C_TRIG(a3)
+ move.w C_SMP(a3),d0 Sample da?
+ beq Out50
+ mulu.w #S_SIZE,d0
+ lea.l Samples(a6),a2
+ adda.l d0,a2
+ tst.l S_LEN(a2)
+ beq Out50
+ move.b #R_CTRL,d1 anhalten
+ moveq.l #3,d3
+ bsr Entry
+ move.l S_ADDR(a2),d4 Anfang/Ende: Schleife oder ganzes Sample
+ moveq.l #0,d6 Stimmensteuerung: ohne Schleife
+ cmpi.l #2,S_LLEN(a2)
+ bls.s Out20
+ add.l S_LSTART(a2),d4
+ move.l d4,d5
+ add.l S_LLEN(a2),d5
+ moveq.l #8,d6 Schleife
+ bra.s Out30
+Out20 move.l d4,d5
+ add.l S_LEN(a2),d5
+Out30 move.b #R_START,d1
+ move.l d4,d0
+ bsr AddrEnt
+ move.b #R_END,d1
+ move.l d5,d0
+ bsr AddrEnt
+ moveq.l #0,d0 Startposition: Anfang + Offset * 256
+ move.b C_OFFS(a3),d0
+ lsl.l #8,d0
+ cmp.l S_LEN(a2),d0
+ blo.s Out35
+ move.l S_LEN(a2),d0
+Out35 add.l S_ADDR(a2),d0
+ move.b #R_CUR,d1
+ bsr AddrEnt
+ bsr FcVol
+ move.b #R_CTRL,d1 starten
+ move.w d6,d3
+ bsr Entry
+ bra.s Out60
+Out50 bsr FcVol
+Out60 lea.l C_SIZE(a3),a3
+ addq.w #1,d7
+ cmpi.w #NCH,d7
+ blo Out10
+ rts
+
+* FcVol: Frequenz aus C_OUT und Lautstaerke aus C_VOL
+FcVol move.w C_OUT(a3),d0
+ cmpi.w #54,d0
+ blo.s FcVol10 keine/ungueltige Periode: Frequenz lassen
+ move.l #FCNUM,d3
+ divu.w d0,d3
+ move.b #R_FC,d1
+ bsr Entry
+FcVol10 moveq.l #0,d0
+ move.b C_VOL(a3),d0
+ add.w d0,d0
+ lea.l VolTab(pc),a0
+ move.w (a0,d0.w),d3
+ move.b #R_VOL,d1
+ bra Entry
+
+* AddrEnt: GF1-Adresse d0.l in Register d1 (high) und d1+1 (low)
+AddrEnt move.l d0,-(a7)
+ lsr.l #7,d0
+ andi.w #$1FFF,d0
+ move.w d0,d3
+ bsr Entry
+ move.l (a7)+,d0
+ andi.w #$7F,d0
+ lsl.w #8,d0
+ lsl.w #1,d0
+ move.w d0,d3
+ addq.b #1,d1
+* weiter in Entry
+
+* Entry: Eintrag {Stimme d7, Register d1, Wert d3} in den Block
+Entry cmpi.w #MAXBLK,NBlk(a6)
+ bhs.s Entry90
+ move.b d7,(a1)+
+ move.b d1,(a1)+
+ move.w d3,-(a7)
+ move.b (a7)+,(a1)+ Wert high
+ move.b d3,(a1)+ Wert low
+ addq.w #1,NBlk(a6)
+Entry90 rts
+
+* Flush: Block mit einem SS.RegBlk schreiben
+Flush move.w NBlk(a6),d2
+ beq.s Flush90
+ move.w SndPath(a6),d0
+ move.w #SS.RegBlk,d1
+ lea.l Blk(a6),a0
+ move.l a0,d4
+ OS9 I$SetStt
+Flush90 rts
+
+ pag
+********************
+* Unterprogramme
+*
+
+* SetTempo: BPM d0.w -> Timer 1 (80 us, ab 123 BPM) oder Timer 2 (320 us)
+SetTempo move.w d0,Bpm(a6)
+ move.l #31250,d1 Tick = 2,5 s / BPM = 31250 / BPM x 80 us
+ divu.w d0,d1
+ cmpi.w #256,d1
+ bhi.s SetT20
+ move.w #256,d3
+ sub.w d1,d3
+ move.w #R_T1,d2
+ bsr RegWr
+ move.w #R_TMRCTL,d2
+ moveq.l #4,d3 Timer-1-IRQ
+ bra.s RegWr
+SetT20 lsr.w #2,d1 in 320-us-Schritten
+ move.w #256,d3
+ sub.w d1,d3
+ move.w #R_T2,d2
+ bsr RegWr
+ move.w #R_TMRCTL,d2
+ moveq.l #8,d3 Timer-2-IRQ
+* faellt durch
+
+* RegWr: GF1-Register d2.w (Stimme*256+Register) = d3.w
+RegWr move.w SndPath(a6),d0
+ move.w #SS.RegWr,d1
+ OS9 I$SetStt
+ rts
+
+* Upload: d5 Bytes ab (a0) nach GF1-Adresse d3, in Stuecken bis 32 KB
+Upload movem.l d0/d2-d5/a0,-(a7)
+Upload10 tst.l d5
+ beq.s Upload90
+ move.l #32768,d2
+ cmp.l d5,d2
+ bls.s Upload20
+ move.l d5,d2
+Upload20 move.l d2,-(a7)
+ move.w SndPath(a6),d0
+ move.w #SS.DramWr,d1
+ move.l a0,d4
+ OS9 I$SetStt
+ move.l (a7)+,d2
+ bcs.s Upload95
+ adda.l d2,a0
+ add.l d2,d3
+ sub.l d2,d5
+ bra.s Upload10
+Upload90 andi.b #$FE,ccr
+Upload95 movem.l (a7)+,d0/d2-d5/a0
+ rts
+
+* Info: "modplay: <Titel> - n Muster, m Positionen, k KB Samples"
+Info lea.l Line(a6),a1
+ lea.l PreMsg(pc),a0
+ bsr PutStr
+ movea.l FileBuf(a6),a0 Titel, bis 20 Zeichen
+ moveq.l #19,d1
+Info10 move.b (a0)+,d0
+ beq.s Info20
+ cmpi.b #$20,d0
+ blo.s Info15
+ cmpi.b #$7E,d0
+ bhi.s Info15
+ move.b d0,(a1)+
+Info15 dbra d1,Info10
+Info20 lea.l DashMsg(pc),a0
+ bsr PutStr
+ moveq.l #0,d0
+ move.w NPat(a6),d0
+ bsr PutNum
+ lea.l PatMsg(pc),a0
+ bsr PutStr
+ moveq.l #0,d0
+ move.w SongLen(a6),d0
+ bsr PutNum
+ lea.l PosMsg(pc),a0
+ bsr PutStr
+ move.l DramTop(a6),d0
+ lsr.l #8,d0
+ lsr.l #2,d0 KB
+ bsr PutNum
+ lea.l KbMsg(pc),a0
+ bsr PutStr
+ move.b #C$CR,(a1)+
+ lea.l Line(a6),a0
+* faellt durch
+
+* Print: Zeile ab (a0) auf die Standardausgabe
+Print moveq.l #1,d0
+ moveq.l #100,d1
+ OS9 I$WritLn
+ rts
+
+* PutStr: Text (a0), mit 0 beendet, nach (a1)+
+PutStr move.b (a0)+,d0
+ beq.s PutStr10
+ move.b d0,(a1)+
+ bra.s PutStr
+PutStr10 rts
+
+* PutNum: d0.l (< 655360) dezimal nach (a1)+
+PutNum movem.l d0-d2,-(a7)
+ moveq.l #0,d2
+PutNum10 divu.w #10,d0
+ swap d0
+ move.w d0,-(a7)
+ clr.w d0
+ swap d0
+ addq.w #1,d2
+ tst.l d0
+ bne.s PutNum10
+PutNum20 move.w (a7)+,d1
+ addi.b #$30,d1
+ move.b d1,(a1)+
+ subq.w #1,d2
+ bne.s PutNum20
+ movem.l (a7)+,d0-d2
+ rts
+
+* SkipSp: Leerzeichen ueberspringen
+SkipSp cmpi.b #$20,(a5)
+ bne.s SkipSp10
+ addq.l #1,a5
+ bra.s SkipSp
+SkipSp10 rts
+
+* Icpt: Timer-Signale zaehlen, alles andere (^C, ^E) bricht ab
+Icpt cmpi.w #TICKSIG,d1
+ bne.s Icpt10
+ addq.l #1,Count(a6)
+ OS9 F$RTE
+Icpt10 move.b #1,Stop(a6)
+ OS9 F$RTE
+
+ pag
+********************
+* Tabellen
+*
+* GF1-Lautstaerke fuer MOD-Lautstaerke 0..64 (64 = Verstaerkung 0,5)
+VolTab dc.w 0,36864,40960,43008,45056,46080,47104,48128
+ dc.w 49152,49664,50176,50688,51200,51712,52224,52736
+ dc.w 53248,53504,53760,54016,54272,54528,54784,55040
+ dc.w 55296,55552,55808,56064,56320,56576,56832,57088
+ dc.w 57344,57472,57600,57728,57856,57984,58112,58240
+ dc.w 58368,58496,58624,58752,58880,59008,59136,59264
+ dc.w 59392,59520,59648,59776,59904,60032,60160,60288
+ dc.w 60416,60544,60672,60800,60928,61056,61184,61312
+ dc.w 61440
+* 2^(-n/12) x 32768, n = 0..15 Halbtoene (Arpeggio: Periode kleiner = hoeher)
+SemiTab dc.w 32768,30929,29193,27554,26008,24548,23170,21870
+ dc.w 20643,19484,18390,17358,16384,15464,14596,13777
+* Finetune 0..7 = 0..+7, 8..15 = -8..-1 Achtelhalbtoene: 2^(-ft/96) x 32768
+FtTab dc.w 32768,32532,32298,32066,31835,31606,31379,31153
+ dc.w 34716,34467,34219,33973,33728,33486,33245,33005
+* Vibrato-Sinus (halbe Welle, 0..255)
+SineTab dc.b 0,24,49,74,97,120,141,161,180,197,212,224,235,244,250,253
+ dc.b 255,253,250,244,235,224,212,197,180,161,141,120,97,74,49,24
+* Panorama der Kanaele 0..3 (0 = links, 15 = rechts)
+PanTab dc.b 3,12,12,3
+
+DevName dc.b "/gus",0
+PreMsg dc.b "modplay: ",0
+DashMsg dc.b " - ",0
+PatMsg dc.b " Muster, ",0
+PosMsg dc.b " Positionen, ",0
+KbMsg dc.b " KB Samples",0
+EndMsg dc.b "modplay: Ende",C$CR
+StopMsg dc.b "modplay: abgebrochen",C$CR
+UseMsg dc.b "Aufruf: modplay <datei.mod>",C$CR
+ModMsg dc.b "modplay: keine 4-Kanal-MOD-Datei",C$CR
+BigMsg dc.b "modplay: Samples groesser als 1 MB",C$CR
+ErrPre dc.b "modplay: ",0
+CantMsg dc.b "kann ",0
+NotOpMsg dc.b " nicht oeffnen - ",0
+ErrMsg dc.b "Fehler #",0
+
+ ends
+
+*****************************************************************************
+* EOF modplay.a
+*****************************************************************************
