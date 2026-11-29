@@ -56,4 +56,6 @@ nicht kennt; `MEDIA/` lässt sich unabhängig davon bauen.
   Fehlermeldungen geprüft).
 - Boot-Tests in Q9-Flux (`Q9-Flux-68k/test/expect/`):
   `test_mp3play_run.exp`, `test_modplay_run.exp`, `test_opmplay_run.exp`,
-  `test_mixer_run.exp`; mit `Q9_AUDIO=0` laufen sie ohne Ton.
+  `test_mixer_run.exp`, dazu `test_media_errors.exp` für die Fehlermeldungen
+  (Gerät fehlt `#000:221`, Datei fehlt `#000:216`, lange Namen); mit
+  `Q9_AUDIO=0` laufen sie ohne Ton.
