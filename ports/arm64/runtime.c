@@ -8,14 +8,16 @@
 #include <signal.h>
 #include <sg_codes.h>
 #include <modes.h>
+#include <UNIX/stat.h>
 #include "abi.h"
 
 struct result { int64_t value; uint64_t extra; };
 static struct result service(unsigned int code, uint64_t a, uint64_t b)
 {
     register uint64_t x0 __asm__("x0") = a, x1 __asm__("x1") = b;
+    register uint64_t x2 __asm__("x2") = code==Q9A_I_CREATE?Q9A_PERM_DEFAULT:0, x3 __asm__("x3")=0;
     register uint64_t x8 __asm__("x8") = code;
-    __asm__ volatile("svc #0" : "+r"(x0), "+r"(x1) : "r"(x8) : "x2", "memory", "cc");
+    __asm__ volatile("svc #0" : "+r"(x0), "+r"(x1), "+r"(x2), "+r"(x3) : "r"(x8) : "memory", "cc");
     return (struct result){(int64_t)x0, x1};
 }
 static struct result service3(unsigned int code, uint64_t a, uint64_t b, uint64_t c)
@@ -32,6 +34,24 @@ static struct result service4(unsigned int code, uint64_t a, uint64_t b, uint64_
     __asm__ volatile("svc #0" : "+r"(x0), "+r"(x1), "+r"(x2), "+r"(x3) : "r"(x8) : "memory", "cc");
     return (struct result){(int64_t)x0, x1};
 }
+int makdir(const char *name, int mode, int permissions, int size)
+{ return service4(Q9A_I_MAKDIR,(uintptr_t)name,(uint32_t)mode,(uint32_t)permissions,(uint32_t)size).value<0?-1:0; }
+int q9_stat_mode(const char *name, u_int32 mode, struct stat *out)
+{
+    memset(out,0,sizeof(*out));
+    struct result opened=service(Q9A_I_OPEN,(uintptr_t)name,mode|Q9A_MODE_DIR);
+    if (opened.value>=0) out->st_mode=S_IFDIR;
+    else opened=service(Q9A_I_OPEN,(uintptr_t)name,mode);
+    if (opened.value<0) return -1;
+    int64_t size=service(Q9A_I_GETSTT,(uint64_t)opened.value,Q9A_SS_SIZE).value;
+    if (size>=0) out->st_size=(u_int32)size;
+    return service(Q9A_I_CLOSE,(uint64_t)opened.value,0).value<0?-1:0;
+}
+int stat(const char *name, struct stat *out) { return q9_stat_mode(name,0,out); }
+char *strcpy(char *out, const char *in)
+{ char *start=out; do { *out=*in; out++; } while (*in++); return start; }
+char *strchr(const char *in, int value)
+{ do { if (*in==(char)value) return (char *)in; } while (*in++); return 0; }
 error_code q9_link_resident(const char *name)
 {
     int64_t result=service(Q9A_LINK,(uintptr_t)name,Q9A_LINK_KEEP).value;

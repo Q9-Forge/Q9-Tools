@@ -7,6 +7,7 @@ typedef u_int32 path_id;
 #define FAM_EXEC 4U
 #define FAM_SHARE 0x40U
 #define FAM_DIR 0x80U
+#define FAM_SIZE 0x2000U
 struct q9_directory_paths { char data[256], execution[256]; };
 error_code q9_get_directories(struct q9_directory_paths *);
 error_code _os_chgdir(const char *, u_int32);

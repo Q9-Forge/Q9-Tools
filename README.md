@@ -32,5 +32,6 @@ Public License (GPL) as stated in its file header.
 ## ARM64 development port
 
 The Q9 ARM64 development kernel builds `mfree`, `mdir`, `procs`, `echo` and
-`sleep` directly from this repository. See [ports/arm64](ports/arm64/README.md)
+`sleep`, file/directory tools (including `makdir`), and module-management
+commands directly from this repository. See [ports/arm64](ports/arm64/README.md)
 for the runtime adapters, build invocation and current limits.

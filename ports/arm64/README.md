@@ -2,13 +2,13 @@
 
 The Q9-OS ARM64 build compiles canonical `SYSTEM/` command sources with these
 freestanding headers, `start.c`, and `runtime.c`. Current commands include
-mfree, mdir, procs, echo, sleep, dump, ident, tmode, dir, pwd, del, load, link and unlink. The source
+mfree, mdir, procs, echo, sleep, dump, ident, tmode, dir, pwd, del, load, link, unlink and makdir. The source
 is packaged into independent Q9 modules by Q9-OS's `tools_build_modules.py`.
 Set `Q9_TOOLS_ROOT` there to select this checkout.
 
 ## Startup and execution ABI
 
-Execution ABI 0xa646 passes a `q9a_fork_params` record to the raw module entry.
+Execution ABI 0xa647 passes a `q9a_fork_params` record to the raw module entry.
 The assembly trampoline supplies `q9a_program(parameters, startup)`, and
 `start.c` converts text into `main(argc, argv)`. It supports up to 4096 bytes
 of parameter text, 32 arguments after argv[0], quoting and escapes. Too many
@@ -91,3 +91,12 @@ alternate report. The owner column accommodates full 16-bit group/user IDs.
 `procs` marks Q9A_SUSPENDED processes with `h` and recognizes AProc, SSpd,
 GetSys and SetSys in last-service reports. Suspend/activate and the selected
 scheduler-global interfaces are documented by the companion kernel ABI.
+
+
+The canonical makdir utility uses native I$MakDir, including execution-relative
+creation and parent/stdin/file-list options. The small stat adapter supplies only
+file/directory identity and size for that utility; it is not a complete POSIX stat
+implementation. Rebuilt two-argument create helpers explicitly supply default
+permissions (0x113 / host 0644) and size zero. Native four-argument Create takes
+explicit permissions and size; FAM_SIZE (0x2000) enables initial sizing. All
+modules and boot bundles must be rebuilt for 0xa647; older modules are rejected.

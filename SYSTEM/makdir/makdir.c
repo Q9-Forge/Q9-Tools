@@ -59,7 +59,11 @@ static int make_one(const char *path, const struct options *options)
 {
     struct stat info;
 
+#ifdef __Q9_ARM64__
+    if (q9_stat_mode(path,options->execution_dir?FAM_EXEC:0,&info)==0) {
+#else
     if (stat(path, &info) == 0) {
+#endif
         if ((info.st_mode & S_IFDIR) != 0)
             return 0;
         if (!options->quiet)
