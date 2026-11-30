@@ -53,6 +53,8 @@ static const char *procs_last(uint64_t service)
     case Q9A_SPRIOR: return "SPrior";
     case Q9A_SUSER: return "SUser";
     case Q9A_CHAIN: return "Chain";
+    case Q9A_SRQMEM: return "SRqMem";
+    case Q9A_SRTMEM: return "SRtMem";
     case Q9A_SEND: return "Send";
     case Q9A_SLEEP: return "Sleep";
     case Q9A_WAIT: return "Wait";
