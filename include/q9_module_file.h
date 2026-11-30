@@ -79,7 +79,7 @@ static void q9_mput32(unsigned char *p, unsigned long value, int little)
 
 //-------------------------------------------------------------------------------------------------
 // Function:    q9_mbyteorder
-// Description: Detect the byte order of a module from its sync code $4AFC.
+// Description: Detect the byte order of a module from its 68k/x86 or ARM sync code.
 // Parameter:   const unsigned char *p                  start of the module
 // Return:      int                                     0 big endian, 1 little endian, -1 no module
 //-------------------------------------------------------------------------------------------------
@@ -87,6 +87,7 @@ static int q9_mbyteorder(const unsigned char *p)
 {
     if (p[0] == 0x4a && p[1] == 0xfc) return 0;
     if (p[0] == 0xfc && p[1] == 0x4a) return 1;
+    if (p[0] == 0x79 && p[1] == 0xff) return 1;
     return -1;
 }
 

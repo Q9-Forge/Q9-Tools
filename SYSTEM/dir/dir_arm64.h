@@ -1,0 +1,129 @@
+/* Native IOMan directory reader. Legacy RFM entries contain 29-byte names
+ * and opaque 24-bit IDs; IDs are never treated as physical disk sectors. */
+#include <string.h>
+#include <modes.h>
+#include <sg_codes.h>
+#define DIR_CAPACITY 512U
+struct native_entry { char name[30]; u_int32 id; };
+static struct native_entry entries[DIR_CAPACITY];
+struct native_dir_options { int all, plain, sorted, extended, mark, execution; };
+static void dir_usage(void)
+{
+    fputs("Usage: dir [-aused] [absolute-directory ...]\015",stdout);
+    fputs("Default: current data directory; -x selects execution directory\015",stdout);
+    fputs("-a include dot names; -u full paths; -s directory order\015",stdout);
+    fputs("-e details; -d mark directories; -? help\015",stdout);
+    fputs("Recursive and path-list modes are unavailable.\015",stdout);
+}
+static int directory_record(path_id path, unsigned char record[32])
+{
+    unsigned int used=0;
+    while (used<32) {
+        u_int32 count=32-used;
+        error_code error=_os_read(path,record+used,&count);
+        if(error==211 && !count) return used ? -1 : 0;
+        if(error || !count || count>32-used) return -1;
+        used+=count;
+    }
+    return 1;
+}
+static void dir_attributes(unsigned char flags, char out[9])
+{
+    const char *letters="dsewrewr";
+    for(unsigned int i=0;i<8;i++) out[i]=flags&(0x80U>>i) ? letters[i] : '-';
+    out[8]=0;
+}
+static int native_list(const char *name, const struct native_dir_options *options)
+{
+    path_id path; error_code error=_os_open(name,FAM_READ|FAM_DIR|(options->execution?FAM_EXEC:0),&path);
+    if(error) { fprintf(stderr,"dir: cannot open %s (error %u)\015",name,error); return 1; }
+    unsigned int count=0; int failed=0;
+    for(;;) {
+        unsigned char raw[32]; int n=directory_record(path,raw);
+        if(!n) break;
+        if(n<0) { fputs("dir: incomplete directory record\015",stderr); failed=1; break; }
+        if(!raw[0]) continue;
+        struct native_entry entry; memset(&entry,0,sizeof(entry));
+        unsigned int i;
+        for(i=0;i<29;i++) {
+            unsigned char c=raw[i]&127U;
+            if(c<32 || c=='/' || c==127) break;
+            entry.name[i]=(char)c;
+            if(raw[i]&128U) break;
+        }
+        if(i==29 || !(raw[i]&128U) || !entry.name[i]) { fputs("dir: invalid directory name\015",stderr); failed=1; break; }
+        entry.id=(u_int32)raw[29]<<16 | (u_int32)raw[30]<<8 | raw[31];
+        if(!entry.id) { fputs("dir: invalid directory entry ID\015",stderr); failed=1; break; }
+        if(!options->all && entry.name[0]=='.') continue;
+        if(count==DIR_CAPACITY) { fputs("dir: directory exceeds 512 visible entries\015",stderr); failed=1; break; }
+        unsigned int at=count;
+        if(options->sorted) while(at && strcmp(entries[at-1].name,entry.name)>0) { entries[at]=entries[at-1]; at--; }
+        entries[at]=entry; count++;
+    }
+    if(!failed) {
+        if(!options->plain) {
+            printf("\015Directory of %s\015",name);
+            if(options->extended) printf("%-7s %-13s %-10s %6s %10s %s\015",
+                "Owner","Last modified","Attributes","ID","Size","Name");
+        }
+        unsigned int width=16, column=0;
+        for(unsigned int i=0;i<count;i++) {
+            unsigned int n=(unsigned int)strlen(entries[i].name)+2+(options->mark?1:0);
+            if(n>width) width=n;
+        }
+        unsigned int columns=80/width; if(!columns) columns=1;
+        for(unsigned int i=0;i<count;i++) {
+            unsigned char fd[256]; int directory=0;
+            if(options->extended || options->mark) {
+                error=_os_gs_fdinf(path,entries[i].id,fd);
+                if(error) { fprintf(stderr,"dir: metadata read failed (error %u)\015",error);failed=1;break; }
+                directory=(fd[0]&0x80U)!=0;
+            }
+            if(options->extended) {
+                char attr[9];dir_attributes(fd[0],attr);
+                unsigned long size=(unsigned long)fd[9]<<24 | (unsigned long)fd[10]<<16 | (unsigned long)fd[11]<<8 | fd[12];
+                printf("%3u.%-3u ",fd[1],fd[2]);
+                if(fd[4]>=1 && fd[4]<=12 && fd[5]>=1 && fd[5]<=31 && fd[6]<=23 && fd[7]<=59) printf("%02u/%02u/%02u %02u%02u ",fd[3]%100U,fd[4],fd[5],fd[6],fd[7]);
+                else fputs("--/--/-- ---- ",stdout);
+                printf("%-10s %6lX %10lu %s%s\015",attr,(unsigned long)entries[i].id,size,entries[i].name,options->mark&&directory?"/":"");
+            } else if(options->plain) {
+                size_t length=strlen(name);
+                printf("%s%s%s%s\015",name,length&&name[length-1]=='/'?"":"/",entries[i].name,options->mark&&directory?"/":"");
+            } else {
+                unsigned int length=(unsigned int)strlen(entries[i].name)+(options->mark&&directory?1:0);
+                printf("%s%s",entries[i].name,options->mark&&directory?"/":"");
+                if(++column==columns) { putchar('\015');column=0; }
+                else for(unsigned int pad=length;pad<width;pad++) putchar(' ');
+            }
+        }
+        if(!options->plain && !options->extended && column) putchar('\015');
+    }
+    if(_os_close(path)) { fputs("dir: close failed\015",stderr);failed=1; }
+    return failed;
+}
+int main(int argc,char **argv)
+{
+    struct native_dir_options options={.sorted=1}; int operands=0,status=0;
+    for(int i=1;i<argc;i++) {
+        if(argv[i][0]!='-') { operands++;continue; }
+        if(!argv[i][1]) { dir_usage();return 1; }
+        for(const char *p=argv[i]+1;*p;p++) {
+            if(*p=='?') { dir_usage();return 0; }
+            if(*p=='a') options.all=1;
+            else if(*p=='u') options.plain=1;
+            else if(*p=='s') options.sorted=0;
+            else if(*p=='e') options.extended=1;
+            else if(*p=='d') options.mark=1;
+            else if(*p=='x') options.execution=1;
+            else { fprintf(stderr,"dir: unsupported option '%c'\015",*p);return 1; }
+        }
+    }
+    if(!operands) {
+        struct q9_directory_paths paths;
+        error_code error=q9_get_directories(&paths);
+        if(error) { fprintf(stderr,"dir: directory query failed (error %u)\015",error);return 1; }
+        return native_list(options.execution?paths.execution:paths.data,&options);
+    }
+    for(int i=1;i<argc;i++) if(argv[i][0]!='-') status|=native_list(argv[i],&options);
+    return status;
+}

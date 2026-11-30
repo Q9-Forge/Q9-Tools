@@ -3,7 +3,7 @@
 //
 // Description: Display the process table: IDs, owner, priority, state and module of each process.
 // Owner:       afoe / cla
-// Version:     0.12
+// Version:     0.13
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //
@@ -14,6 +14,7 @@
 // 26-08-04| 0.10| Initial version                                                          | cla
 // 26-11-25| 0.11| File and function headers, comments in English                           | cla
 // 26-11-26| 0.12| Reword usage and diagnostic messages                                     | gud
+// 26-11-30| 0.13| ARM64 snapshot adapter and native-width display                          | cod
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <stdio.h>
@@ -21,7 +22,14 @@
 #include <string.h>
 #include <process.h>
 
+#if defined(__Q9_ARM64__)
+typedef struct q9_arm64_process q9_process_info;
+#elif defined(__Q9_X86__)
+typedef struct q9_x86_process q9_process_info;
+#endif
+
 struct options {
+    int extended;
     int alternate;
     int every;
     int both;
@@ -39,22 +47,45 @@ static void usage(void)
 {
     fputs("Usage:   procs [<opts>] [<pids>]\015", stdout);
     fputs("Purpose: list active processes and their state\015", stdout);
-    fputs("     -a    show system call and I/O counters\015", stdout);
+    fputs("     -a    show alternate process information\015", stdout);
     fputs("     -e    include all active processes\015", stdout);
-    fputs("     -b    show standard fields together with counters\015", stdout);
+    fputs("     -b    show regular and alternate information\015", stdout);
+#ifdef __Q9_ARM64__
+    fputs("     -x    show extended tick/preemption accounting\015", stdout);
+#endif
 }
 
-#ifdef __Q9_X86__
+#ifdef __Q9_ARM64__
+#include "procs_arm64.h"
+#else
+#if defined(__Q9_X86__) || defined(__Q9_ARM64__)
 
 //-------------------------------------------------------------------------------------------------
 // Function:    print_process
-// Description: Print one Q9/x86 process descriptor, with alternate data for -a/-b.
-// Parameter:   struct q9_x86_process *process          copy of the process descriptor
+// Description: Print one native process descriptor, with alternate data for -a/-b.
+// Parameter:   q9_process_info *process          copy of the process descriptor
 //              struct options *options                 command line options
 // Return:      void                                    no return
 //-------------------------------------------------------------------------------------------------
-static void print_process(struct q9_x86_process *process, struct options *options)
+static void print_process(q9_process_info *process, struct options *options)
 {
+#ifdef __Q9_ARM64__
+    const char *state = "unknown";
+    if (process->p_state == 1) state = "ready";
+    else if (process->p_state == 2) state = "running";
+    else if (process->p_state == 3) state = "read";
+    else if (process->p_state == 4) state = "wait";
+    else if (process->p_state == 5) state = "sleep";
+    else if (process->p_state == 6) state = "zombie";
+    printf("%5u %5u %10lu %-7s %s\015", process->p_id, process->p_pid,
+           (unsigned long)process->p_datasz, state, process->p_name);
+    if (options->alternate || options->both) {
+        printf("       F$calls %8lu  I$calls %8lu  User ticks %8lu  System ticks %8lu\015",
+               (unsigned long)process->p_fcalls, (unsigned long)process->p_icalls,
+               (unsigned long)process->p_uticks, (unsigned long)process->p_sticks);
+        printf("       Preemptions %lu\015", (unsigned long)process->p_preemptions);
+    }
+#else
     printf("%5lu %5lu %04lx.%04lx %5u %8lu %08lx $%08lx\015",
         (unsigned long)process->p_id,(unsigned long)process->p_pid,
         (unsigned long)(process->p_owner>>16),(unsigned long)(process->p_owner&65535U),
@@ -64,6 +95,7 @@ static void print_process(struct q9_x86_process *process, struct options *option
         printf("       Age %u  F$calls %lu  I$calls %lu  User ticks %lu  System ticks %lu\015",
             process->p_age,(unsigned long)process->p_fcalls,(unsigned long)process->p_icalls,
             (unsigned long)process->p_uticks,(unsigned long)process->p_sticks);
+#endif
 }
 #else
 
@@ -119,8 +151,8 @@ static int selected_pid(struct options *options, process_id pid)
 int main(int argc, char **argv)
 {
     struct options options;
-#ifdef __Q9_X86__
-    struct q9_x86_process process;
+#if defined(__Q9_X86__) || defined(__Q9_ARM64__)
+    q9_process_info process;
     unsigned int limit;
     unsigned char table_copy[4096];
 #else
@@ -157,7 +189,11 @@ int main(int argc, char **argv)
                 return 1;
             }
             index = (unsigned int)atoi(*argv);
+#ifdef __Q9_ARM64__
+            if (index == 0) {
+#else
             if (index == 0 || index > 255) {
+#endif
                 fprintf(stderr, "invalid process id \"%s\"\015", *argv);
                 return 1;
             }
@@ -165,7 +201,8 @@ int main(int argc, char **argv)
         }
     }
 
-    /* F$GPrDBT copies the process descriptor base table into user memory.
+    /* ARM64 returns a count followed by live PIDs. Other targets use the DBT.
+       F$GPrDBT copies the process descriptor base table into user memory.
        Its entries are kernel pointers, so they are intentionally not
        followed here.  F$GPrDsc is then used to copy each descriptor. */
     table_size = sizeof table_copy;
@@ -175,14 +212,22 @@ int main(int argc, char **argv)
                 (unsigned int)error);
         return 1;
     }
-#ifdef __Q9_X86__
+#if defined(__Q9_X86__) || defined(__Q9_ARM64__)
+#ifdef __Q9_ARM64__
+    printf("%5s %5s %10s %-7s %s\015", "PID", "PPID", "MemBytes", "State", "Module");
+#else
     fputs("  PID  PPID Group.User Prior MemBytes State Module\015",stdout);
+#endif
 #else
     fputs(" PID  PPID Grp.Usr Prior  MemSiz Sig S Module\015", stdout);
 #endif
+#ifdef __Q9_ARM64__
+    printf("%5s %5s %10s %-7s %s\015", "-----", "-----", "----------", "-------", "-------------------------------");
+#else
     fputs("---- ---- ------- ----- ------ --- - ------------\015", stdout);
+#endif
     shown = 0;
-#ifdef __Q9_X86__
+#if defined(__Q9_X86__) || defined(__Q9_ARM64__)
     if (table_size < 4) return 1;
     limit=*(u_int32 *)table_copy;
     if (limit > (table_size-4)/4) { fputs("process table exceeds buffer capacity\015",stderr); return 1; }
@@ -190,11 +235,15 @@ int main(int argc, char **argv)
 #else
     for (index = 1; index < 256; ++index) {
 #endif
+#ifdef __Q9_ARM64__
+        pid = ((const u_int32 *)table_copy)[index];
+#else
         pid = (process_id)index;
+#endif
         table_size = sizeof process;
         error = _os_gprdsc(pid, &process, &table_size);
         if (error != 0 || table_size < 16 ||
-#ifdef __Q9_X86__
+#if defined(__Q9_X86__) || defined(__Q9_ARM64__)
             process.p_id == 0 ||
 #else
             process._id == 0 ||
@@ -208,3 +257,5 @@ int main(int argc, char **argv)
         fputs("no readable process descriptors.\015", stderr);
     return 0;
 }
+
+#endif /* __Q9_ARM64__ */

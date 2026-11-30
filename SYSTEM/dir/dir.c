@@ -20,6 +20,9 @@
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <stdio.h>
+#ifdef __Q9_ARM64__
+#include "dir_arm64.h"
+#else
 #include <dir.h>
 #include <stdlib.h>
 #include <string.h>
@@ -508,3 +511,5 @@ int main(int argc, char **argv)
     }
     return status;
 }
+
+#endif /* __Q9_ARM64__ */

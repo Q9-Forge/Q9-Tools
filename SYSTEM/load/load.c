@@ -18,9 +18,13 @@
 
 #include <stdio.h>
 #include <string.h>
-#include <errno.h>
 #include <module.h>
+#ifdef __Q9_ARM64__
+#include <modes.h>
+#else
+#include <errno.h>
 #include <memory.h>
+#endif
 
 struct options {
     int sticky;
@@ -41,10 +45,14 @@ static void usage(void)
 {
     fputs("Usage:   load [<opts>] {<module> [<opts>]}\015", stdout);
     fputs("Purpose: load module files into system memory\015", stdout);
+#ifndef __Q9_ARM64__
     fputs("     -s            mark loaded module as sticky\015", stdout);
+#endif
     fputs("     -l            show path of each loaded file\015", stdout);
     fputs("     -d            read module file from the default data directory\015", stdout);
+#ifndef __Q9_ARM64__
     fputs("     -c=<color>    request a specific memory color\015", stdout);
+#endif
     fputs("     -z=<file>     read module file names from <file>\015", stdout);
     fputs("     -i            continue with remaining files after a load error\015", stdout);
     fputs("     -z            read module file names from standard input\015", stdout);
@@ -57,6 +65,7 @@ static void usage(void)
 // Parameter:   const char *name                        color name (PATH, SYSRAM, VIDEO1, VIDEO2)
 // Return:      u_int32                                 memory type, (u_int32)-1 if unknown
 //-------------------------------------------------------------------------------------------------
+#ifndef __Q9_ARM64__
 static u_int32 color_value(const char *name)
 {
     if (strcmp(name, "PATH") == 0)
@@ -69,6 +78,7 @@ static u_int32 color_value(const char *name)
         return VIDEO2;
     return (u_int32)-1;
 }
+#endif
 
 //-------------------------------------------------------------------------------------------------
 // Function:    load_one
@@ -80,22 +90,37 @@ static u_int32 color_value(const char *name)
 static int load_one(const char *name, struct options *options)
 {
     char path[256];
+#ifndef __Q9_ARM64__
     mh_com *header;
     void *data;
     u_int16 type_lang;
     u_int16 attr_rev;
+#endif
     error_code error;
+    size_t prefix;
+    size_t length;
 
-    if (options->data_path != NULL)
-        sprintf(path, "%s/%s", options->data_path, name);
-    else
-        strcpy(path, name);
+    prefix = options->data_path != NULL ? strlen(options->data_path) : 0;
+    length = strlen(name);
+    if (length >= sizeof(path) || (options->data_path != NULL && prefix >= sizeof(path)-length-1)) {
+        fprintf(stderr, "module file name too long: \"%s\"\015", name);
+        return 1;
+    }
+    if (options->data_path != NULL) {
+        memcpy(path, options->data_path, prefix);
+        path[prefix++] = '/';
+    }
+    memcpy(path+prefix, name, length+1);
+#ifdef __Q9_ARM64__
+    error = q9_load_resident(path, options->data_dir ? FAM_READ : FAM_EXEC);
+#else
     type_lang = 0;
     attr_rev = 0;
     if (options->sticky)
         attr_rev = (u_int16)(MA_GHOST << 8);
     error = _os_load(path, &header, &data, type_lang, &type_lang,
                      &attr_rev, options->color);
+#endif
     if (error != 0) {
         fprintf(stderr, "can't load \"%s\" - Error #%03d\015", path, error);
         return 1;
@@ -126,7 +151,11 @@ int main(int argc, char **argv)
     options.print_path = 0;
     options.data_dir = 0;
     options.ignore = 0;
+#ifdef __Q9_ARM64__
+    options.color = 0;
+#else
     options.color = MEM_ANY;
+#endif
     options.data_path = NULL;
     list = NULL;
     status = 0;
@@ -137,12 +166,19 @@ int main(int argc, char **argv)
             usage();
             return 0;
         } else if (strcmp(*argv, "-s") == 0) {
+#ifdef __Q9_ARM64__
+            fputs("sticky loading is not supported on ARM64\015", stderr);
+            return 1;
+#else
             options.sticky = 1;
+#endif
         } else if (strcmp(*argv, "-l") == 0) {
             options.print_path = 1;
         } else if (strcmp(*argv, "-d") == 0) {
             options.data_dir = 1;
+#ifndef __Q9_ARM64__
             options.data_path = "/dd/CMDS/BOOTOBJS";
+#endif
         } else if (strcmp(*argv, "-i") == 0) {
             options.ignore = 1;
         } else if (strcmp(*argv, "-z") == 0) {
@@ -154,11 +190,16 @@ int main(int argc, char **argv)
                 return 1;
             }
         } else if (strncmp(*argv, "-c=", 3) == 0) {
+#ifdef __Q9_ARM64__
+            fputs("memory colors are not supported on ARM64\015", stderr);
+            return 1;
+#else
             options.color = color_value(*argv + 3);
             if (options.color == (u_int32)-1) {
                 fprintf(stderr, "unrecognized memory color \"%s\"\015", *argv + 3);
                 return 1;
             }
+#endif
         } else if (strncmp(*argv, "-d=", 3) == 0) {
             options.data_dir = 1;
             options.data_path = *argv + 3;

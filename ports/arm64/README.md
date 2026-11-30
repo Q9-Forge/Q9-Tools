@@ -1,0 +1,67 @@
+# Q9-Tools ARM64 runtime adapters
+
+The Q9-OS ARM64 build compiles canonical `SYSTEM/` command sources with these
+freestanding headers, `start.c`, and `runtime.c`. Current commands include
+mfree, mdir, procs, echo, sleep, dump, ident, tmode, dir, pwd, del and load. The source
+is packaged into independent Q9 modules by Q9-OS's `tools_build_modules.py`.
+Set `Q9_TOOLS_ROOT` there to select this checkout.
+
+## Startup and execution ABI
+
+Execution ABI 0xa646 passes a `q9a_fork_params` record to the raw module entry.
+The assembly trampoline supplies `q9a_program(parameters, startup)`, and
+`start.c` converts text into `main(argc, argv)`. It supports up to 4096 bytes
+of parameter text, 32 arguments after argv[0], quoting and escapes. Too many
+arguments or unmatched quotes are reported. Binary parameter payloads remain
+available to native entries through the startup record; C argv processing stops
+at an embedded NUL. Rebuild guest modules and their boot bundle together.
+
+The structured fork interface supports priority inheritance, a path-slot count,
+extra working-stack memory and explicit byte lengths. Kernel definitions live
+in Q9-OS `kernel/kernel_arm64/abi.h`; its ABI documentation defines layouts and
+limits. Code/constants are shared; initialized data and BSS are private. The
+compiler reserves x28 as data base, and m_idata/m_idref describe native pointer
+fixups. ELF data addresses are placeholders for the actual per-process base.
+
+## Runtime services
+
+The adapters provide integer formatting, strings, memory primitives, console
+and read-only stdio file opens, module/memory/process snapshots, directory
+queries, SCF path options, sleep and file deletion. This is a small runtime
+for these tools, not a complete C library. Other targets' headers and runtimes
+are unaffected.
+
+`_os_open` accepts mode zero for metadata-only access and `FAM_SHARE` (0x40)
+for non-sharable RFM access. `FAM_EXEC` (0x04) checks host execute permission
+and selects the execution directory for relative names. `fopen` supports read
+modes; shell output redirection uses native create/write services. The runtime
+keeps `feof` separate from `ferror`, recognizing EOS_EOF (211); zero-length
+`_os_read` requests succeed. File positions and sizes are currently 32 bits.
+
+`unlinkx` calls native I$Delete (0x87), including execution-directory selection
+for `del -x`. `del -z` can read filenames through redirected stdin. The shared
+command's `-f` and `-e` options remain accepted but do not implement forced
+deletion or secure erasure.
+
+`_os_sleep` forwards requests unchanged. Zero is indefinite, one tick yields,
+and n ticks becomes ready after n-1 interrupts. Bit 31 selects 1/256-second
+units converted by the kernel's 100 Hz clock. Signal wakeups remain pending.
+The process adapter exposes actual priority and queue age alongside accounting;
+`procs` reports the priority passed to or inherited by each process.
+
+## Verification
+
+From Q9-OS, run `kernel/kernel_arm64/tests/console_test.py`, `rfm_test.py`,
+`report_format_test.py`, `ident_test.py`, and `sleep_test.py` with Python.
+Console/RFM tests build the actual tools and run them under QEMU; formatting
+and ident tests also use deterministic host fixtures. RFM tests require the
+Swift DriveWire server. See the ARM64 Q9-OS README for build prerequisites.
+
+
+The canonical `SYSTEM/load/load.c` uses `q9_load_resident` on ARM64. This
+requests a superuser system-retained Q$Load reference that survives utility
+exit and is released by Q$UnLoad (`unlink` in q9sh). Ordinary Q$Load references
+remain process-owned. The utility supports execution/data directory loading,
+multiple and quoted filenames, list input, continued errors and path output.
+Sticky attributes and memory colors are explicitly unsupported. The source
+bounds-checks assembled paths before copying them.

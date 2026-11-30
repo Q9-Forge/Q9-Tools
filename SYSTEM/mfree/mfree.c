@@ -46,6 +46,14 @@ static void usage(void)
     fputs("     -s       show memory totals summary\015", stdout);
 }
 
+#ifdef __Q9_ARM64__
+static void print_kbytes(u_int32 bytes)
+{
+    unsigned long hundredths = ((unsigned long)bytes * 100 + 512) / 1024;
+    printf("%lu.%02lu K-bytes\015", hundredths / 100, hundredths % 100);
+}
+#endif
+
 //-------------------------------------------------------------------------------------------------
 // Function:    main
 // Description: Parse the command line, read the system memory map and print the summary
@@ -91,6 +99,26 @@ int main(int argc, char **argv)
                 (unsigned int)error);
         return 1;
     }
+#ifdef __Q9_ARM64__
+    if (extended || summary) {
+        fputs("Minimum allocation size:    ", stdout); print_kbytes(map_info.minimum_block);
+        printf("Number of memory segments: %u\015", map_info.fragments);
+        fputs("Total RAM at startup:       ", stdout); print_kbytes(map_info.total_ram);
+    }
+    fputs("Current total free RAM:     ", stdout); print_kbytes(map_info.total_free);
+    if (extended) {
+        fputs("\015Free memory map:\015", stdout);
+        printf("%-17s %s\015", "Segment Address", "Size of Segment");
+        printf("%-17s %s\015", "-----------------", "---------------------------------------");
+        for (index = 0; index < map_info.fragments && index < 128; index++)
+            if (block_map[index * 2 + 1]) {
+                printf("$%016lx $%016lx ", (unsigned long)block_map[index * 2],
+                       (unsigned long)block_map[index * 2 + 1]);
+                print_kbytes(block_map[index * 2 + 1]);
+            }
+        if (map_info.fragments > 128) fputs("(map truncated to the first 128 fragments)\015", stdout);
+    }
+#else
     if (summary || !extended) {
         printf("Current total free RAM:    $%08lx\015",
                (unsigned long)map_info.total_free);
@@ -113,5 +141,6 @@ int main(int argc, char **argv)
         if (map_info.fragments>128)
             fputs("    (map truncated to the first 128 fragments)\015",stdout);
     }
+#endif
     return 0;
 }

@@ -97,11 +97,40 @@ int main(int argc, char **argv)
         }
         if (**argv == '-') { fprintf(stderr, "unrecognized option '%c'\015", (*argv)[1]); return 1; }
         if (!path) path = *argv;
-        else offset = strtol(*argv, NULL, 0);
+        else {
+            char *end;
+            offset = strtol(*argv, &end, 0);
+            if (end == *argv || *end) { fputs("dump: invalid starting offset\015", stderr); return 1; }
+        }
     }
     if (!path) { fputs("you must specify input path\015", stderr); return 1; }
+    if (offset < 0 || (sector_mode && (unsigned long)offset > (~0UL >> 1) / 256)) {
+        fputs("dump: invalid starting offset\015", stderr); return 1;
+    }
     if (sector_mode) offset *= 256;
     if (resident) {
+#ifdef __Q9_ARM64__
+        uint64_t index, size;
+        if (q9_module_open(path, &index, &size)) {
+            fprintf(stderr, "dump: module '%s' not found\015", path); return 1;
+        }
+        if ((uint64_t)offset >= size) {
+            fputs("dump: offset outside module\015", stderr); return 1;
+        }
+        while ((uint64_t)offset < size) {
+            count = size - (uint64_t)offset > 16 ? 16 : (int)(size - (uint64_t)offset);
+            if (q9_module_read(index, (uint64_t)offset, current, (uint64_t)count)) {
+                fputs("dump: cannot read module\015", stderr); return 1;
+            }
+            if (!no_compress && previous_count == count && memcmp(previous, current, (size_t)count) == 0) {
+                if (!repeated) { fputs("*\015", stdout); repeated = 1; }
+            } else {
+                print_line((unsigned long)offset, current, count);
+                memcpy(previous, current, (size_t)count); previous_count = count; repeated = 0;
+            }
+            offset += count;
+        }
+#else
         char *module_name = (char *)path;
         mh_com *header;
         void *module_data;
@@ -124,6 +153,8 @@ int main(int argc, char **argv)
                 bytes += count; offset += count; remaining -= count;
             }
         }
+        return 0;
+#endif
         return 0;
     }
     if (execution) {
@@ -160,6 +191,7 @@ int main(int argc, char **argv)
         }
         offset += count;
     }
-    fclose(input);
-    return 0;
+    int failed = ferror(input);
+    if (fclose(input)) failed = 1;
+    return failed ? 1 : 0;
 }
