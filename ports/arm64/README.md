@@ -2,7 +2,7 @@
 
 The Q9-OS ARM64 build compiles canonical `SYSTEM/` command sources with these
 freestanding headers, `start.c`, and `runtime.c`. Current commands include
-mfree, mdir, procs, echo, sleep, dump, ident, tmode, dir, pwd, del, load, link, unlink and makdir. The source
+mfree, mdir, procs, echo, sleep, dump, ident, tmode, dir, pwd, del, load, link, unlink, makdir and deldir. The source
 is packaged into independent Q9 modules by Q9-OS's `tools_build_modules.py`.
 Set `Q9_TOOLS_ROOT` there to select this checkout.
 
@@ -100,3 +100,12 @@ implementation. Rebuilt two-argument create helpers explicitly supply default
 permissions (0x113 / host 0644) and size zero. Native four-argument Create takes
 explicit permissions and size; FAM_SIZE (0x2000) enables initial sizing. All
 modules and boot bundles must be rebuilt for 0xa647; older modules are rejected.
+
+
+The shared deldir source has an ARM64 traversal implementation with the
+reference's Delete/List/Quit prompt, recursive deletion, -x and list support.
+It uses _os_delete with FAM_DIR and _os_gs_fd/_os_gs_fdinf for types. Device
+roots and directory symlinks are refused before traversal. Name encoding,
+legacy 29-byte fields and 24 levels bound traversal; failures stop without
+removing the current parent. It gets a 64 KiB stack in the Q9-OS build.
+Other ports retain their existing deletion implementation.

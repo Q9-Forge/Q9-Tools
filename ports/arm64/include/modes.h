@@ -14,5 +14,6 @@ error_code _os_chgdir(const char *, u_int32);
 error_code _os_seek(path_id, u_int32);
 error_code _os_open(const char *, u_int32, path_id *);
 error_code _os_read(path_id, void *, u_int32 *);
+error_code _os_delete(const char *, u_int32);
 error_code _os_close(path_id);
 #endif

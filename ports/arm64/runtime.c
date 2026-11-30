@@ -88,6 +88,16 @@ error_code _os_chgdir(const char *name,u_int32 mode)
     int64_t n=service(Q9A_I_CHDIR,(uintptr_t)name,mode).value;
     return n<0?(error_code)-n:0;
 }
+error_code _os_delete(const char *name, u_int32 mode)
+{
+    int64_t result=service(Q9A_I_DELETE,(uintptr_t)name,mode).value;
+    return result<0?(error_code)-result:0;
+}
+error_code _os_gs_fd(u_int32 path, unsigned char *fd)
+{
+    int64_t result=service4(Q9A_I_GETSTT,path,Q9A_SS_FD,(uintptr_t)fd,256).value;
+    return result<0?(error_code)-result:0;
+}
 int unlinkx(const char *name, int mode)
 {
     return service(Q9A_I_DELETE, (uintptr_t)name, (uint64_t)(unsigned int)mode).value < 0 ? -1 : 0;

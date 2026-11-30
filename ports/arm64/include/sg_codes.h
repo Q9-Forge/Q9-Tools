@@ -6,6 +6,8 @@
 #define SS_PATHOPT 0U
 #define SS_Size 2U
 #define SS_Attr 0x1cU
+#define SS_FD 0x0fU
+error_code _os_gs_fd(u_int32, unsigned char *);
 #define SS_FDInf 0x20U
 error_code _os_gs_fdinf(u_int32, u_int32, unsigned char *);
 error_code _os_gs_popt(u_int32, scf_path_opts *);
