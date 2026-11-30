@@ -18,7 +18,9 @@
 
 #include <stdio.h>
 #include <string.h>
+#ifndef __Q9_ARM64__
 #include <errno.h>
+#endif
 #include <module.h>
 
 //-------------------------------------------------------------------------------------------------
@@ -43,19 +45,25 @@ static void usage(void)
 //-------------------------------------------------------------------------------------------------
 static int link_one(const char *text)
 {
+#ifndef __Q9_ARM64__
     char *name;
     mh_com *header;
     void *data;
     u_int16 type_lang;
     u_int16 attr_rev;
+#endif
     error_code error;
 
     /* _os_link moves the name pointer past the name, so it gets a copy of the pointer.
        Type/language 0 accepts a module of any type. */
+#ifdef __Q9_ARM64__
+    error = q9_link_resident(text);
+#else
     name = (char *)text;
     type_lang = 0;
     attr_rev = 0;
     error = _os_link(&name, &header, &data, &type_lang, &attr_rev);
+#endif
     if (error != 0) {
         fprintf(stderr, "can't link \"%s\".  Error #%03d\015", text, error);
         return 1;

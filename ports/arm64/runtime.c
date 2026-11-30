@@ -32,6 +32,16 @@ static struct result service4(unsigned int code, uint64_t a, uint64_t b, uint64_
     __asm__ volatile("svc #0" : "+r"(x0), "+r"(x1), "+r"(x2), "+r"(x3) : "r"(x8) : "memory", "cc");
     return (struct result){(int64_t)x0, x1};
 }
+error_code q9_link_resident(const char *name)
+{
+    int64_t result=service(Q9A_LINK,(uintptr_t)name,Q9A_LINK_KEEP).value;
+    return result<0?(error_code)-result:0;
+}
+error_code q9_unload_resident(const char *name)
+{
+    int64_t result=service(Q9A_UNLOAD,(uintptr_t)name,0).value;
+    return result<0?(error_code)-result:0;
+}
 error_code q9_load_resident(const char *name, u_int32 mode)
 {
     int64_t result=service(Q9A_LOAD,(uintptr_t)name,mode|Q9A_LOAD_KEEP).value;

@@ -2,7 +2,7 @@
 
 The Q9-OS ARM64 build compiles canonical `SYSTEM/` command sources with these
 freestanding headers, `start.c`, and `runtime.c`. Current commands include
-mfree, mdir, procs, echo, sleep, dump, ident, tmode, dir, pwd, del and load. The source
+mfree, mdir, procs, echo, sleep, dump, ident, tmode, dir, pwd, del, load, link and unlink. The source
 is packaged into independent Q9 modules by Q9-OS's `tools_build_modules.py`.
 Set `Q9_TOOLS_ROOT` there to select this checkout.
 
@@ -60,8 +60,17 @@ Swift DriveWire server. See the ARM64 Q9-OS README for build prerequisites.
 
 The canonical `SYSTEM/load/load.c` uses `q9_load_resident` on ARM64. This
 requests a superuser system-retained Q$Load reference that survives utility
-exit and is released by Q$UnLoad (`unlink` in q9sh). Ordinary Q$Load references
+exit and is released by Q$UnLoad (the standalone `unlink` command). Ordinary Q$Load references
 remain process-owned. The utility supports execution/data directory loading,
 multiple and quoted filenames, list input, continued errors and path output.
 Sticky attributes and memory colors are explicitly unsupported. The source
 bounds-checks assembled paths before copying them.
+
+
+The canonical `link`/`unlink` sources use `q9_link_resident` and
+`q9_unload_resident`. `link` retains a resident reference after utility exit;
+`unlink` releases one retained reference without taking a temporary extra link.
+Both accept multiple names, stdin/file lists and help. Forced removal is
+unsupported, and a missing unlink list file reports an error. They are disk
+commands, with no q9sh built-ins. Normal Q$Link still records process-owned
+references and enforces its 16-bit type/language selector.
