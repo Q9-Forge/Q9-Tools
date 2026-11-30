@@ -49,6 +49,10 @@ static const char *procs_last(uint64_t service)
     case Q9A_PROCESS: return "GPrDsc";
     case Q9A_YIELD: return "Yield";
     case Q9A_FORK: return "Fork";
+    case Q9A_ID: return "ID";
+    case Q9A_SPRIOR: return "SPrior";
+    case Q9A_SUSER: return "SUser";
+    case Q9A_CHAIN: return "Chain";
     case Q9A_SEND: return "Send";
     case Q9A_SLEEP: return "Sleep";
     case Q9A_WAIT: return "Wait";
@@ -61,17 +65,19 @@ static const char *procs_last(uint64_t service)
 }
 static void procs_regular(const struct q9_arm64_process *p)
 {
-    char memory[32], cpu[48], age[48];
+    char memory[32], cpu[48], age[48], owner[16];
+    char *end=procs_digits(owner,p->p_owner>>16,1); *end++='.';
+    procs_digits(end,p->p_owner&65535U,1);
     procs_memory(memory, p->p_datasz);
     procs_time(cpu, p->p_uticks + p->p_sticks, 1); procs_time(age, p->p_age_ticks, 0);
-    printf("%5u %5u %7s %5u %8s %3u %c %11s %8s %s\015", p->p_id, p->p_pid,
-           "-", p->p_prior, memory, p->p_state == Q9A_ZOMBIE ? p->p_status : 0,
+    printf("%5u %5u %11s %5u %8s %3u %c %11s %8s %s\015", p->p_id, p->p_pid,
+           owner, p->p_prior, memory, p->p_state == Q9A_ZOMBIE ? p->p_status : 0,
            procs_state(p->p_state), cpu, age, p->p_name);
 }
 static void procs_alternate(const struct q9_arm64_process *p)
 {
-    printf("%5u %5u %5s %8lu %8lu %-7s %8lu %8lu %s\015", p->p_id, p->p_pid,
-           "-", (unsigned long)p->p_fcalls, (unsigned long)p->p_icalls, procs_last(p->p_last),
+    printf("%5u %5u %5u %8lu %8lu %-7s %8lu %8lu %s\015", p->p_id, p->p_pid,
+           p->p_age, (unsigned long)p->p_fcalls, (unsigned long)p->p_icalls, procs_last(p->p_last),
            (unsigned long)p->p_rbytes, (unsigned long)p->p_wbytes, p->p_name);
 }
 int main(int argc, char **argv)
@@ -112,7 +118,7 @@ int main(int argc, char **argv)
         if (!_os_gprdsc(table[i], &snapshots[count], &size) && size == sizeof(snapshots[count])) count++;
     }
     if (!options.alternate || options.both) {
-        printf("%5s %5s %7s %5s %8s %3s %s %11s %8s %s\015", "Id", "PId", "Grp.Usr", "Prior",
+        printf("%5s %5s %11s %5s %8s %3s %s %11s %8s %s\015", "Id", "PId", "Grp.Usr", "Prior",
                "MemSiz", "Sig", "S", "CPU Time", "Age", "Module & I/O");
         for (unsigned int i = 0; i < count; i++) procs_regular(&snapshots[i]);
     }

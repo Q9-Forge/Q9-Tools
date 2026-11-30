@@ -81,3 +81,8 @@ errors (`000:216`, `007:001`). The header preserves both 16-bit fields and
 uses minimum three-digit widths. Verify formatting with
 `python3 include/tests/error_format_test.py` from the repository root
 (on macOS, set `SDKROOT=$(xcrun --show-sdk-path)` if needed).
+
+
+`procs` displays live group/user ownership and queue age from the native
+process snapshots and names the ID, SPrior, SUser and Chain services in its
+alternate report. The owner column accommodates full 16-bit group/user IDs.
