@@ -86,3 +86,8 @@ uses minimum three-digit widths. Verify formatting with
 `procs` displays live group/user ownership and queue age from the native
 process snapshots and names the ID, SPrior, SUser and Chain services in its
 alternate report. The owner column accommodates full 16-bit group/user IDs.
+
+
+`procs` marks Q9A_SUSPENDED processes with `h` and recognizes AProc, SSpd,
+GetSys and SetSys in last-service reports. Suspend/activate and the selected
+scheduler-global interfaces are documented by the companion kernel ABI.
