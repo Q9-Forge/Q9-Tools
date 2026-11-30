@@ -17,6 +17,7 @@
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <stdio.h>
+#include "../../include/q9_error.h"
 #include <string.h>
 #include <module.h>
 #ifdef __Q9_ARM64__
@@ -122,7 +123,7 @@ static int load_one(const char *name, struct options *options)
                      &attr_rev, options->color);
 #endif
     if (error != 0) {
-        fprintf(stderr, "can't load \"%s\" - Error #%03d\015", path, error);
+        fprintf(stderr, "can't load \"%s\" - Error #" Q9_ERROR_FORMAT "\015", path, Q9_ERROR_ARGS(error));
         return 1;
     }
     if (options->print_path)

@@ -18,6 +18,7 @@
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <stdio.h>
+#include "../../include/q9_error.h"
 #include <stdlib.h>
 #include <string.h>
 #include <modes.h>
@@ -137,7 +138,7 @@ int main(int argc, char **argv)
         u_int16 type_lang, attr_rev;
         error_code error = _os_link(&module_name, &header, &module_data,
                                     &type_lang, &attr_rev);
-        if (error != 0) { fprintf(stderr, "can't link '%s' - Error #%03d\015", path, error); return 1; }
+        if (error != 0) { fprintf(stderr, "can't link '%s' - Error #" Q9_ERROR_FORMAT "\015", path, Q9_ERROR_ARGS(error)); return 1; }
         if (offset < 0 || offset >= header->_msize) return 1;
         {
             const unsigned char *bytes = (const unsigned char *)header + offset;
@@ -161,7 +162,7 @@ int main(int argc, char **argv)
         path_id input_path;
         u_int32 amount;
         error_code error = _os_open(path, FAM_READ | FAM_EXEC, &input_path);
-        if (error != 0) { fprintf(stderr, "unable to open '%s' - Error #%03d\015", path, error); return 1; }
+        if (error != 0) { fprintf(stderr, "unable to open '%s' - Error #" Q9_ERROR_FORMAT "\015", path, Q9_ERROR_ARGS(error)); return 1; }
         if (offset != 0 && _os_seek(input_path, (u_int32)offset) != 0) { _os_close(input_path); return 1; }
         while ((amount = sizeof current, _os_read(input_path, current, &amount)) == 0 && amount > 0) {
             count = (int)amount;

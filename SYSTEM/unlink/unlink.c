@@ -17,6 +17,7 @@
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <stdio.h>
+#include "../../include/q9_error.h"
 #include <string.h>
 #include <module.h>
 
@@ -53,11 +54,11 @@ static int unlink_one(const char *text, int force)
 #else
     char *name = (char *)text; mh_com *header; void *data; u_int16 type=0, attr=0; error_code error;
     error = _os_link(&name, &header, &data, &type, &attr);
-    if (error != 0) { fprintf(stderr,"can't link '%s' - Error #%03d\015",text,error); return 1; }
+    if (error != 0) { fprintf(stderr,"can't link '%s' - Error #" Q9_ERROR_FORMAT "\015",text,Q9_ERROR_ARGS(error)); return 1; }
     if (force) attr |= 0x8000;
     error = _os_unlink(header);
 #endif
-    if (error != 0) { fprintf(stderr,"can't unlink '%s' - Error #%03d\015",text,error); return 1; }
+    if (error != 0) { fprintf(stderr,"can't unlink '%s' - Error #" Q9_ERROR_FORMAT "\015",text,Q9_ERROR_ARGS(error)); return 1; }
     return 0;
 }
 

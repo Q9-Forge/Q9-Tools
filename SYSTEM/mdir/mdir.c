@@ -18,6 +18,7 @@
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <stdio.h>
+#include "../../include/q9_error.h"
 #include <string.h>
 #include <time.h>
 #include <module.h>
@@ -221,7 +222,7 @@ static int arm64_main(int argc, char **argv)
         }
     }
     error_code error = _os_get_moddir(directory_buffer, &size);
-    if (error) { fprintf(stderr, "can't get module directory (error %u).\015", error); return 1; }
+    if (error) { fprintf(stderr, "can't get module directory (error " Q9_ERROR_FORMAT ").\015", Q9_ERROR_ARGS(error)); return 1; }
     count = size / sizeof(directory_buffer[0]);
     if (count > 256) count = 256;
     if (!options.unformatted && !options.extended) {
@@ -286,7 +287,7 @@ int main(int argc, char **argv)
     if (options.type >= 0) { fputs("module type filtering requires readable module headers.\015", stderr); return 1; }
     directory_size = sizeof directory_buffer;
     error = _os_get_moddir(directory_buffer, &directory_size);
-    if (error != 0) { fprintf(stderr, "can't get module directory (error %u).\015", (unsigned int)error); return 1; }
+    if (error != 0) { fprintf(stderr, "can't get module directory (error " Q9_ERROR_FORMAT ").\015", Q9_ERROR_ARGS(error)); return 1; }
     now = time((time_t *)0); current = localtime(&now);
     if (!options.unformatted && current != NULL) printf("Resident Modules at %02d:%02d:%02d\015", current->tm_hour, current->tm_min, current->tm_sec);
     if (options.extended && !options.unformatted) fputs("  Addr     Static   Group      Check Link\015-------- -------- ---------- ---- -----\015", stdout);

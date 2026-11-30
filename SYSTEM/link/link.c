@@ -17,6 +17,7 @@
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <stdio.h>
+#include "../../include/q9_error.h"
 #include <string.h>
 #ifndef __Q9_ARM64__
 #include <errno.h>
@@ -65,7 +66,7 @@ static int link_one(const char *text)
     error = _os_link(&name, &header, &data, &type_lang, &attr_rev);
 #endif
     if (error != 0) {
-        fprintf(stderr, "can't link \"%s\".  Error #%03d\015", text, error);
+        fprintf(stderr, "can't link \"%s\".  Error #" Q9_ERROR_FORMAT "\015", text, Q9_ERROR_ARGS(error));
         return 1;
     }
     return 0;

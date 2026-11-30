@@ -17,6 +17,7 @@
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <stdio.h>
+#include "../../include/q9_error.h"
 #include <string.h>
 #include <types.h>
 
@@ -95,8 +96,8 @@ int main(int argc, char **argv)
        1024 bytes, the buffer size q9_gblkmp passes to F$GBlkMp. */
     error = q9_gblkmp(block_map, &map_info);
     if (error != 0) {
-        fprintf(stderr, "can't get block map (error %u)\015",
-                (unsigned int)error);
+        fprintf(stderr, "can't get block map (error " Q9_ERROR_FORMAT ")\015",
+                Q9_ERROR_ARGS(error));
         return 1;
     }
 #ifdef __Q9_ARM64__

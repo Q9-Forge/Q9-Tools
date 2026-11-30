@@ -18,6 +18,7 @@
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <stdio.h>
+#include "../../include/q9_error.h"
 #include <stdlib.h>
 #include <string.h>
 #include <process.h>
@@ -208,8 +209,8 @@ int main(int argc, char **argv)
     table_size = sizeof table_copy;
     error = _os_get_prtbl(table_copy, &table_size);
     if (error != 0) {
-        fprintf(stderr, "can't get process DBT (error %u).\015",
-                (unsigned int)error);
+        fprintf(stderr, "can't get process DBT (error " Q9_ERROR_FORMAT ").\015",
+                Q9_ERROR_ARGS(error));
         return 1;
     }
 #if defined(__Q9_X86__) || defined(__Q9_ARM64__)

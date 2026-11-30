@@ -1,6 +1,7 @@
 /* Native Q9 tmode: inspect/update an inherited SCF path through IOMan.
  * The older Q9-OS 68k utility remains unchanged. This port uses native options. */
 #include <stdio.h>
+#include "../../include/q9_error.h"
 #include <stdlib.h>
 #include <string.h>
 #include <scf.h>
@@ -119,7 +120,7 @@ int main(int argc, char **argv)
     }
     scf_path_opts options;
     error_code error = _os_gs_popt(path, &options);
-    if (error) { fprintf(stderr,"tmode: cannot read path %u options (error %u)\015",path,error); return 1; }
+    if (error) { fprintf(stderr,"tmode: cannot read path %u options (error " Q9_ERROR_FORMAT ")\015",path,Q9_ERROR_ARGS(error)); return 1; }
     int changed = 0;
     for (int i = 1; i < argc; i++) {
         if (argv[i][0] == '-') continue;
@@ -128,7 +129,7 @@ int main(int argc, char **argv)
     }
     if (changed) {
         error = _os_ss_popt(path, &options);
-        if (error) { fprintf(stderr,"tmode: options unchanged (error %u)\015",error); return 1; }
+        if (error) { fprintf(stderr,"tmode: options unchanged (error " Q9_ERROR_FORMAT ")\015",Q9_ERROR_ARGS(error)); return 1; }
     } else {
         for (unsigned int i = 0; i < 12; i++) {
             struct field f = field(i); unsigned int n = ((unsigned char *)&options)[f.offset];

@@ -74,3 +74,10 @@ Both accept multiple names, stdin/file lists and help. Forced removal is
 unsupported, and a missing unlink list file reports an error. They are disk
 commands, with no q9sh built-ins. Normal Q$Link still records process-owned
 references and enforces its 16-bit type/language selector.
+
+
+Shared command diagnostics use `include/q9_error.h` for OS-9000 grouped
+errors (`000:216`, `007:001`). The header preserves both 16-bit fields and
+uses minimum three-digit widths. Verify formatting with
+`python3 include/tests/error_format_test.py` from the repository root
+(on macOS, set `SDKROOT=$(xcrun --show-sdk-path)` if needed).
