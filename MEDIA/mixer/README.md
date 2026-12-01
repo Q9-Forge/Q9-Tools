@@ -1,34 +1,39 @@
 # mixer
 
-Stellt den Klangregler (`/mix`, LMC1992-Art) ein und zeigt die Einstellungen.
+Sets the tone control (`/mix`, LMC1992 style) and shows its settings.
 
-## Aufruf
+German version: [README_de.md](README_de.md)
+
+## Usage
 
 ```
-mixer                     Einstellungen anzeigen
-mixer <wert>...           einstellen, danach anzeigen
+mixer                     show the settings
+mixer <value>...          change, then show the settings
 ```
 
-| Wert           | Bedeutung                      | Bereich        |
+| Value          | Meaning                        | Range          |
 |----------------|--------------------------------|----------------|
-| `vol=<dB>`     | Gesamtlautstärke               | -80..0 dB      |
-| `left=<dB>`    | links                          | -40..0 dB      |
-| `right=<dB>`   | rechts                         | -40..0 dB      |
-| `bass=<dB>`    | Bässe                          | -12..+12 dB    |
-| `treble=<dB>`  | Höhen                          | -12..+12 dB    |
-| `src=<liste>`  | Quellen in der Summe           | `ym`, `mp3`, `gus`, `all`, `none` |
+| `vol=<dB>`     | master volume                  | -80..0 dB      |
+| `left=<dB>`    | left channel                   | -40..0 dB      |
+| `right=<dB>`   | right channel                  | -40..0 dB      |
+| `bass=<dB>`    | bass                           | -12..+12 dB    |
+| `treble=<dB>`  | treble                         | -12..+12 dB    |
+| `src=<list>`   | sources in the mix             | `ym`, `mp3`, `gus`, `all`, `none` |
 
-Die Quellen werden mit `+` oder Komma verbunden, z. B. `src=ym+mp3`. Die Werte
-gehen in 2-dB-Schritten; zu große oder zu kleine Werte begrenzt der Regler.
-Fehler gehen auf die Fehlerausgabe, z. B.
-`mixer: kann /mix nicht oeffnen - Fehler #000:221`; der Exit-Code ist der
-Fehlercode.
+Sources are joined with `+` or a comma, for example `src=ym+mp3`. Values go in
+steps of 2 dB; the tone control limits values that are too large or too
+small. The display reads
+`mixer: vol 0 dB, left 0 dB, right 0 dB, bass 0 dB, treble 0 dB, src ym+mp3+gus`.
+Errors go to the standard error path, for example
+`mixer: can't open '/mix' - Error #000:221`; the exit status is the error
+number.
 
-## Voraussetzung
+## Requirements
 
-Treiber `lmc1992` und Deskriptor `mix` aus Q9-Port (`SCF/`) müssen geladen
-sein.
+The driver `lmc1992` and the descriptor `mix` from Q9-Port (`SCF/`) must be
+loaded.
 
-## Test
+## Tests
 
-Boot-Test in Q9-Flux: `Q9-Flux-68k/test/expect/test_mixer_run.exp`.
+Boot tests in Q9-Flux: `Q9-Flux-68k/test/expect/test_mixer_run.exp` and
+`test_media_errors.exp`.

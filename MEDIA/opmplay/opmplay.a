@@ -4,7 +4,7 @@
 * Description: Plays VGM files (Video Game Music, the open register log format for sound chips)
 *              on the YM2151 FM chip through the sound driver /snd.
 * Owner:       afoe / ada
-* Version:     3
+* Version:     4
 *
 * This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 *
@@ -17,6 +17,8 @@
 *         |     | now shows the usage                                                      |
 * 26-11-29|    3| Moved to Q9-Tools/MEDIA; errors are now reported on the standard error   | ada
 *         |     | path (before only through the exit code)                                 |
+* 26-12-01|    4| Messages in English; own definitions file media_defs.d; file and         | ada
+*         |     | function headers; comments in English                                    |
 *---------+-----+--------------------------------------------------------------------------+------
 
 * Usage: opmplay <file.vgm>          stop with ^C
@@ -45,12 +47,12 @@
  nam opmplay
  ttl Q9 VGM player for the YM2151 (/snd)
 
-Edition equ 3 module edition
-Typ_Lang set (Q9_MT_PROGRAM<<8)+Q9_ML_OBJECT module type and language
-Attr_Rev set (Q9_MA_REENT<<8)+0 module attributes and revision
+Edition equ 4 module edition
+TYPE_LANG set (Q9_MT_PROGRAM<<8)+Q9_ML_OBJECT module type and language
+ATTR_REV set (Q9_MA_REENT<<8)+0 module attributes and revision
 
 * Module header: program, 2048 bytes of stack, entry at Start
- psect opmplay,Typ_Lang,Attr_Rev,Edition,2048,Start
+ psect opmplay,TYPE_LANG,ATTR_REV,Edition,2048,Start
 
  use <media_defs.d>
 
@@ -555,7 +557,7 @@ Print moveq.l #Q9_PATH_STDOUT,d0
 * Description: Copy the 0-terminated string at (a0) to the line buffer at (a1).
 * Parameter:   a0                                      string
 *              a1                                      position in the line buffer
-* Return:      a1                                      position after the copied text
+* Return:      a1                                      position after the string
 *              a0, d0                                  changed
 *--------------------------------------------------------------------------------------------------
 PutStr move.b (a0)+,d0
@@ -609,17 +611,17 @@ OffTab dc.b OPM_KON,0,OPM_KON,1,OPM_KON,2,OPM_KON,3 key off channels 0-3
 OffEnd
 OffN equ (OffEnd-OffTab)/2
 
-PlayMsg dc.b "opmplay: spielt (Abbruch mit ^C)",Q9_CHR_CR
-EndMsg dc.b "opmplay: Ende",Q9_CHR_CR
-StopMsg dc.b "opmplay: abgebrochen",Q9_CHR_CR
-UseMsg dc.b "Aufruf: opmplay <datei.vgm>",Q9_CHR_CR
-VgmMsg dc.b "opmplay: keine VGM-Datei",Q9_CHR_CR
-OpmMsg dc.b "opmplay: Datei enthaelt keine YM2151-Musik",Q9_CHR_CR
-CmdMsg dc.b "opmplay: unbekannter VGM-Befehl",Q9_CHR_CR
+PlayMsg dc.b "opmplay: playing (^C stops)",Q9_CHR_CR
+EndMsg dc.b "opmplay: finished",Q9_CHR_CR
+StopMsg dc.b "opmplay: aborted",Q9_CHR_CR
+UseMsg dc.b "Usage: opmplay <file.vgm>",Q9_CHR_CR
+VgmMsg dc.b "opmplay: not a VGM file",Q9_CHR_CR
+OpmMsg dc.b "opmplay: file contains no YM2151 music",Q9_CHR_CR
+CmdMsg dc.b "opmplay: unknown VGM command",Q9_CHR_CR
 ErrPre dc.b "opmplay: ",0
-CantMsg dc.b "kann ",0
-NotOpMsg dc.b " nicht oeffnen - ",0
-ErrMsg dc.b "Fehler #",0
+CantMsg dc.b "can't open '",0
+NotOpMsg dc.b "' - ",0
+ErrMsg dc.b "Error #",0
 
  ends
 

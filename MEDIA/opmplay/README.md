@@ -1,27 +1,29 @@
 # opmplay
 
-Spielt VGM-Dateien (Video Game Music, das offene Register-Log-Format für
-Soundchips) über den FM-Chip YM2151 (`/snd`). Ausgeführt werden die
-YM2151-Schreibzugriffe und die Wartezeiten; Befehle für andere Chips werden
-übersprungen.
+Plays VGM files (Video Game Music, the open register log format for sound
+chips) through the YM2151 FM chip (`/snd`). The player executes the YM2151
+register writes and the waits; commands for other chips are skipped.
 
-## Aufruf
+German version: [README_de.md](README_de.md)
+
+## Usage
 
 ```
-opmplay <datei.vgm>
+opmplay <file.vgm>
 ```
 
-Abbruch mit ^C. Gepackte `.vgz`-Dateien vorher auf dem Wirt entpacken. Fehler
-gehen auf die Fehlerausgabe, z. B.
-`opmplay: kann /dd/MUSIC/x.vgm nicht oeffnen - Fehler #000:216`; der
-Exit-Code ist der Fehlercode.
+^C stops playback. Unpack compressed `.vgz` files on the host first. The
+program reports `opmplay: playing (^C stops)` and at the end
+`opmplay: finished`. Errors go to the standard error path, for example
+`opmplay: can't open '/dd/MUSIC/x.vgm' - Error #000:216`; the exit status is
+the error number.
 
-## Voraussetzung
+## Requirements
 
-Treiber `ym2151` und Deskriptor `snd` aus Q9-Port (`SCF/`) müssen geladen
-sein.
+The driver `ym2151` and the descriptor `snd` from Q9-Port (`SCF/`) must be
+loaded.
 
-## Test
+## Tests
 
-Boot-Test in Q9-Flux: `Q9-Flux-68k/test/expect/test_opmplay_run.exp`
-(mit `Q9_AUDIO=0` ohne Ton).
+Boot tests in Q9-Flux: `Q9-Flux-68k/test/expect/test_opmplay_run.exp` and
+`test_media_errors.exp` (silent with `Q9_AUDIO=0`).

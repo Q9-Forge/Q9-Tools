@@ -4,7 +4,7 @@
 * Description: Command mixer: sets the tone control /mix (volume, left and right level, bass,
 *              treble, sources in the mix) and shows the current settings.
 * Owner:       afoe / ada
-* Version:     2
+* Version:     3
 *
 * This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 *
@@ -15,6 +15,8 @@
 * 26-11-28|    1| Initial version                                                          | ada
 * 26-11-29|    2| Moved to Q9-Tools/MEDIA; writes its own error messages to the standard   | ada
 *         |     | error path (before only the exit status)                                 |
+* 26-12-01|    3| Messages in English; own definitions file media_defs.d; file and         | ada
+*         |     | function headers; comments in English                                    |
 *---------+-----+--------------------------------------------------------------------------+------
 
 * Usage: mixer                  show the settings
@@ -38,11 +40,11 @@
  nam mixer
  ttl Set and show the tone control /mix
 
-Edition equ 2
-Typ_Lang set (Q9_MT_PROGRAM<<8)+Q9_ML_OBJECT
-Attr_Rev set (Q9_MA_REENT<<8)+0
+Edition equ 3
+TYPE_LANG set (Q9_MT_PROGRAM<<8)+Q9_ML_OBJECT
+ATTR_REV set (Q9_MA_REENT<<8)+0
 
- psect mixer,Typ_Lang,Attr_Rev,Edition,1024,Start
+ psect mixer,TYPE_LANG,ATTR_REV,Edition,1024,Start
 
  use <media_defs.d>
 
@@ -486,7 +488,7 @@ PNum40 rts
 * Description: Copy the 0-terminated string at (a0) to the line buffer at (a1).
 * Parameter:   a0                                      string
 *              a1                                      position in the line buffer
-* Return:      a1                                      position after the copied text
+* Return:      a1                                      position after the string
 *              a0                                      behind the terminating 0
 *              d0                                      changed
 *--------------------------------------------------------------------------------------------------
@@ -561,13 +563,13 @@ MsgTreb dc.b ", treble ",0
 MsgSrc dc.b ", src ",0
 MsgDb dc.b " dB",0
 * Usage message and parts of the error line
-UseMsg dc.b "Aufruf: mixer [vol=<dB>] [left=<dB>] [right=<dB>] [bass=<dB>] "
+UseMsg dc.b "Usage: mixer [vol=<dB>] [left=<dB>] [right=<dB>] [bass=<dB>] "
  dc.b "[treble=<dB>] [src=ym+mp3+gus|all|none]",Q9_CHR_CR,Q9_CHR_LF
 UseLen equ *-UseMsg
 ErrPre dc.b "mixer: ",0
-CantMsg dc.b "kann ",0
-NotOpMsg dc.b " nicht oeffnen - ",0
-ErrMsg dc.b "Fehler #",0
+CantMsg dc.b "can't open '",0
+NotOpMsg dc.b "' - ",0
+ErrMsg dc.b "Error #",0
 
  ends
 

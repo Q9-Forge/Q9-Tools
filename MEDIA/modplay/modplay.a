@@ -4,7 +4,7 @@
 * Description: MOD player: plays 4-channel MOD files through the GF1 sample chip driver /gus. The
 *              samples are loaded into GF1 memory; the 68k only runs the patterns on a timer tick.
 * Owner:       afoe / ada
-* Version:     2
+* Version:     3
 *
 * This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 *
@@ -15,6 +15,9 @@
 * 26-11-29|    1| Initial version                                                          | ada
 * 26-11-29|    2| Moved to Q9-Tools/MEDIA; reports errors itself on the standard error     | ada
 *         |     | path (before: exit status only)                                          |
+* 26-12-01|    3| Messages in English; own definitions file media_defs.d; file and         | ada
+*         |     | function headers; comments in English; sample upload errors now          |
+*         |     | end the program (the carry was lost)                                     |
 *---------+-----+--------------------------------------------------------------------------+------
 
 * modplay plays 4-channel MOD files (ProTracker/NoiseTracker, signature M.K., M!K!, FLT4 or 4CHN,
@@ -42,11 +45,11 @@
  nam modplay
  ttl Q9 MOD player for the GF1 (/gus)
 
-Edition equ 2 module edition
-Typ_Lang set (Q9_MT_PROGRAM<<8)+Q9_ML_OBJECT
-Attr_Rev set (Q9_MA_REENT<<8)+0
+Edition equ 3 module edition
+TYPE_LANG set (Q9_MT_PROGRAM<<8)+Q9_ML_OBJECT
+ATTR_REV set (Q9_MA_REENT<<8)+0
 
- psect modplay,Typ_Lang,Attr_Rev,Edition,4096,Start
+ psect modplay,TYPE_LANG,ATTR_REV,Edition,4096,Start
 
  use <media_defs.d>
 
@@ -1267,12 +1270,11 @@ RegWr move.w SndPath(a6),d0
 *--------------------------------------------------------------------------------------------------
 * Function:    Upload
 * Description: Copy bytes into GF1 memory with Q$SetStt Q9_SS_DRAMWR, in blocks of up to
-*              UPCHUNK bytes. The move.l after the service call clears the carry, so an error
-*              of Q$SetStt is not passed on to the caller. Changes d1.
+*              UPCHUNK bytes. Stops at the first error of Q$SetStt. Changes d1.
 * Parameter:   a0                                      source
 *              d5.l                                    number of bytes
 *              d3.l                                    GF1 address
-* Return:      carry                                   always clear
+* Return:      carry                                   set on error, d1.w = error number
 *--------------------------------------------------------------------------------------------------
 Upload movem.l d0/d2-d5/a0,-(a7)
 Upload10 tst.l d5
@@ -1286,7 +1288,7 @@ Upload20 move.l d2,-(a7)
  move.w #Q9_SS_DRAMWR,d1
  move.l a0,d4
  Q9CALL Q9_IO_SETSTT
- move.l (a7)+,d2
+ movem.l (a7)+,d2 movem keeps the carry of Q$SetStt
  bcs.s Upload95
  adda.l d2,a0
  add.l d2,d3
@@ -1447,18 +1449,18 @@ PanTab dc.b 3,12,12,3
 DevName dc.b "/gus",0
 PreMsg dc.b "modplay: ",0
 DashMsg dc.b " - ",0
-PatMsg dc.b " Muster, ",0
-PosMsg dc.b " Positionen, ",0
-KbMsg dc.b " KB Samples",0
-EndMsg dc.b "modplay: Ende",Q9_CHR_CR
-StopMsg dc.b "modplay: abgebrochen",Q9_CHR_CR
-UseMsg dc.b "Aufruf: modplay <datei.mod>",Q9_CHR_CR
-ModMsg dc.b "modplay: keine 4-Kanal-MOD-Datei",Q9_CHR_CR
-BigMsg dc.b "modplay: Samples groesser als 1 MB",Q9_CHR_CR
+PatMsg dc.b " patterns, ",0
+PosMsg dc.b " positions, ",0
+KbMsg dc.b " KB samples",0
+EndMsg dc.b "modplay: finished",Q9_CHR_CR
+StopMsg dc.b "modplay: aborted",Q9_CHR_CR
+UseMsg dc.b "Usage: modplay <file.mod>",Q9_CHR_CR
+ModMsg dc.b "modplay: not a 4-channel MOD file",Q9_CHR_CR
+BigMsg dc.b "modplay: samples larger than 1 MB",Q9_CHR_CR
 ErrPre dc.b "modplay: ",0
-CantMsg dc.b "kann ",0
-NotOpMsg dc.b " nicht oeffnen - ",0
-ErrMsg dc.b "Fehler #",0
+CantMsg dc.b "can't open '",0
+NotOpMsg dc.b "' - ",0
+ErrMsg dc.b "Error #",0
 
  ends
 

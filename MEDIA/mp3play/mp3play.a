@@ -3,7 +3,7 @@
 *
 * Description: Command mp3play: plays MP3, WAV and FLAC files through the VS1053b driver /mp3.
 * Owner:       afoe / ada
-* Version:     4
+* Version:     5
 *
 * This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 *
@@ -18,6 +18,8 @@
 *         |     | instead of 100 ms for the last frames before SM_CANCEL                   |
 * 26-11-29|    4| Moved to Q9-Tools/MEDIA; writes its own error messages to the standard   | ada
 *         |     | error path (before only the exit status)                                 |
+* 26-12-01|    5| Messages in English; own definitions file media_defs.d; file and         | ada
+*         |     | function headers; comments in English                                    |
 *---------+-----+--------------------------------------------------------------------------+------
 
 * Usage: mp3play <file>        stop with ^C
@@ -36,11 +38,11 @@
  nam mp3play
  ttl MP3/WAV/FLAC player for the VS1053b (/mp3)
 
-Edition equ 4
-Typ_Lang set (Q9_MT_PROGRAM<<8)+Q9_ML_OBJECT
-Attr_Rev set (Q9_MA_REENT<<8)+0
+Edition equ 5
+TYPE_LANG set (Q9_MT_PROGRAM<<8)+Q9_ML_OBJECT
+ATTR_REV set (Q9_MA_REENT<<8)+0
 
- psect mp3play,Typ_Lang,Attr_Rev,Edition,2048,Start
+ psect mp3play,TYPE_LANG,ATTR_REV,Edition,2048,Start
 
  use <media_defs.d>
 
@@ -406,7 +408,7 @@ Print moveq.l #Q9_PATH_STDOUT,d0
 * Description: Copy the 0-terminated string at (a0) to the line buffer at (a1).
 * Parameter:   a0                                      string
 *              a1                                      position in the line buffer
-* Return:      a1                                      position after the copied text
+* Return:      a1                                      position after the string
 *              a0                                      behind the terminating 0
 *              d0                                      changed
 *--------------------------------------------------------------------------------------------------
@@ -479,16 +481,16 @@ HzMsg dc.b " Hz ",0
 StMsg dc.b "Stereo",0
 MonoMsg dc.b "Mono",0
 * Parts of the final line
-EndMsg dc.b "mp3play: Ende nach ",0
+EndMsg dc.b "mp3play: finished after ",0
 SecMsg dc.b " s",0
 * Complete lines for Print
-StopMsg dc.b "mp3play: abgebrochen",Q9_CHR_CR
-UseMsg dc.b "Aufruf: mp3play <datei.mp3|datei.wav|datei.flac>",Q9_CHR_CR
+StopMsg dc.b "mp3play: aborted",Q9_CHR_CR
+UseMsg dc.b "Usage: mp3play <file.mp3|file.wav|file.flac>",Q9_CHR_CR
 * Parts of the error line
 ErrPre dc.b "mp3play: ",0
-CantMsg dc.b "kann ",0
-NotOpMsg dc.b " nicht oeffnen - ",0
-ErrMsg dc.b "Fehler #",0
+CantMsg dc.b "can't open '",0
+NotOpMsg dc.b "' - ",0
+ErrMsg dc.b "Error #",0
 
  ends
 
