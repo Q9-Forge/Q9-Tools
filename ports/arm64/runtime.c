@@ -289,8 +289,34 @@ unsigned long strtoul(const char *s, char **end, int base)
     return negative?0-value:value;
 }
 int atoi(const char *s) { return (int)strtoul(s,NULL,10); }
-time_t time(time_t *out) { if(out)*out=-1; return -1; }
-struct tm *localtime(const time_t *t) { (void)t; return NULL; } /* no RTC service yet */
+time_t time(time_t *out)
+{
+    struct q9a_time value;
+    time_t result=service(Q9A_TIME,(uintptr_t)&value,0).value<0 ? -1 : (time_t)value.seconds;
+    if (out) *out=result;
+    return result;
+}
+/* Gregorian inverse adapted from Q9-OS q9m68k_date.c; epoch-based native UTC. */
+struct tm *gmtime(const time_t *t)
+{
+    static struct tm result;
+    static const unsigned int preceding[]={0,31,59,90,120,151,181,212,243,273,304,334};
+    if (!t || *t<0 || (uint64_t)*t>UINT32_MAX) return NULL;
+    uint32_t days=(uint32_t)((uint64_t)*t/86400), seconds=(uint32_t)((uint64_t)*t%86400);
+    uint32_t l=days+2440588+68569, n=4*l/146097;
+    l=l-(146097*n+3)/4;
+    uint32_t i=4000*(l+1)/1461001;
+    l=l-1461*i/4+31;
+    uint32_t j=80*l/2447, day=l-2447*j/80;
+    l=j/11;
+    uint32_t month=j+2-12*l, year=100*(n-49)+i+l;
+    result=(struct tm){.tm_sec=(int)(seconds%60),.tm_min=(int)(seconds/60%60),
+        .tm_hour=(int)(seconds/3600),.tm_mday=(int)day,.tm_mon=(int)month-1,
+        .tm_year=(int)year-1900,.tm_wday=(int)((days+4)%7),
+        .tm_yday=(int)(preceding[month-1]+day-1+(month>2 && !(year%4) && (year%100 || !(year%400)))),.tm_isdst=0};
+    return &result;
+}
+struct tm *localtime(const time_t *t) { return gmtime(t); } /* UTC until timezone configuration is supported. */
 
 struct q9_gblkmp_info { u_int32 minimum_block, fragments, total_ram, total_free; };
 error_code q9_gblkmp(void *buffer, struct q9_gblkmp_info *info)

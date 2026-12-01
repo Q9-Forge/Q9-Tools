@@ -109,3 +109,10 @@ roots and directory symlinks are refused before traversal. Name encoding,
 legacy 29-byte fields and 24 levels bound traversal; failures stop without
 removing the current parent. It gets a 64 KiB stack in the Q9-OS build.
 Other ports retain their existing deletion implementation.
+
+
+The shared date source now runs through the ARM64 time()/gmtime()/localtime()
+adapters backed by native F_TIME. Calendar conversion uses Q9's existing
+Gregorian inverse arithmetic and accepts the full unsigned 32-bit OS-9000
+seconds range (1970–2106). localtime currently means UTC; timezone/DST
+configuration is not implemented. date supports the existing -m/-j/-? options.
