@@ -17,6 +17,7 @@
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <stdio.h>
+#include "../../include/q9_error.h"
 #include <string.h>
 #include <module.h>
 
@@ -30,7 +31,11 @@ static void usage(void)
 {
     fputs("Usage:    unlink [<opts>] {<modnames> [<opts>]}\015", stdout);
     fputs("Purpose:  decrement link counts and release resident modules\015", stdout);
-    fputs("     -f        force module removal\015     -z[=]file read module names from file or stdin\015", stdout);
+#ifndef __Q9_ARM64__
+    fputs("     -f        force module removal\015", stdout);
+#endif
+    fputs("     -z=<path> read module names from <path>\015", stdout);
+    fputs("     -z        read module names from standard input\015", stdout);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -42,12 +47,18 @@ static void usage(void)
 //-------------------------------------------------------------------------------------------------
 static int unlink_one(const char *text, int force)
 {
+#ifdef __Q9_ARM64__
+    error_code error;
+    if (force) { fputs("forced module removal is not supported on ARM64\015",stderr); return 1; }
+    error = q9_unload_resident(text);
+#else
     char *name = (char *)text; mh_com *header; void *data; u_int16 type=0, attr=0; error_code error;
     error = _os_link(&name, &header, &data, &type, &attr);
-    if (error != 0) { fprintf(stderr,"can't link '%s' - Error #%03d\015",text,error); return 1; }
+    if (error != 0) { fprintf(stderr,"can't link '%s' - Error #" Q9_ERROR_FORMAT "\015",text,Q9_ERROR_ARGS(error)); return 1; }
     if (force) attr |= 0x8000;
     error = _os_unlink(header);
-    if (error != 0) { fprintf(stderr,"can't unlink '%s' - Error #%03d\015",text,error); return 1; }
+#endif
+    if (error != 0) { fprintf(stderr,"can't unlink '%s' - Error #" Q9_ERROR_FORMAT "\015",text,Q9_ERROR_ARGS(error)); return 1; }
     return 0;
 }
 
@@ -60,8 +71,51 @@ static int unlink_one(const char *text, int force)
 //-------------------------------------------------------------------------------------------------
 int main(int argc, char **argv)
 {
-    FILE *list=NULL; int force=0,status=0,names=0;
-    while (--argc>0) { ++argv; if(strcmp(*argv,"-?")==0){usage();return 0;} else if(strcmp(*argv,"-f")==0)force=1; else if(strcmp(*argv,"-z")==0)list=stdin; else if(strncmp(*argv,"-z=",3)==0)list=fopen(*argv+3,"r"); else if(**argv=='-'){fprintf(stderr,"unrecognized option '%c'\015",(*argv)[1]);return 1;} else {++names;if(unlink_one(*argv,force)!=0)status=1;} }
-    if(list!=NULL){char line[256];while(fgets(line,sizeof line,list)!=NULL){char *e=line+strlen(line);while(e>line&&(e[-1]=='\015'||e[-1]=='\012'))--e;*e=0;if(*line!=0){++names;if(unlink_one(line,force)!=0)status=1;}}if(list!=stdin)fclose(list);}
-    if(names==0){fputs("missing module names or -z list\015",stderr);return 1;} return status;
+    FILE *list = NULL;
+    int force = 0, status = 0, names = 0;
+    while (--argc > 0) {
+        ++argv;
+        if (strcmp(*argv, "-?") == 0) {
+            usage();
+            return 0;
+        } else if (strcmp(*argv, "-f") == 0) {
+            force = 1;
+        } else if (strcmp(*argv, "-z") == 0) {
+            list = stdin;
+        } else if (strncmp(*argv, "-z=", 3) == 0) {
+            list = fopen(*argv + 3, "r");
+            if (list == NULL) {
+                fprintf(stderr, "unable to open \"%s\"\015", *argv + 3);
+                return 1;
+            }
+        } else if (**argv == '-') {
+            fprintf(stderr, "unrecognized option '%c'\015", (*argv)[1]);
+            return 1;
+        } else {
+            ++names;
+            if (unlink_one(*argv, force) != 0)
+                status = 1;
+        }
+    }
+    if (list != NULL) {
+        char line[256];
+        while (fgets(line, sizeof line, list) != NULL) {
+            char *end = line + strlen(line);
+            while (end > line && (end[-1] == '\015' || end[-1] == '\012'))
+                --end;
+            *end = 0;
+            if (*line != 0) {
+                ++names;
+                if (unlink_one(line, force) != 0)
+                    status = 1;
+            }
+        }
+        if (list != stdin)
+            fclose(list);
+    }
+    if (names == 0) {
+        fputs("missing module names or -z list\015", stderr);
+        return 1;
+    }
+    return status;
 }
