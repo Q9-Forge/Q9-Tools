@@ -1,0 +1,1469 @@
+*--------------------------------------------------------------------------------------------------
+* File:        modplay.a
+*
+* Description: MOD player: plays 4-channel MOD files through the GF1 sample chip driver /gus. The
+*              samples are loaded into GF1 memory; the 68k only runs the patterns on a timer tick.
+* Owner:       afoe / ada
+* Version:     3
+*
+* This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
+*
+* Edition History
+*---------+-----+--------------------------------------------------------------------------+------
+* Date    | Ver.| Description                                                              | By
+*---------+-----+--------------------------------------------------------------------------+------
+* 26-11-29|    1| Initial version                                                          | ada
+* 26-11-29|    2| Moved to Q9-Tools/MEDIA; reports errors itself on the standard error     | ada
+*         |     | path (before: exit status only)                                          |
+* 26-12-01|    3| Messages in English; own definitions file media_defs.d; file and         | ada
+*         |     | function headers; comments in English; sample upload errors now          |
+*         |     | end the program (the carry was lost)                                     |
+*---------+-----+--------------------------------------------------------------------------+------
+
+* modplay plays 4-channel MOD files (ProTracker/NoiseTracker, signature M.K., M!K!, FLT4 or 4CHN,
+* 31 samples) through the GF1 driver /gus.
+*
+* Usage:   modplay <file.mod>          stop with ^C
+*
+* It works like on the Amiga: the samples are kept in the sound chip (GF1 DRAM, loaded with
+* Q9_SS_DRAMWR), the 68k only runs the patterns. A signal arrives on every tick (GF1 timer 1,
+* 2.5/BPM s; timer 2 below 122 BPM); the player then computes the four channels and writes all
+* changed GF1 registers with one Q9_SS_REGBLK call. Voices 0..3 play the channels with Amiga
+* panning (left, right, right, left, not fully hard).
+*
+* Effects: 0 arpeggio, 1/2 portamento, 3 tone portamento, 4 vibrato, 5/6 tone portamento/vibrato
+* + volume slide, 9 sample offset, A volume slide, B position jump, C volume, D pattern break,
+* F speed/BPM, E1/E2 fine portamento, E9 retrigger, EA/EB fine volume slide, EC note cut,
+* ED note delay. Not supported: E3-E8, EE, EF (they do nothing). The finetune of the samples is
+* applied.
+*
+* Pitch: GF1 frequency value FC = 3546895 * 1024 / 44100 / period
+* (= 82361 / period, PAL Amiga clock, 14 voices = 44.1 kHz mixing rate).
+* Volume 0..64 through VolTab (GF1 logarithmic scale, 64 = half output level, so that four
+* channels do not clip).
+
+ nam modplay
+ ttl Q9 MOD player for the GF1 (/gus)
+
+Edition equ 3 module edition
+TYPE_LANG set (Q9_MT_PROGRAM<<8)+Q9_ML_OBJECT
+ATTR_REV set (Q9_MA_REENT<<8)+0
+
+ psect modplay,TYPE_LANG,ATTR_REV,Edition,4096,Start
+
+ use <media_defs.d>
+
+*--------------------------------------------------------------------------------------------------
+* Constants
+*--------------------------------------------------------------------------------------------------
+
+* Playback
+TICKSIG equ 200 signal number that /gus sends on every timer tick
+NCH equ 4 MOD channels, played on GF1 voices 0..3
+PMIN equ 113 shortest period (highest note, B-3)
+PMAX equ 856 longest period (lowest note, C-1)
+FCNUM equ 82361 GF1 frequency value FC = FCNUM / period
+DEFSPEED equ 6 speed at song start: ticks per row
+DEFBPM equ 125 tempo at song start in BPM
+NONE equ -1 JumpPos/BreakRow: no jump or break pending
+MAXBLK equ 64 register entries per tick
+BLKENT equ 4 bytes per register entry: voice, register, value.w
+
+* MOD file layout (offsets from the start of the file)
+MOD_TITLELEN equ 20 song title at offset 0, up to 20 characters
+MOD_SMPHDR equ 20 first of the 31 sample headers
+MOD_NSMP equ 31 number of samples, index 1..31
+MOD_SONGLEN equ 950 song length: number of order positions used
+MOD_ORDER equ 952 order table: pattern number per order position
+MOD_MAXPOS equ 128 entries in the order table
+MOD_SIG equ 1080 signature, 4 characters
+MOD_HDRSIZE equ 1084 size of the header, pattern 0 follows
+MOD_ROWS equ 64 rows per pattern
+MOD_PATSHIFT equ 10 pattern size 1024 bytes = 2^MOD_PATSHIFT
+MOD_ROWSHIFT equ 4 row size 16 bytes = 2^MOD_ROWSHIFT (4 channels x 4 bytes)
+MOD_NOTESIZE equ 4 bytes per note (one channel of a row)
+MOD_MAXVOL equ 64 highest volume
+
+* Signatures at MOD_SIG
+SIG_MK equ $4D2E4B2E signature M.K.
+SIG_MK2 equ $4D214B21 signature M!K!
+SIG_FLT4 equ $464C5434 signature FLT4
+SIG_4CHN equ $3443484E signature 4CHN
+
+* Sample header in the MOD file (30 bytes, sample name at offset 0, lengths in words)
+SH_LEN equ 22 sample length
+SH_FT equ 24 finetune (low 4 bits)
+SH_VOL equ 25 volume 0..64
+SH_LSTART equ 26 loop start
+SH_LLEN equ 28 loop length
+SH_SIZE equ 30 size of one sample header
+
+* Note in a pattern row, 4 bytes: byte 0 = sample bits 7..4 and period bits 11..8,
+* byte 1 = period bits 7..0, byte 2 = sample bits 3..0 and effect, byte 3 = effect parameter
+N_PERLO equ 1 period bits 7..0
+N_SMPEFF equ 2 sample bits 3..0 (high nibble), effect (low nibble)
+N_PARM equ 3 effect parameter
+
+* Effects (effect 0 with a parameter is arpeggio)
+FX_PORTUP equ $1 portamento up (smaller period)
+FX_PORTDN equ $2 portamento down
+FX_TONEP equ $3 tone portamento
+FX_VIB equ $4 vibrato
+FX_TPVOL equ $5 tone portamento + volume slide
+FX_VIBVOL equ $6 vibrato + volume slide
+FX_OFFSET equ $9 sample offset
+FX_VSLIDE equ $A volume slide
+FX_JUMP equ $B position jump
+FX_VOLUME equ $C set volume
+FX_BREAK equ $D pattern break
+FX_EXT equ $E extended effect Enx
+FX_TEMPO equ $F speed or BPM
+FX_BPMMIN equ 32 Fxx: below = speed (ticks per row), from here on = BPM
+
+* Extended effects Enx: n = high nibble of the parameter, x = low nibble
+EX_FPUP equ $1 E1x: fine portamento up
+EX_FPDN equ $2 E2x: fine portamento down
+EX_RETRIG equ $9 E9x: retrigger the note every x ticks
+EX_FVUP equ $A EAx: fine volume slide up
+EX_FVDN equ $B EBx: fine volume slide down
+EX_CUT equ $C ECx: note cut in tick x
+EX_DELAY equ $D EDx: note delay to tick x
+
+* Effect processing
+ARP_STEPS equ 3 arpeggio cycle: note, note + x, note + y
+FRACBITS equ 15 factors in SemiTab and FtTab are scaled by 2^15
+VIB_TABMASK equ 31 vibrato position bits 4..0: index into SineTab (half wave)
+VIB_NEGBIT equ 5 vibrato position bit 5: second half wave, offset is subtracted
+VIB_POSMASK equ 63 vibrato position wraps after 64 steps
+VIB_SHIFT equ 7 vibrato offset = sine x depth / 2^VIB_SHIFT
+OFFS_SHIFT equ 8 9xx: sample offset in units of 256 bytes
+MINLOOP equ 2 loop lengths up to 2 bytes mean no loop
+POUTMIN equ 54 smaller output periods are none or invalid: frequency unchanged
+
+* GF1 registers (Q9_SS_REGWR: d2.w = voice x 256 + register)
+R_CTRL equ $00 voice control
+R_FC equ $01 frequency control
+R_START equ $02 loop start address high (+1 low)
+R_END equ $04 loop end address high (+1 low)
+R_VOL equ $09 current volume
+R_CUR equ $0A current address high (+1 low)
+R_PAN equ $0C pan position 0..15
+R_ACTIVE equ $0E number of active voices
+R_TMRCTL equ $45 timer control
+R_T1 equ $46 timer 1 count
+R_T2 equ $47 timer 2 count
+
+* GF1 register values
+CTL_PLAY equ $00 voice control: run, 8-bit samples, no loop
+CTL_STOP equ $03 voice control: voice stopped + stop voice (bits 0 and 1)
+CTL_LOOP equ $08 voice control: run with loop (bit 3)
+NVOICES equ 14 active voices: 617400 Hz / 14 = 44.1 kHz mixing rate
+ACT_VAL equ $C0+NVOICES-1 R_ACTIVE value: $C0 + voices - 1
+TMR_OFF equ $00 timer control: both timer IRQs off
+TMR_T1IRQ equ $04 timer control: timer 1 IRQ on (bit 2)
+TMR_T2IRQ equ $08 timer control: timer 2 IRQ on (bit 3)
+TMR_STEPS equ 256 timer period = (TMR_STEPS - count) steps
+TMR_BPMNUM equ 31250 tick = 2.5 s / BPM = TMR_BPMNUM / BPM timer 1 steps of 80 us
+TMR_T2SHIFT equ 2 one timer 2 step (320 us) = 2^TMR_T2SHIFT timer 1 steps
+ADR_HISHIFT equ 7 high address register: address bits 19..7
+ADR_HIMASK equ $1FFF high address register: 13 address bits in bits 12..0
+ADR_LOMASK equ $7F low address register: address bits 6..0 (in bits 15..9)
+DRAMSIZE equ $100000 GF1 sample memory: 1 MB
+SMPGAP equ 2 gap after each sample in GF1 memory, then rounded down to even
+UPCHUNK equ 32768 largest block per Q9_SS_DRAMWR call
+
+* Q9-System values
+WAITSIG equ 0 Q$Sleep time: sleep until a signal arrives
+SIGOFF equ 0 Q9_SS_TMRSIG signal number: tick signal off
+EXIT_OK equ 0 exit status: success
+EXIT_FAIL equ 1 exit status: no MOD file or samples too big
+
+* Text output
+LINELEN equ 100 output line buffer, longest line for Q$WritLn
+ERRLEN equ 120 error line buffer on the stack
+ERRNAME equ 60 longest name part in an error line
+CHR_SP equ $20 space; codes up to it end a name
+CHR_LAST equ $7E last printable character
+CHR_COLON equ $3A colon
+CHR_ZERO equ $30 digit 0
+
+* Sample record in Samples (index 1..31)
+S_ADDR equ 0 GF1 address
+S_LEN equ 4 length in bytes
+S_LSTART equ 8 loop start in bytes
+S_LLEN equ 12 loop length in bytes
+S_VOL equ 16 volume 0..64
+S_FT equ 17 finetune 0..15
+S_SIZE equ 20 size of a sample record
+
+* Channel record in Chan
+C_SMP equ 0 .w sample number
+C_PER equ 2 .w period
+C_OUT equ 4 .w period for this tick (vibrato/arpeggio)
+C_TARGET equ 6 .w target period of the tone portamento
+C_NOTE equ 8 .w period of the note in this row
+C_VOL equ 10 .b volume 0..64
+C_PSPD equ 11 .b tone portamento speed
+C_EFF equ 12 .b effect
+C_PARM equ 13 .b effect parameter
+C_VIBPOS equ 14 .b vibrato position 0..63
+C_VIBSPD equ 15 .b vibrato speed
+C_VIBDEP equ 16 .b vibrato depth
+C_FT equ 17 .b finetune
+C_TRIG equ 18 .b 1 = trigger the note
+C_OFFS equ 19 .b sample offset (x 256) at the trigger
+C_LASTOFF equ 20 .b last 9xx parameter
+C_SIZE equ 24 size of a channel record
+
+*--------------------------------------------------------------------------------------------------
+* Static storage
+*--------------------------------------------------------------------------------------------------
+ vsect
+SndPath ds.w 1 path number of /gus
+Count ds.l 1 timer signals received
+Done ds.l 1 ticks processed
+FileBuf ds.l 1 MOD file in memory
+FileEnd ds.l 1 end of the MOD file in memory
+PatBase ds.l 1 pattern 0 in the file
+DramTop ds.l 1 GF1 bytes in use
+SongLen ds.w 1 song length in order positions
+NPat ds.w 1 number of patterns
+Pos ds.w 1 current order position
+Row ds.w 1 current row
+Tick ds.w 1 current tick in the row
+Speed ds.w 1 ticks per row
+Bpm ds.w 1 tempo in BPM
+JumpPos ds.w 1 order position of a pending jump, NONE = no jump
+BreakRow ds.w 1 row of a pending pattern break, NONE = no break
+NBlk ds.w 1 entries in Blk
+Stop ds.b 1 1 = stop requested by a signal
+Ended ds.b 1 1 = end of the song reached
+Samples ds.b (MOD_NSMP+1)*S_SIZE sample records, index 0 unused
+Chan ds.b NCH*C_SIZE channel records
+Blk ds.b MAXBLK*BLKENT register block for Q9_SS_REGBLK
+Line ds.b LINELEN output line buffer
+ ends
+
+ pag
+*--------------------------------------------------------------------------------------------------
+* Function:    Start
+* Description: Program entry. Load and check the MOD file named in the parameters, load the
+*              samples into GF1 memory, start the tick timer and play the song in the main loop
+*              until it ends or a signal other than the tick signal stops it. Ends the process
+*              with Q$Exit.
+* Parameter:   a5                                      parameter string: name of the MOD file
+*              a6                                      static storage
+* Return:      none
+*--------------------------------------------------------------------------------------------------
+*
+* Load the file and check it
+*
+Start:
+ lea.l Icpt(pc),a0 install the signal intercept handler
+ Q9CALL Q9_SVC_ICPT
+ clr.l Count(a6)
+ clr.l Done(a6)
+ clr.b Stop(a6)
+ clr.b Ended(a6)
+
+ bsr SkipSp
+ tst.b (a5) no file name? (the parameters end with 0 or CR)
+ beq Usage
+ cmpi.b #Q9_CHR_CR,(a5)
+ beq Usage
+ movea.l a5,a0
+ moveq.l #Q9_AM_READ,d0
+ Q9CALL Q9_IO_OPEN
+ bcs FileErr
+ move.w d0,d3 d3 = path number of the file
+ move.w #Q9_SS_SIZE,d1
+ Q9CALL Q9_IO_GETSTT
+ bcs Error
+ move.l d2,d4 d4 = file size
+ move.l d2,d0
+ Q9CALL Q9_SVC_SRQMEM
+ bcs Error
+ move.l a2,FileBuf(a6)
+ movea.l a2,a0
+ move.w d3,d0
+ move.l d4,d1
+ Q9CALL Q9_IO_READ
+ bcs Error
+ move.l a2,d0 end = buffer + bytes read
+ add.l d1,d0
+ move.l d0,FileEnd(a6)
+ move.w d3,d0
+ Q9CALL Q9_IO_CLOSE
+
+ movea.l FileBuf(a6),a2
+ move.l FileEnd(a6),d0
+ sub.l a2,d0
+ cmpi.l #MOD_HDRSIZE,d0 shorter than the header?
+ blo NotMod
+ move.l MOD_SIG(a2),d0 signature
+ cmpi.l #SIG_MK,d0
+ beq.s Head10
+ cmpi.l #SIG_MK2,d0
+ beq.s Head10
+ cmpi.l #SIG_FLT4,d0
+ beq.s Head10
+ cmpi.l #SIG_4CHN,d0
+ bne NotMod
+Head10 moveq.l #0,d0
+ move.b MOD_SONGLEN(a2),d0 song length
+ beq NotMod
+ cmpi.w #MOD_MAXPOS,d0
+ bhi NotMod
+ move.w d0,SongLen(a6)
+ lea.l MOD_ORDER(a2),a0 number of patterns = highest entry + 1
+ moveq.l #0,d1
+ moveq.l #MOD_MAXPOS-1,d2
+Head20 move.b (a0)+,d0
+ cmp.b d1,d0
+ bls.s Head30
+ move.b d0,d1
+Head30 dbra d2,Head20
+ addq.w #1,d1
+ move.w d1,NPat(a6)
+ lea.l MOD_HDRSIZE(a2),a0
+ move.l a0,PatBase(a6)
+ moveq.l #0,d0
+ move.w d1,d0
+ moveq.l #MOD_PATSHIFT,d1
+ lsl.l d1,d0 x pattern size
+ adda.l d0,a0 a0 = sample data
+ cmpa.l FileEnd(a6),a0
+ bhi NotMod
+ movea.l a0,a4
+
+ pag
+*
+* Open /gus and load the samples into GF1 memory
+*
+ lea.l DevName(pc),a0
+ moveq.l #Q9_AM_WRITE,d0
+ Q9CALL Q9_IO_OPEN
+ bcs DevErr
+ move.w d0,SndPath(a6)
+
+ movea.l FileBuf(a6),a1
+ lea.l MOD_SMPHDR(a1),a1 header of sample 1
+ lea.l Samples+S_SIZE(a6),a3 record of sample 1
+ moveq.l #0,d7 GF1 address
+ moveq.l #MOD_NSMP-1,d6 31 samples
+Smp10 moveq.l #0,d0
+ move.w SH_LEN(a1),d0 length in words
+ add.l d0,d0
+ move.l FileEnd(a6),d1 truncated file: only what is there
+ sub.l a4,d1
+ cmp.l d1,d0
+ bls.s Smp20
+ move.l d1,d0
+Smp20 move.l d0,S_LEN(a3)
+ move.l d7,S_ADDR(a3)
+ move.b SH_FT(a1),d1
+ andi.b #$0F,d1
+ move.b d1,S_FT(a3)
+ move.b SH_VOL(a1),d1
+ cmpi.b #MOD_MAXVOL,d1
+ bls.s Smp30
+ moveq.l #MOD_MAXVOL,d1
+Smp30 move.b d1,S_VOL(a3)
+ moveq.l #0,d1
+ move.w SH_LSTART(a1),d1
+ add.l d1,d1
+ move.l d1,S_LSTART(a3)
+ moveq.l #0,d1
+ move.w SH_LLEN(a1),d1
+ add.l d1,d1
+ move.l d1,S_LLEN(a3)
+ move.l d0,d5 length
+ move.l d7,d3 GF1 address
+ movea.l a4,a0 source
+ bsr Upload
+ bcs Error
+ adda.l d0,a4
+ add.l d0,d7
+ addq.l #SMPGAP,d7 gap, then an even address
+ andi.l #$FFFFFFFE,d7
+ cmpi.l #DRAMSIZE,d7
+ bhi TooBig
+ lea.l SH_SIZE(a1),a1
+ lea.l S_SIZE(a3),a3
+ dbra d6,Smp10
+ move.l d7,DramTop(a6)
+
+ pag
+*
+* Prepare the GF1 and the playback state, start the tick timer
+*
+ move.w #R_ACTIVE,d2 14 voices = 44.1 kHz
+ move.w #ACT_VAL,d3
+ bsr RegWr
+ lea.l Chan(a6),a3
+ moveq.l #0,d7 channel
+Init10 move.w d7,d2 stop the voice, silent, panning
+ lsl.w #8,d2
+ move.b #R_CTRL,d2
+ moveq.l #CTL_STOP,d3
+ bsr RegWr
+ move.b #R_VOL,d2
+ moveq.l #0,d3 volume 0
+ bsr RegWr
+ move.b #R_PAN,d2
+ lea.l PanTab(pc),a0
+ moveq.l #0,d3
+ move.b (a0,d7.w),d3
+ bsr RegWr
+ movea.l a3,a0 clear the channel record
+ moveq.l #C_SIZE-1,d0
+Init20 clr.b (a0)+
+ dbra d0,Init20
+ lea.l C_SIZE(a3),a3
+ addq.w #1,d7
+ cmpi.w #NCH,d7
+ blo.s Init10
+
+ clr.w Pos(a6)
+ clr.w Row(a6)
+ clr.w Tick(a6)
+ move.w #DEFSPEED,Speed(a6)
+ move.w #NONE,JumpPos(a6)
+ move.w #NONE,BreakRow(a6)
+ move.w #DEFBPM,d0
+ bsr SetTempo
+ move.w SndPath(a6),d0 tick signal from /gus
+ move.w #Q9_SS_TMRSIG,d1
+ move.w #TICKSIG,d2
+ Q9CALL Q9_IO_SETSTT
+ bcs Error
+ bsr Info
+
+ pag
+*
+* Main loop: one tick per timer signal
+*
+Main tst.b Stop(a6)
+ bne Stopped
+ tst.b Ended(a6)
+ bne Finished
+ move.l Count(a6),d0
+ cmp.l Done(a6),d0 tick pending?
+ bhi.s Main10
+ moveq.l #WAITSIG,d0 sleep until the next signal
+ Q9CALL Q9_SVC_SLEEP
+ bra.s Main
+Main10 addq.l #1,Done(a6)
+ bsr DoTick
+ bra.s Main
+
+* End of the song or stopped by a signal
+Finished lea.l EndMsg(pc),a2
+ bra.s Quit
+Stopped lea.l StopMsg(pc),a2
+Quit move.w SndPath(a6),d0 cancel the tick signal, timer off
+ move.w #Q9_SS_TMRSIG,d1
+ moveq.l #SIGOFF,d2
+ Q9CALL Q9_IO_SETSTT
+ move.w #R_TMRCTL,d2
+ moveq.l #TMR_OFF,d3
+ bsr RegWr
+ moveq.l #0,d7 stop the voices
+Quit10 move.w d7,d2
+ lsl.w #8,d2
+ move.b #R_CTRL,d2
+ moveq.l #CTL_STOP,d3
+ bsr RegWr
+ addq.w #1,d7
+ cmpi.w #NCH,d7
+ blo.s Quit10
+ move.w SndPath(a6),d0
+ Q9CALL Q9_IO_CLOSE
+ movea.l a2,a0
+ bsr Print
+ moveq.l #EXIT_OK,d1
+ Q9CALL Q9_SVC_EXIT
+
+* Usage (exit status 0), no MOD file or samples too big (exit status 1)
+Usage lea.l UseMsg(pc),a0
+ bra.s Fail0
+NotMod lea.l ModMsg(pc),a0
+ bra.s Fail
+TooBig lea.l BigMsg(pc),a0
+Fail bsr Print
+ moveq.l #EXIT_FAIL,d1
+ Q9CALL Q9_SVC_EXIT
+Fail0 bsr Print
+ moveq.l #EXIT_OK,d1
+ Q9CALL Q9_SVC_EXIT
+
+ pag
+*--------------------------------------------------------------------------------------------------
+* Error exits, reached by a branch: print a message on the standard error path, then end the
+* process with the error number as exit status.
+*
+* FileErr: the file named in the parameters (a5) cannot be opened, d1.w = error number
+* DevErr:  the device DevName cannot be opened, d1.w = error number
+* OpenErr: a0 = name (ends with 0, CR or space), d1.w = error number
+*          line: ErrPre CantMsg <name> NotOpMsg ErrMsg <group>:<number>
+* Error:   d1.w = error number
+*          line: ErrPre ErrMsg <group>:<number>
+* Group and number are the high and the low byte of the error number, three digits each.
+*--------------------------------------------------------------------------------------------------
+FileErr movea.l a5,a0
+ bra OpenErr
+DevErr lea.l DevName(pc),a0
+OpenErr movea.l a0,a2 name
+ move.w d1,d7 error number
+ lea.l -ERRLEN(a7),a7 line buffer
+ movea.l a7,a1
+ lea.l ErrPre(pc),a0
+ bsr PutStr
+ lea.l CantMsg(pc),a0
+ bsr PutStr
+ moveq.l #ERRNAME-1,d2
+OpenE10 move.b (a2)+,d0
+ cmpi.b #CHR_SP,d0 0, CR or space end the name
+ bls.s OpenE20
+ move.b d0,(a1)+
+ dbra d2,OpenE10
+OpenE20 lea.l NotOpMsg(pc),a0
+ bsr PutStr
+ bra ErrNum
+
+Error move.w d1,d7 error number
+ lea.l -ERRLEN(a7),a7 line buffer
+ movea.l a7,a1
+ lea.l ErrPre(pc),a0
+ bsr PutStr
+ErrNum lea.l ErrMsg(pc),a0
+ bsr PutStr
+ move.w d7,d0 group
+ lsr.w #8,d0
+ bsr Dec3
+ move.b #CHR_COLON,(a1)+
+ move.w d7,d0 number
+ bsr Dec3
+ move.b #Q9_CHR_CR,(a1)+
+ moveq.l #Q9_PATH_STDERR,d0 standard error path
+ movea.l a7,a0
+ moveq.l #ERRLEN,d1
+ Q9CALL Q9_IO_WRITLN
+ moveq.l #0,d1 exit status = error number
+ move.w d7,d1
+ Q9CALL Q9_SVC_EXIT
+
+*--------------------------------------------------------------------------------------------------
+* Function:    Dec3
+* Description: Write the low byte of d0 as three decimal digits to the line buffer.
+*              Changes d0.
+* Parameter:   d0.b                                    value 0..255
+*              a1                                      position in the line buffer
+* Return:      a1                                      position after the digits
+*--------------------------------------------------------------------------------------------------
+Dec3 andi.l #$FF,d0
+ divu.w #100,d0 hundreds
+ addi.b #CHR_ZERO,d0
+ move.b d0,(a1)+
+ clr.w d0
+ swap d0
+ divu.w #10,d0 tens
+ addi.b #CHR_ZERO,d0
+ move.b d0,(a1)+
+ swap d0 ones
+ addi.b #CHR_ZERO,d0
+ move.b d0,(a1)+
+ rts
+
+ pag
+*--------------------------------------------------------------------------------------------------
+* Function:    DoTick
+* Description: Play one tick: in tick 0 read the row, in later ticks run the effects; then write
+*              the GF1 registers and advance tick, row and order position (with position jump and
+*              pattern break). Sets Ended at the end of the song. Changes d0-d7/a0-a4.
+* Parameter:   none
+* Return:      none
+*--------------------------------------------------------------------------------------------------
+DoTick clr.w NBlk(a6)
+ tst.w Tick(a6)
+ bne.s DoTick10
+ bsr ReadRow
+ bra.s DoTick20
+DoTick10 bsr TickFx
+DoTick20 bsr Output
+ bsr Flush
+ addq.w #1,Tick(a6)
+ move.w Tick(a6),d0
+ cmp.w Speed(a6),d0
+ blo.s DoTick90
+ clr.w Tick(a6) next row
+ move.w JumpPos(a6),d0 jump or break pending?
+ move.w BreakRow(a6),d1
+ move.w d0,d2
+ and.w d1,d2
+ cmpi.w #NONE,d2
+ beq.s DoTick40 ..neither
+ tst.w d0
+ bpl.s DoTick30
+ move.w Pos(a6),d0 break only: next order position
+ addq.w #1,d0
+DoTick30 move.w d0,Pos(a6)
+ tst.w d1
+ bpl.s DoTick35
+ moveq.l #0,d1 jump only: row 0
+DoTick35 move.w d1,Row(a6)
+ move.w #NONE,JumpPos(a6)
+ move.w #NONE,BreakRow(a6)
+ bra.s DoTick50
+DoTick40 addq.w #1,Row(a6)
+ cmpi.w #MOD_ROWS,Row(a6)
+ blo.s DoTick90
+ clr.w Row(a6)
+ addq.w #1,Pos(a6)
+DoTick50 move.w Pos(a6),d0
+ cmp.w SongLen(a6),d0
+ blo.s DoTick90
+ move.b #1,Ended(a6)
+DoTick90 rts
+
+ pag
+*--------------------------------------------------------------------------------------------------
+* Function:    ReadRow
+* Description: Read the notes of the current row into the channel records and run the effects
+*              of tick 0. Changes d0-d5/d7/a0/a3/a4.
+* Parameter:   none
+* Return:      none
+*--------------------------------------------------------------------------------------------------
+ReadRow movea.l FileBuf(a6),a0
+ move.w Pos(a6),d0
+ moveq.l #0,d1
+ lea.l MOD_ORDER(a0),a0 order table
+ move.b (a0,d0.w),d1 pattern
+ moveq.l #MOD_PATSHIFT,d0
+ lsl.l d0,d1 x pattern size
+ movea.l PatBase(a6),a4
+ adda.l d1,a4
+ move.w Row(a6),d0
+ lsl.w #MOD_ROWSHIFT,d0 x row size
+ adda.w d0,a4
+ lea.l Chan(a6),a3
+ moveq.l #NCH-1,d7
+ReadRow10 bsr ReadNote
+ addq.l #MOD_NOTESIZE,a4
+ lea.l C_SIZE(a3),a3
+ dbra d7,ReadRow10
+ rts
+
+*--------------------------------------------------------------------------------------------------
+* Function:    ReadNote
+* Description: Take one note into its channel record: new sample with its volume and finetune,
+*              new period (trigger, target of a tone portamento, or later with note delay), effect
+*              and parameter; then run the effects that act in tick 0 only. Changes d0-d5/a0.
+* Parameter:   a3                                      channel record
+*              a4                                      note in the pattern (4 bytes)
+* Return:      none
+*--------------------------------------------------------------------------------------------------
+ReadNote moveq.l #0,d4 sample = (b0 & $F0) | (b2 >> 4)
+ move.b (a4),d4
+ andi.b #$F0,d4
+ moveq.l #0,d0
+ move.b N_SMPEFF(a4),d0
+ lsr.b #4,d0
+ or.b d0,d4
+ moveq.l #0,d5 period = (b0 & $0F) << 8 | b1
+ move.b (a4),d5
+ andi.w #$0F,d5
+ lsl.w #8,d5
+ move.b N_PERLO(a4),d5
+ move.b N_SMPEFF(a4),d2 effect
+ andi.b #$0F,d2
+ move.b N_PARM(a4),d3 parameter
+ move.b d2,C_EFF(a3)
+ move.b d3,C_PARM(a3)
+ clr.b C_TRIG(a3)
+ clr.b C_OFFS(a3)
+
+ tst.b d4 new sample?
+ beq.s RNote10
+ cmpi.b #MOD_NSMP,d4
+ bhi.s RNote10
+ move.w d4,C_SMP(a3)
+ mulu.w #S_SIZE,d4
+ lea.l Samples(a6),a0
+ move.b S_VOL(a0,d4.w),C_VOL(a3)
+ move.b S_FT(a0,d4.w),C_FT(a3)
+
+RNote10 tst.w d5 new note?
+ beq.s RNote30
+ bsr FineTune
+ move.w d5,C_NOTE(a3)
+ cmpi.b #FX_TONEP,d2 tone portamento: target only
+ beq.s RNote20
+ cmpi.b #FX_TPVOL,d2
+ beq.s RNote20
+ cmpi.b #FX_EXT,d2 EDx with x > 0: trigger later
+ bne.s RNote15
+ move.b d3,d0
+ andi.b #$F0,d0
+ cmpi.b #EX_DELAY<<4,d0
+ bne.s RNote15
+ move.b d3,d0
+ andi.b #$0F,d0
+ bne.s RNote30
+RNote15 move.w d5,C_PER(a3)
+ move.b #1,C_TRIG(a3)
+ clr.b C_VIBPOS(a3)
+ bra.s RNote30
+RNote20 move.w d5,C_TARGET(a3)
+
+* Effects that act in tick 0 only
+RNote30 cmpi.b #FX_TONEP,d2
+ bne.s RNote40
+ tst.b d3 300: keep the speed
+ beq.s RNote90
+ move.b d3,C_PSPD(a3)
+ bra.s RNote90
+RNote40 cmpi.b #FX_VIB,d2
+ bne.s RNote50
+ move.b d3,d0 speed and depth, 0 = keep
+ lsr.b #4,d0
+ beq.s RNote42
+ move.b d0,C_VIBSPD(a3)
+RNote42 move.b d3,d0
+ andi.b #$0F,d0
+ beq.s RNote90
+ move.b d0,C_VIBDEP(a3)
+ bra.s RNote90
+RNote50 cmpi.b #FX_OFFSET,d2
+ bne.s RNote60
+ tst.b d3 900: repeat the last offset
+ beq.s RNote52
+ move.b d3,C_LASTOFF(a3)
+RNote52 move.b C_LASTOFF(a3),C_OFFS(a3)
+ bra.s RNote90
+RNote60 cmpi.b #FX_JUMP,d2 position jump
+ bne.s RNote70
+ moveq.l #0,d0
+ move.b d3,d0
+ move.w d0,JumpPos(a6)
+ bra.s RNote90
+RNote70 cmpi.b #FX_VOLUME,d2 volume
+ bne.s RNote80
+ cmpi.b #MOD_MAXVOL,d3
+ bls.s RNote72
+ moveq.l #MOD_MAXVOL,d3
+RNote72 move.b d3,C_VOL(a3)
+ bra.s RNote90
+RNote80 cmpi.b #FX_BREAK,d2 pattern break: row = BCD
+ bne.s RNote85
+ moveq.l #0,d0
+ move.b d3,d0
+ lsr.b #4,d0
+ mulu.w #10,d0
+ andi.w #$0F,d3
+ add.w d3,d0
+ cmpi.w #MOD_ROWS-1,d0
+ bls.s RNote82
+ moveq.l #0,d0
+RNote82 move.w d0,BreakRow(a6)
+ bra.s RNote90
+RNote85 cmpi.b #FX_TEMPO,d2 speed or BPM
+ bne.s RNote87
+ tst.b d3
+ beq.s RNote90
+ moveq.l #0,d0
+ move.b d3,d0
+ cmpi.w #FX_BPMMIN,d0
+ bhs.s RNote86
+ move.w d0,Speed(a6)
+ bra.s RNote90
+RNote86 bsr SetTempo
+ bra.s RNote90
+RNote87 cmpi.b #FX_EXT,d2
+ bne.s RNote90
+ bsr ExtFx0
+RNote90 move.w C_PER(a3),C_OUT(a3)
+ rts
+
+*--------------------------------------------------------------------------------------------------
+* Function:    ExtFx0
+* Description: Extended effect Enx in tick 0: E1x/E2x fine portamento, EAx/EBx fine volume
+*              slide, EC0 note cut at once. Changes d0/d1.
+* Parameter:   a3                                      channel record
+*              d3.b                                    effect parameter nx
+* Return:      none
+*--------------------------------------------------------------------------------------------------
+ExtFx0 move.b d3,d0 d0 = n
+ lsr.b #4,d0
+ moveq.l #0,d1 d1 = x
+ move.b d3,d1
+ andi.b #$0F,d1
+ cmpi.b #EX_FPUP,d0
+ bne.s ExtFx10
+ move.w C_PER(a3),d0
+ sub.w d1,d0
+ bra Clamp
+ExtFx10 cmpi.b #EX_FPDN,d0
+ bne.s ExtFx20
+ move.w C_PER(a3),d0
+ add.w d1,d0
+ bra Clamp
+ExtFx20 cmpi.b #EX_FVUP,d0
+ bne.s ExtFx30
+ move.b C_VOL(a3),d0
+ add.b d1,d0
+ cmpi.b #MOD_MAXVOL,d0
+ bls.s ExtFx25
+ moveq.l #MOD_MAXVOL,d0
+ExtFx25 move.b d0,C_VOL(a3)
+ rts
+ExtFx30 cmpi.b #EX_FVDN,d0
+ bne.s ExtFx40
+ move.b C_VOL(a3),d0
+ sub.b d1,d0
+ bcc.s ExtFx35
+ moveq.l #0,d0
+ExtFx35 move.b d0,C_VOL(a3)
+ rts
+ExtFx40 cmpi.b #EX_CUT,d0 EC0: silent at once
+ bne.s ExtFx90
+ tst.b d1
+ bne.s ExtFx90
+ clr.b C_VOL(a3)
+ExtFx90 rts
+
+*--------------------------------------------------------------------------------------------------
+* Function:    Clamp
+* Description: Limit a period to PMIN..PMAX and store it as the period of the channel.
+* Parameter:   d0.w                                    period
+*              a3                                      channel record
+* Return:      d0.w                                    limited period, also in C_PER
+*--------------------------------------------------------------------------------------------------
+Clamp cmpi.w #PMIN,d0
+ bge.s Clamp10
+ move.w #PMIN,d0
+Clamp10 cmpi.w #PMAX,d0
+ ble.s Clamp20
+ move.w #PMAX,d0
+Clamp20 move.w d0,C_PER(a3)
+ rts
+
+*--------------------------------------------------------------------------------------------------
+* Function:    FineTune
+* Description: Scale a period with the finetune of the channel (factor from FtTab).
+*              Changes d0/a0.
+* Parameter:   d5.w                                    period
+*              a3                                      channel record
+* Return:      d5                                      period after finetune
+*--------------------------------------------------------------------------------------------------
+FineTune moveq.l #0,d0
+ move.b C_FT(a3),d0
+ add.w d0,d0 word index
+ lea.l FtTab(pc),a0
+ mulu.w (a0,d0.w),d5
+ moveq.l #FRACBITS,d0
+ lsr.l d0,d5
+ rts
+
+ pag
+*--------------------------------------------------------------------------------------------------
+* Function:    TickFx
+* Description: Run the effects of all channels in the ticks after tick 0.
+*              Changes d0-d4/d7/a0/a3.
+* Parameter:   none
+* Return:      none
+*--------------------------------------------------------------------------------------------------
+TickFx lea.l Chan(a6),a3
+ moveq.l #NCH-1,d7
+TickFx10 move.w C_PER(a3),C_OUT(a3)
+ move.b C_EFF(a3),d2
+ move.b C_PARM(a3),d3
+ bsr OneFx
+ lea.l C_SIZE(a3),a3
+ dbra d7,TickFx10
+ rts
+
+*--------------------------------------------------------------------------------------------------
+* Function:    OneFx
+* Description: Run the effect of one channel in a tick after tick 0: arpeggio, portamento,
+*              tone portamento, vibrato, volume slide, retrigger, note cut and note delay.
+*              Changes d0/d1/d4/a0.
+* Parameter:   a3                                      channel record
+*              d2.b                                    effect
+*              d3.b                                    effect parameter
+* Return:      none
+*--------------------------------------------------------------------------------------------------
+OneFx tst.b d2
+ bne.s OneFx10
+ tst.b d3 0xy: arpeggio
+ beq OneFx99
+ moveq.l #0,d0
+ move.w Tick(a6),d0
+ divu.w #ARP_STEPS,d0
+ swap d0 remainder
+ tst.w d0
+ beq OneFx99
+ moveq.l #0,d1
+ move.b d3,d1
+ cmpi.w #1,d0 step 1: x semitones, step 2: y semitones
+ bne.s OneFx05
+ lsr.b #4,d1
+ bra.s OneFx06
+OneFx05 andi.b #$0F,d1
+OneFx06 add.w d1,d1 word index
+ lea.l SemiTab(pc),a0
+ moveq.l #0,d0
+ move.w C_PER(a3),d0
+ mulu.w (a0,d1.w),d0
+ moveq.l #FRACBITS,d1
+ lsr.l d1,d0
+ move.w d0,C_OUT(a3)
+ rts
+OneFx10 cmpi.b #FX_PORTUP,d2 portamento up (smaller period)
+ bne.s OneFx20
+ moveq.l #0,d1
+ move.b d3,d1
+ move.w C_PER(a3),d0
+ sub.w d1,d0
+ bsr Clamp
+ move.w C_PER(a3),C_OUT(a3)
+ rts
+OneFx20 cmpi.b #FX_PORTDN,d2 portamento down
+ bne.s OneFx30
+ moveq.l #0,d1
+ move.b d3,d1
+ move.w C_PER(a3),d0
+ add.w d1,d0
+ bsr Clamp
+ move.w C_PER(a3),C_OUT(a3)
+ rts
+OneFx30 cmpi.b #FX_TONEP,d2
+ bne.s OneFx40
+ bra TonePorta
+OneFx40 cmpi.b #FX_VIB,d2
+ bne.s OneFx50
+ bra Vibrato
+OneFx50 cmpi.b #FX_TPVOL,d2
+ bne.s OneFx60
+ bsr TonePorta
+ bra VolSlide
+OneFx60 cmpi.b #FX_VIBVOL,d2
+ bne.s OneFx70
+ bsr Vibrato
+ bra VolSlide
+OneFx70 cmpi.b #FX_VSLIDE,d2
+ bne.s OneFx80
+ bra VolSlide
+OneFx80 cmpi.b #FX_EXT,d2
+ bne OneFx99
+ move.b d3,d0 E9x/ECx/EDx
+ lsr.b #4,d0
+ moveq.l #0,d1
+ move.b d3,d1
+ andi.b #$0F,d1
+ beq OneFx99
+ cmpi.b #EX_RETRIG,d0 E9x: retrigger every x ticks
+ bne.s OneFx85
+ moveq.l #0,d0
+ move.w Tick(a6),d0
+ divu.w d1,d0
+ swap d0
+ tst.w d0
+ bne.s OneFx99
+ move.b #1,C_TRIG(a3)
+ rts
+OneFx85 cmpi.b #EX_CUT,d0 ECx: cut in tick x
+ bne.s OneFx87
+ cmp.w Tick(a6),d1
+ bne.s OneFx99
+ clr.b C_VOL(a3)
+ rts
+OneFx87 cmpi.b #EX_DELAY,d0 EDx: trigger in tick x
+ bne.s OneFx99
+ cmp.w Tick(a6),d1
+ bne.s OneFx99
+ move.w C_NOTE(a3),d0
+ beq.s OneFx99
+ move.w d0,C_PER(a3)
+ move.w d0,C_OUT(a3)
+ move.b #1,C_TRIG(a3)
+OneFx99 rts
+
+*--------------------------------------------------------------------------------------------------
+* Function:    TonePorta
+* Description: Tone portamento: move the period towards the target by the tone portamento
+*              speed. Changes d0/d1/d4.
+* Parameter:   a3                                      channel record
+* Return:      none
+*--------------------------------------------------------------------------------------------------
+TonePorta move.w C_TARGET(a3),d0
+ beq.s TPorta90 no target
+ moveq.l #0,d1
+ move.b C_PSPD(a3),d1
+ move.w C_PER(a3),d4
+ cmp.w d0,d4
+ beq.s TPorta90
+ blo.s TPorta20
+ sub.w d1,d4
+ cmp.w d0,d4
+ bge.s TPorta30
+ move.w d0,d4
+ bra.s TPorta30
+TPorta20 add.w d1,d4
+ cmp.w d0,d4
+ ble.s TPorta30
+ move.w d0,d4
+TPorta30 move.w d4,C_PER(a3)
+ move.w d4,C_OUT(a3)
+TPorta90 rts
+
+*--------------------------------------------------------------------------------------------------
+* Function:    Vibrato
+* Description: Vibrato: C_OUT = period +- sine x depth / 128, then advance the vibrato position
+*              by the vibrato speed. Changes d0/d1/d4/a0.
+* Parameter:   a3                                      channel record
+* Return:      none
+*--------------------------------------------------------------------------------------------------
+Vibrato moveq.l #0,d0
+ move.b C_VIBPOS(a3),d0
+ move.w d0,d1
+ andi.w #VIB_TABMASK,d1
+ lea.l SineTab(pc),a0
+ moveq.l #0,d4
+ move.b (a0,d1.w),d4
+ moveq.l #0,d1
+ move.b C_VIBDEP(a3),d1
+ mulu.w d1,d4
+ lsr.w #VIB_SHIFT,d4
+ move.w C_PER(a3),d1
+ btst.l #VIB_NEGBIT,d0
+ beq.s Vib10
+ sub.w d4,d1
+ bra.s Vib20
+Vib10 add.w d4,d1
+Vib20 move.w d1,C_OUT(a3)
+ move.b C_VIBSPD(a3),d1
+ add.b d1,C_VIBPOS(a3)
+ andi.b #VIB_POSMASK,C_VIBPOS(a3)
+ rts
+
+*--------------------------------------------------------------------------------------------------
+* Function:    VolSlide
+* Description: Volume slide: a high nibble of the parameter slides up, else the low nibble
+*              slides down; the volume stays in 0..64. Changes d0/d1.
+* Parameter:   a3                                      channel record
+*              d3.b                                    effect parameter
+* Return:      none
+*--------------------------------------------------------------------------------------------------
+VolSlide move.b d3,d0
+ lsr.b #4,d0
+ beq.s VSlide20
+ add.b C_VOL(a3),d0
+ cmpi.b #MOD_MAXVOL,d0
+ bls.s VSlide10
+ moveq.l #MOD_MAXVOL,d0
+VSlide10 move.b d0,C_VOL(a3)
+ rts
+VSlide20 move.b C_VOL(a3),d0
+ move.b d3,d1
+ andi.b #$0F,d1
+ sub.b d1,d0
+ bcc.s VSlide30
+ moveq.l #0,d0
+VSlide30 move.b d0,C_VOL(a3)
+ rts
+
+ pag
+*--------------------------------------------------------------------------------------------------
+* Function:    Output
+* Description: Put the GF1 register entries of the four channels into the register block. On a
+*              trigger: stop the voice, set loop start and end, the start position (with sample
+*              offset) and start the voice again; always: frequency and volume. Channel n plays on
+*              voice n. Changes d0/d1/d3-d7/a0-a3.
+* Parameter:   none
+* Return:      none
+*--------------------------------------------------------------------------------------------------
+Output lea.l Chan(a6),a3
+ lea.l Blk(a6),a1
+ moveq.l #0,d7 channel = voice
+Out10 tst.b C_TRIG(a3)
+ beq Out50
+ clr.b C_TRIG(a3)
+ move.w C_SMP(a3),d0 sample present?
+ beq Out50
+ mulu.w #S_SIZE,d0
+ lea.l Samples(a6),a2
+ adda.l d0,a2
+ tst.l S_LEN(a2)
+ beq Out50
+ move.b #R_CTRL,d1 stop
+ moveq.l #CTL_STOP,d3
+ bsr Entry
+ move.l S_ADDR(a2),d4 start/end: loop or the whole sample
+ moveq.l #CTL_PLAY,d6 voice control: no loop
+ cmpi.l #MINLOOP,S_LLEN(a2)
+ bls.s Out20
+ add.l S_LSTART(a2),d4
+ move.l d4,d5
+ add.l S_LLEN(a2),d5
+ moveq.l #CTL_LOOP,d6 loop
+ bra.s Out30
+Out20 move.l d4,d5
+ add.l S_LEN(a2),d5
+Out30 move.b #R_START,d1
+ move.l d4,d0
+ bsr AddrEnt
+ move.b #R_END,d1
+ move.l d5,d0
+ bsr AddrEnt
+ moveq.l #0,d0 start position: start + offset x 256
+ move.b C_OFFS(a3),d0
+ lsl.l #OFFS_SHIFT,d0
+ cmp.l S_LEN(a2),d0
+ blo.s Out35
+ move.l S_LEN(a2),d0
+Out35 add.l S_ADDR(a2),d0
+ move.b #R_CUR,d1
+ bsr AddrEnt
+ bsr FcVol
+ move.b #R_CTRL,d1 start
+ move.w d6,d3
+ bsr Entry
+ bra.s Out60
+Out50 bsr FcVol
+Out60 lea.l C_SIZE(a3),a3
+ addq.w #1,d7
+ cmpi.w #NCH,d7
+ blo Out10
+ rts
+
+*--------------------------------------------------------------------------------------------------
+* Function:    FcVol
+* Description: Put the frequency entry (from C_OUT) and the volume entry (from C_VOL through
+*              VolTab) of one channel into the register block. Changes d0/d1/d3/a0.
+* Parameter:   a3                                      channel record
+*              d7                                      voice
+*              a1                                      position in the register block
+* Return:      a1                                      position after the entries
+*--------------------------------------------------------------------------------------------------
+FcVol move.w C_OUT(a3),d0
+ cmpi.w #POUTMIN,d0
+ blo.s FcVol10 no or invalid period: keep the frequency
+ move.l #FCNUM,d3
+ divu.w d0,d3 FC = FCNUM / period
+ move.b #R_FC,d1
+ bsr Entry
+FcVol10 moveq.l #0,d0
+ move.b C_VOL(a3),d0
+ add.w d0,d0 word index
+ lea.l VolTab(pc),a0
+ move.w (a0,d0.w),d3
+ move.b #R_VOL,d1
+ bra Entry
+
+*--------------------------------------------------------------------------------------------------
+* Function:    AddrEnt
+* Description: Put a GF1 address into the register block as two entries: register d1 gets the
+*              address bits 19..7, register d1+1 the bits 6..0 (in bits 15..9). Continues in Entry.
+*              Changes d0/d1/d3.
+* Parameter:   d0.l                                    GF1 address
+*              d1.b                                    high address register
+*              d7                                      voice
+*              a1                                      position in the register block
+* Return:      a1                                      position after the entries
+*--------------------------------------------------------------------------------------------------
+AddrEnt move.l d0,-(a7)
+ lsr.l #ADR_HISHIFT,d0
+ andi.w #ADR_HIMASK,d0
+ move.w d0,d3
+ bsr Entry
+ move.l (a7)+,d0
+ andi.w #ADR_LOMASK,d0
+ lsl.w #8,d0 bits 6..0 to bits 15..9
+ lsl.w #1,d0
+ move.w d0,d3
+ addq.b #1,d1 low address register
+* continue in Entry
+
+*--------------------------------------------------------------------------------------------------
+* Function:    Entry
+* Description: Put the entry {voice, register, value} into the register block; ignored when the
+*              block is full (MAXBLK entries).
+* Parameter:   d7.b                                    voice
+*              d1.b                                    register
+*              d3.w                                    value
+*              a1                                      position in the register block
+* Return:      a1                                      position after the entry
+*--------------------------------------------------------------------------------------------------
+Entry cmpi.w #MAXBLK,NBlk(a6)
+ bhs.s Entry90
+ move.b d7,(a1)+
+ move.b d1,(a1)+
+ move.w d3,-(a7)
+ move.b (a7)+,(a1)+ value high
+ move.b d3,(a1)+ value low
+ addq.w #1,NBlk(a6)
+Entry90 rts
+
+*--------------------------------------------------------------------------------------------------
+* Function:    Flush
+* Description: Write the register block to the GF1 with one Q$SetStt Q9_SS_REGBLK call.
+*              Changes d0/d1/d2/d4/a0.
+* Parameter:   none
+* Return:      none
+*--------------------------------------------------------------------------------------------------
+Flush move.w NBlk(a6),d2
+ beq.s Flush90
+ move.w SndPath(a6),d0
+ move.w #Q9_SS_REGBLK,d1
+ lea.l Blk(a6),a0
+ move.l a0,d4
+ Q9CALL Q9_IO_SETSTT
+Flush90 rts
+
+ pag
+*--------------------------------------------------------------------------------------------------
+* Subroutines
+*--------------------------------------------------------------------------------------------------
+
+*--------------------------------------------------------------------------------------------------
+* Function:    SetTempo
+* Description: Set the tempo, one tick = 2.5 s / BPM: GF1 timer 1 (80 us steps) when the tick
+*              fits into its 256 steps (from 122 BPM), else timer 2 (320 us steps), with its IRQ
+*              on. Continues in RegWr. Changes d0-d3.
+* Parameter:   d0.w                                    tempo in BPM
+* Return:      none
+*--------------------------------------------------------------------------------------------------
+SetTempo move.w d0,Bpm(a6)
+ move.l #TMR_BPMNUM,d1 tick = 2.5 s / BPM = 31250 / BPM x 80 us
+ divu.w d0,d1
+ cmpi.w #TMR_STEPS,d1
+ bhi.s SetT20
+ move.w #TMR_STEPS,d3 count = 256 - steps
+ sub.w d1,d3
+ move.w #R_T1,d2
+ bsr RegWr
+ move.w #R_TMRCTL,d2
+ moveq.l #TMR_T1IRQ,d3 timer 1 IRQ
+ bra.s RegWr
+SetT20 lsr.w #TMR_T2SHIFT,d1 in 320 us steps
+ move.w #TMR_STEPS,d3
+ sub.w d1,d3
+ move.w #R_T2,d2
+ bsr RegWr
+ move.w #R_TMRCTL,d2
+ moveq.l #TMR_T2IRQ,d3 timer 2 IRQ
+* continue in RegWr
+
+*--------------------------------------------------------------------------------------------------
+* Function:    RegWr
+* Description: Write one GF1 register with Q$SetStt Q9_SS_REGWR. Changes d0/d1.
+* Parameter:   d2.w                                    voice x 256 + register
+*              d3.w                                    value
+* Return:      carry                                   set on error, d1.w = error number
+*--------------------------------------------------------------------------------------------------
+RegWr move.w SndPath(a6),d0
+ move.w #Q9_SS_REGWR,d1
+ Q9CALL Q9_IO_SETSTT
+ rts
+
+*--------------------------------------------------------------------------------------------------
+* Function:    Upload
+* Description: Copy bytes into GF1 memory with Q$SetStt Q9_SS_DRAMWR, in blocks of up to
+*              UPCHUNK bytes. Stops at the first error of Q$SetStt. Changes d1.
+* Parameter:   a0                                      source
+*              d5.l                                    number of bytes
+*              d3.l                                    GF1 address
+* Return:      carry                                   set on error, d1.w = error number
+*--------------------------------------------------------------------------------------------------
+Upload movem.l d0/d2-d5/a0,-(a7)
+Upload10 tst.l d5
+ beq.s Upload90
+ move.l #UPCHUNK,d2 block: UPCHUNK or the rest if smaller
+ cmp.l d5,d2
+ bls.s Upload20
+ move.l d5,d2
+Upload20 move.l d2,-(a7)
+ move.w SndPath(a6),d0
+ move.w #Q9_SS_DRAMWR,d1
+ move.l a0,d4
+ Q9CALL Q9_IO_SETSTT
+ movem.l (a7)+,d2 movem keeps the carry of Q$SetStt
+ bcs.s Upload95
+ adda.l d2,a0
+ add.l d2,d3
+ sub.l d2,d5
+ bra.s Upload10
+Upload90 andi.b #$FE,ccr clear the carry: no error
+Upload95 movem.l (a7)+,d0/d2-d5/a0
+ rts
+
+*--------------------------------------------------------------------------------------------------
+* Function:    Info
+* Description: Print the line PreMsg <title> DashMsg <patterns> PatMsg <order positions> PosMsg
+*              <KB of samples> KbMsg on the standard output. Only the printable characters of
+*              the song title are shown. Continues in Print. Changes d0/d1/a0/a1.
+* Parameter:   none
+* Return:      none
+*--------------------------------------------------------------------------------------------------
+Info lea.l Line(a6),a1
+ lea.l PreMsg(pc),a0
+ bsr PutStr
+ movea.l FileBuf(a6),a0 title, up to 20 characters
+ moveq.l #MOD_TITLELEN-1,d1
+Info10 move.b (a0)+,d0
+ beq.s Info20
+ cmpi.b #CHR_SP,d0 printable characters only
+ blo.s Info15
+ cmpi.b #CHR_LAST,d0
+ bhi.s Info15
+ move.b d0,(a1)+
+Info15 dbra d1,Info10
+Info20 lea.l DashMsg(pc),a0
+ bsr PutStr
+ moveq.l #0,d0
+ move.w NPat(a6),d0
+ bsr PutNum
+ lea.l PatMsg(pc),a0
+ bsr PutStr
+ moveq.l #0,d0
+ move.w SongLen(a6),d0
+ bsr PutNum
+ lea.l PosMsg(pc),a0
+ bsr PutStr
+ move.l DramTop(a6),d0
+ lsr.l #8,d0
+ lsr.l #2,d0 bytes / 1024 = KB
+ bsr PutNum
+ lea.l KbMsg(pc),a0
+ bsr PutStr
+ move.b #Q9_CHR_CR,(a1)+
+ lea.l Line(a6),a0
+* continue in Print
+
+*--------------------------------------------------------------------------------------------------
+* Function:    Print
+* Description: Write one line that ends with CR on the standard output. Changes d0/d1.
+* Parameter:   a0                                      line
+* Return:      none
+*--------------------------------------------------------------------------------------------------
+Print moveq.l #Q9_PATH_STDOUT,d0
+ moveq.l #LINELEN,d1 longest line
+ Q9CALL Q9_IO_WRITLN
+ rts
+
+*--------------------------------------------------------------------------------------------------
+* Function:    PutStr
+* Description: Copy the 0-terminated string at (a0) to the line buffer at (a1). Changes d0.
+* Parameter:   a0                                      string
+*              a1                                      position in the line buffer
+* Return:      a1                                      position after the string text
+*              a0                                      position after the terminating 0
+*--------------------------------------------------------------------------------------------------
+PutStr move.b (a0)+,d0
+ beq.s PutStr10
+ move.b d0,(a1)+
+ bra.s PutStr
+PutStr10 rts
+
+*--------------------------------------------------------------------------------------------------
+* Function:    PutNum
+* Description: Write a number in decimal to the line buffer. The value must be below 655360,
+*              so that the first quotient fits into 16 bits.
+* Parameter:   d0.l                                    value
+*              a1                                      position in the line buffer
+* Return:      a1                                      position after the digits
+*--------------------------------------------------------------------------------------------------
+PutNum movem.l d0-d2,-(a7)
+ moveq.l #0,d2 number of digits
+PutNum10 divu.w #10,d0
+ swap d0 remainder = next digit, put it on the stack
+ move.w d0,-(a7)
+ clr.w d0
+ swap d0
+ addq.w #1,d2
+ tst.l d0
+ bne.s PutNum10
+PutNum20 move.w (a7)+,d1 digits from the stack, highest first
+ addi.b #CHR_ZERO,d1
+ move.b d1,(a1)+
+ subq.w #1,d2
+ bne.s PutNum20
+ movem.l (a7)+,d0-d2
+ rts
+
+*--------------------------------------------------------------------------------------------------
+* Function:    SkipSp
+* Description: Skip spaces in the parameter string.
+* Parameter:   a5                                      parameter string
+* Return:      a5                                      first character that is not a space
+*--------------------------------------------------------------------------------------------------
+SkipSp cmpi.b #CHR_SP,(a5)
+ bne.s SkipSp10
+ addq.l #1,a5
+ bra.s SkipSp
+SkipSp10 rts
+
+*--------------------------------------------------------------------------------------------------
+* Function:    Icpt
+* Description: Signal intercept handler: count the tick signals; any other signal (^C, ^E)
+*              requests the stop of the player. Returns with Q$RTE.
+* Parameter:   d1.w                                    signal number
+*              a6                                      static storage
+* Return:      none
+*--------------------------------------------------------------------------------------------------
+Icpt cmpi.w #TICKSIG,d1
+ bne.s Icpt10
+ addq.l #1,Count(a6)
+ Q9CALL Q9_SVC_RTE
+Icpt10 move.b #1,Stop(a6)
+ Q9CALL Q9_SVC_RTE
+
+ pag
+*--------------------------------------------------------------------------------------------------
+* Tables
+*--------------------------------------------------------------------------------------------------
+* GF1 volume for MOD volume 0..64 (logarithmic, 64 = gain 0.5)
+VolTab dc.w 0,36864,40960,43008,45056,46080,47104,48128
+ dc.w 49152,49664,50176,50688,51200,51712,52224,52736
+ dc.w 53248,53504,53760,54016,54272,54528,54784,55040
+ dc.w 55296,55552,55808,56064,56320,56576,56832,57088
+ dc.w 57344,57472,57600,57728,57856,57984,58112,58240
+ dc.w 58368,58496,58624,58752,58880,59008,59136,59264
+ dc.w 59392,59520,59648,59776,59904,60032,60160,60288
+ dc.w 60416,60544,60672,60800,60928,61056,61184,61312
+ dc.w 61440
+* 2^(-n/12) x 32768, n = 0..15 semitones (arpeggio: smaller period = higher pitch)
+SemiTab dc.w 32768,30929,29193,27554,26008,24548,23170,21870
+ dc.w 20643,19484,18390,17358,16384,15464,14596,13777
+* Finetune 0..7 = 0..+7, 8..15 = -8..-1 eighths of a semitone: 2^(-ft/96) x 32768
+FtTab dc.w 32768,32532,32298,32066,31835,31606,31379,31153
+ dc.w 34716,34467,34219,33973,33728,33486,33245,33005
+* Vibrato sine (half wave, 0..255)
+SineTab dc.b 0,24,49,74,97,120,141,161,180,197,212,224,235,244,250,253
+ dc.b 255,253,250,244,235,224,212,197,180,161,141,120,97,74,49,24
+* Panning of the channels 0..3 (0 = left, 15 = right)
+PanTab dc.b 3,12,12,3
+
+* Device name and messages (lines end with 0 for PutStr or with CR for Print)
+DevName dc.b "/gus",0
+PreMsg dc.b "modplay: ",0
+DashMsg dc.b " - ",0
+PatMsg dc.b " patterns, ",0
+PosMsg dc.b " positions, ",0
+KbMsg dc.b " KB samples",0
+EndMsg dc.b "modplay: finished",Q9_CHR_CR
+StopMsg dc.b "modplay: aborted",Q9_CHR_CR
+UseMsg dc.b "Usage: modplay <file.mod>",Q9_CHR_CR
+ModMsg dc.b "modplay: not a 4-channel MOD file",Q9_CHR_CR
+BigMsg dc.b "modplay: samples larger than 1 MB",Q9_CHR_CR
+ErrPre dc.b "modplay: ",0
+CantMsg dc.b "can't open '",0
+NotOpMsg dc.b "' - ",0
+ErrMsg dc.b "Error #",0
+
+ ends
+
+*--------------------------------------------------------------------------------------------------
+* EOF modplay.a
+*--------------------------------------------------------------------------------------------------

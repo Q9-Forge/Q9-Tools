@@ -1,0 +1,15 @@
+# Build the MP3/WAV/FLAC player mp3play for Q9/68k (68k assembler, qr68k/ql68k).
+[global]
+TOOLCHAIN_FILE = ../../../Q9-QCC/Q9-Make/toolchains/qmake.conf
+APP = mp3play
+MODULE = mp3play
+SOURCE = mp3play.a
+
+[AQQ]
+QR68 = $(Q9SDK)/macOS/ARM64/CMDS/qr68k
+QL68 = $(Q9SDK)/macOS/ARM64/CMDS/ql68k
+all: $(TARGET_OUTPUT_DIR)/$(APP)
+$(TARGET_OUTPUT_DIR)/$(APP): $(SOURCE) ../media_defs.d
+	mkdir -p build "$(TARGET_OUTPUT_DIR)" && $(QR68) -q -b -u=.. -o=build/$(MODULE).r $(SOURCE) && $(QL68) -gu=0.0 build/$(MODULE).r -O="$(TARGET_OUTPUT_DIR)/$(APP)"
+clean:
+	rm -f build/$(MODULE).r "$(TARGET_OUTPUT_DIR)/$(APP)"

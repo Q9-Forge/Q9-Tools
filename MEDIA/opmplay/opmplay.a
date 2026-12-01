@@ -1,0 +1,630 @@
+*--------------------------------------------------------------------------------------------------
+* File:        opmplay.a
+*
+* Description: Plays VGM files (Video Game Music, the open register log format for sound chips)
+*              on the YM2151 FM chip through the sound driver /snd.
+* Owner:       afoe / ada
+* Version:     4
+*
+* This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
+*
+* Edition History
+*---------+-----+--------------------------------------------------------------------------+------
+* Date    | Ver.| Description                                                              | By
+*---------+-----+--------------------------------------------------------------------------+------
+* 26-11-28|    1| Initial version                                                          | ada
+* 26-11-28|    2| Parameters end with 0 (not only with CR): a call without a file name     | ada
+*         |     | now shows the usage                                                      |
+* 26-11-29|    3| Moved to Q9-Tools/MEDIA; errors are now reported on the standard error   | ada
+*         |     | path (before only through the exit code)                                 |
+* 26-12-01|    4| Messages in English; own definitions file media_defs.d; file and         | ada
+*         |     | function headers; comments in English                                    |
+*---------+-----+--------------------------------------------------------------------------+------
+
+* Usage: opmplay <file.vgm>          stop with ^C
+*
+* The file is read into memory as a whole (unpack compressed .vgz files on the host first). Of
+* the VGM commands, the YM2151 writes ($54) are executed and the waits ($61-$63, $7n, $8n) are
+* kept; commands for other chips are skipped.
+*
+* Timing: timer A of the YM2151 runs with 280 chip samples (5.006 ms); the driver sends a signal
+* on every timer interrupt (Q9_SS_TMRSIG). Each signal adds 220.77 VGM samples to the time
+* credit (counted in sixteenths: 3532). The timer registers $10-$14 therefore belong to the
+* player; writes of the file to them are skipped.
+* Why not a finer timer: in the emulator the main loop sleeps about 1 ms per round while the CPU
+* is idle. With a 1 ms timer two overflows fell into the same round, and the player lost about
+* 30 % of its ticks (measured: 36.3 s instead of 25.3 s). 5 ms is also the order of magnitude
+* used by the X68000 players of that time.
+*
+* Register pairs are collected and handed to the driver with a single Q9_SS_REGBLK call before
+* each wait.
+*
+* Registers in the playback part:
+*   a3 = next VGM command, a4 = end of file, a1 = write pointer into the pair buffer
+*   d5 = pairs in the buffer, d6 = time credit (VGM samples x 16, signed)
+*   d7 = timer signals already accounted for
+
+ nam opmplay
+ ttl Q9 VGM player for the YM2151 (/snd)
+
+Edition equ 4 module edition
+TYPE_LANG set (Q9_MT_PROGRAM<<8)+Q9_ML_OBJECT module type and language
+ATTR_REV set (Q9_MA_REENT<<8)+0 module attributes and revision
+
+* Module header: program, 2048 bytes of stack, entry at Start
+ psect opmplay,TYPE_LANG,ATTR_REV,Edition,2048,Start
+
+ use <media_defs.d>
+
+*--------------------------------------------------------------------------------------------------
+* Constants
+*--------------------------------------------------------------------------------------------------
+
+* Timing
+TICKSIG equ 200 signal sent by the driver on every timer interrupt
+TIMERNA equ 744 timer A value: 1024-744 = 280 chip samples = 5.006 ms
+FRACBITS equ 4 time credit is counted in 1/16 VGM samples (shift count)
+TICK16 equ 3532 VGM samples (44.1 kHz) per timer signal, times 16
+DECAY equ 50 ticks to let the sound fade out after the end of the data (0.5 s)
+MAXPAIRS equ 256 register pairs per Q9_SS_REGBLK call
+
+* VGM file header
+VGM_IDENT equ $56676D20 "Vgm " file identification at offset 0
+VGM_VERSION equ $08 offset of the version number (BCD, $150 = 1.50)
+VGM_OPMCLK equ $30 offset of the YM2151 clock, 0 = chip not used
+VGM_DATOFS equ $34 offset of the data offset, relative to this field (version 1.50 and later)
+VGM_DATA equ $40 start of the data in versions before 1.50
+VGM_V150 equ $150 first version with a data offset field
+
+* VGM commands
+VGM_OPM equ $54 YM2151 write: register, value
+VGM_WAIT equ $61 wait n samples, n as 16 bit little-endian
+VGM_WAIT60 equ $62 wait 1/60 s
+VGM_WAIT50 equ $63 wait 1/50 s
+VGM_END equ $66 end of the sound data
+VGM_BLOCK equ $67 data block: $66, type, 32 bit size, data
+VGM_WAITN equ $70 $7n: wait n+1 samples
+VGM_DACW equ $80 $8n: YM2612 DAC write from the data bank, then wait n samples
+VGM_STRM equ $90 first DAC stream control command
+VGM_STRMX equ $95 last DAC stream control command
+VGM_SMP60 equ 735 VGM samples in 1/60 s
+VGM_SMP50 equ 882 VGM samples in 1/50 s
+
+* YM2151 registers
+OPM_KON equ $08 key on/off: bits 0-2 channel, bits 3-6 operators (0 = all off)
+OPM_CLKA1 equ $10 timer A, upper 8 bits
+OPM_CLKA2 equ $11 timer A, lower 2 bits
+OPM_CLKB equ $12 timer B
+OPM_TIMER equ $14 timer control
+OPM_LOADA equ $01 timer control: start timer A
+OPM_IRQENA equ $04 timer control: interrupt of timer A on
+OPM_RESETA equ $10 timer control: clear the overflow flag of timer A
+OPM_RESETB equ $20 timer control: clear the overflow flag of timer B
+
+* Messages and exit status
+LINELEN equ 80 maximum length of a message line
+ERRLEN equ 120 size of the error line buffer on the stack
+ERRNAME equ 60 maximum number of name characters in an error line
+CHR_SPACE equ $20 space; this and all lower codes end a name
+CHR_COLON equ $3A ":" between error group and error number
+EXITOK equ 0 exit status: success
+EXITFAIL equ 1 exit status: file cannot be played
+
+*--------------------------------------------------------------------------------------------------
+* Static storage
+*--------------------------------------------------------------------------------------------------
+ vsect
+SndPath ds.w 1 path number of /snd
+Count ds.l 1 timer signals received (intercept handler)
+FileBuf ds.l 1 VGM file in memory
+FileEnd ds.l 1 end of the file in memory
+Stop ds.b 1 1 = stop (^C/^E)
+ ds.b 1 pad to an even address
+Pairs ds.b MAXPAIRS*2 collected register pairs (register, value)
+ ends
+
+ pag
+*--------------------------------------------------------------------------------------------------
+* Function:    Start
+* Description: Program entry: read the VGM file, check its header, prepare /snd and play the
+*              file. Does not return; ends with Q$Exit.
+* Parameter:   a5                                      parameter string (file name)
+*              a6                                      static storage
+* Return:      none
+*--------------------------------------------------------------------------------------------------
+Start:
+ lea.l Icpt(pc),a0 catch signals
+ Q9CALL Q9_SVC_ICPT
+ clr.l Count(a6)
+ clr.b Stop(a6)
+
+ bsr SkipSp
+ tst.b (a5) no file name? (parameters end with 0 or CR)
+ beq Usage
+ cmpi.b #Q9_CHR_CR,(a5) no file name?
+ beq Usage
+
+* Read the whole file
+ movea.l a5,a0
+ moveq.l #Q9_AM_READ,d0
+ Q9CALL Q9_IO_OPEN
+ bcs FileErr
+ move.w d0,d3 file path
+ move.w #Q9_SS_SIZE,d1
+ Q9CALL Q9_IO_GETSTT d2.l = file size
+ bcs Error
+ move.l d2,d4
+ move.l d2,d0
+ Q9CALL Q9_SVC_SRQMEM a2 = memory
+ bcs Error
+ move.l a2,FileBuf(a6)
+ movea.l a2,a0
+ move.w d3,d0
+ move.l d4,d1
+ Q9CALL Q9_IO_READ
+ bcs Error
+ move.l a2,d0
+ add.l d1,d0
+ move.l d0,FileEnd(a6)
+ move.w d3,d0
+ Q9CALL Q9_IO_CLOSE
+
+* Header: "Vgm ", YM2151 clock, start of the data
+ movea.l FileBuf(a6),a0
+ cmpi.l #VGM_IDENT,(a0) "Vgm "?
+ bne NotVgm
+ lea.l VGM_OPMCLK(a0),a0 YM2151 clock
+ bsr RdLE
+ tst.l d0
+ beq NoOpm
+ movea.l FileBuf(a6),a0
+ addq.l #VGM_VERSION,a0 version
+ bsr RdLE
+ movea.l FileBuf(a6),a3
+ lea.l VGM_DATA(a3),a3 data at $40 (old versions)
+ cmpi.l #VGM_V150,d0
+ blo.s Head10
+ movea.l FileBuf(a6),a0
+ lea.l VGM_DATOFS(a0),a0 from 1.50 on: data offset relative to $34
+ bsr RdLE
+ tst.l d0
+ beq.s Head10
+ movea.l FileBuf(a6),a3
+ lea.l VGM_DATOFS(a3),a3
+ adda.l d0,a3
+Head10 movea.l FileEnd(a6),a4
+
+* /snd: silence, start the tick timer, request the timer signal
+ lea.l DevName(pc),a0
+ moveq.l #Q9_AM_WRITE,d0
+ Q9CALL Q9_IO_OPEN
+ bcs DevErr
+ move.w d0,SndPath(a6)
+ lea.l InitTab(pc),a0
+ move.l a0,d4
+ move.w #InitN,d2
+ move.w SndPath(a6),d0
+ move.w #Q9_SS_REGBLK,d1
+ Q9CALL Q9_IO_SETSTT
+ bcs Error
+ move.w SndPath(a6),d0
+ move.w #Q9_SS_TMRSIG,d1
+ move.w #TICKSIG,d2
+ Q9CALL Q9_IO_SETSTT
+ bcs Error
+
+ lea.l PlayMsg(pc),a0
+ bsr Print
+ moveq.l #0,d5 no pairs collected
+ lea.l Pairs(a6),a1
+ moveq.l #0,d6 no time credit
+ moveq.l #0,d7 no signals accounted for
+
+ pag
+*--------------------------------------------------------------------------------------------------
+* Playback loop
+*--------------------------------------------------------------------------------------------------
+Next tst.b Stop(a6) ^C?
+ bne Stopped
+ cmpa.l a4,a3 end of file?
+ bhs EndData
+ moveq.l #0,d0
+ move.b (a3)+,d0 command
+ cmpi.b #VGM_OPM,d0 YM2151 write
+ beq.s CmdOpm
+ cmpi.b #VGM_WAIT,d0 wait nn nn
+ beq.s CmdW16
+ cmpi.b #VGM_WAIT60,d0 wait 1/60 s
+ beq.s CmdW735
+ cmpi.b #VGM_WAIT50,d0 wait 1/50 s
+ beq.s CmdW882
+ cmpi.b #VGM_END,d0 end of the data
+ beq EndData
+ cmpi.b #VGM_BLOCK,d0 data block
+ beq CmdBlock
+ move.b d0,d1
+ andi.b #$F0,d1
+ cmpi.b #VGM_WAITN,d1 wait n+1
+ beq.s CmdW7x
+ cmpi.b #VGM_DACW,d1 YM2612 DAC + wait n
+ beq.s CmdW8x
+ bsr OpLen other chip: skip the operands
+ tst.w d1
+ bmi BadCmd
+ adda.w d1,a3
+ bra.s Next
+
+CmdOpm move.b (a3)+,d0 register
+ move.b (a3)+,d1 value
+ cmpi.b #OPM_CLKA1,d0 timer registers belong to the player
+ beq.s Next
+ cmpi.b #OPM_CLKA2,d0
+ beq.s Next
+ cmpi.b #OPM_CLKB,d0
+ beq.s Next
+ cmpi.b #OPM_TIMER,d0
+ beq.s Next
+ move.b d0,(a1)+
+ move.b d1,(a1)+
+ addq.w #1,d5
+ cmpi.w #MAXPAIRS,d5 buffer full?
+ blo.s Next
+ bsr Flush
+ bra.s Next
+
+CmdW16 moveq.l #0,d0
+ move.b (a3)+,d0 low byte
+ moveq.l #0,d1
+ move.b (a3)+,d1 high byte
+ lsl.w #8,d1
+ or.w d1,d0
+ bra.s DoWait
+CmdW735 move.l #VGM_SMP60,d0
+ bra.s DoWait
+CmdW882 move.l #VGM_SMP50,d0
+ bra.s DoWait
+CmdW7x andi.l #$0F,d0
+ addq.l #1,d0
+ bra.s DoWait
+* $8n: the DAC write is skipped, only the wait of n samples is kept
+CmdW8x andi.l #$0F,d0
+
+* DoWait: wait d0.l VGM samples
+DoWait lsl.l #FRACBITS,d0
+ sub.l d0,d6 use up the credit
+Wait10 tst.l d6 credit still positive?
+ bpl Next ..yes: next command
+ bsr Flush write the collected registers now
+ move.l Count(a6),d0
+ sub.l d7,d0 new timer signals?
+ bne.s Wait20
+ tst.b Stop(a6)
+ bne Stopped
+ moveq.l #0,d0 sleep until the next signal
+ Q9CALL Q9_SVC_SLEEP
+ bra.s Wait10
+Wait20 add.l d0,d7
+ mulu.w #TICK16,d0
+ add.l d0,d6 add to the credit
+ bra.s Wait10
+
+CmdBlock addq.l #2,a3 $66 and type
+ movea.l a3,a0
+ bsr RdLE size
+ addq.l #4,a3
+ adda.l d0,a3 skip the block
+ bra Next
+
+ pag
+*--------------------------------------------------------------------------------------------------
+* End of the data, stop
+*--------------------------------------------------------------------------------------------------
+EndData bsr Flush
+ lea.l EndMsg(pc),a2
+ moveq.l #DECAY,d3 let the sound fade out
+ bra.s Finish
+Stopped lea.l StopMsg(pc),a2
+ moveq.l #0,d3 no fade-out time
+
+Finish move.w SndPath(a6),d0 cancel the timer signal
+ move.w #Q9_SS_TMRSIG,d1
+ moveq.l #0,d2 0 = no signal
+ Q9CALL Q9_IO_SETSTT
+ move.w SndPath(a6),d0 key off all channels, timers off
+ move.w #Q9_SS_REGBLK,d1
+ move.w #OffN,d2
+ lea.l OffTab(pc),a0
+ move.l a0,d4
+ Q9CALL Q9_IO_SETSTT
+ move.l d3,d0
+ beq.s Finish10
+ Q9CALL Q9_SVC_SLEEP
+Finish10 move.w SndPath(a6),d0
+ Q9CALL Q9_IO_CLOSE
+ movea.l a2,a0
+ bsr Print
+ moveq.l #EXITOK,d1
+ Q9CALL Q9_SVC_EXIT
+
+Usage lea.l UseMsg(pc),a0
+ bsr Print
+ moveq.l #EXITOK,d1
+ Q9CALL Q9_SVC_EXIT
+
+NotVgm lea.l VgmMsg(pc),a0
+ bra.s Fail
+NoOpm lea.l OpmMsg(pc),a0
+ bra.s Fail
+BadCmd lea.l CmdMsg(pc),a0
+Fail bsr Print
+ moveq.l #EXITFAIL,d1
+ Q9CALL Q9_SVC_EXIT
+
+ pag
+*--------------------------------------------------------------------------------------------------
+* Error exits: write a message to the standard error path, then exit with the error code.
+*
+* FileErr: the file from the parameters (a5) cannot be opened, d1.w = error code
+* DevErr:  the device DevName cannot be opened, d1.w = error code
+* OpenErr: a0 = name (ends with 0, CR or space), d1.w = error code
+*          line: ErrPre CantMsg <name> NotOpMsg ErrMsg <group>:<number>, e.g. ...#000:216
+* Error:   d1.w = error code
+*          line: ErrPre ErrMsg <group>:<number>
+* Group and number are written as three decimal digits each.
+*--------------------------------------------------------------------------------------------------
+FileErr movea.l a5,a0
+ bra OpenErr
+DevErr lea.l DevName(pc),a0
+OpenErr movea.l a0,a2 name
+ move.w d1,d7 error code
+ lea.l -ERRLEN(a7),a7 line buffer
+ movea.l a7,a1
+ lea.l ErrPre(pc),a0
+ bsr PutStr
+ lea.l CantMsg(pc),a0
+ bsr PutStr
+ moveq.l #ERRNAME-1,d2
+OpenE10 move.b (a2)+,d0
+ cmpi.b #CHR_SPACE,d0 0, CR or space end the name
+ bls.s OpenE20
+ move.b d0,(a1)+
+ dbra d2,OpenE10
+OpenE20 lea.l NotOpMsg(pc),a0
+ bsr PutStr
+ bra ErrNum
+
+Error move.w d1,d7 error code
+ lea.l -ERRLEN(a7),a7 line buffer
+ movea.l a7,a1
+ lea.l ErrPre(pc),a0
+ bsr PutStr
+ErrNum lea.l ErrMsg(pc),a0
+ bsr PutStr
+ move.w d7,d0 group
+ lsr.w #8,d0
+ bsr Dec3
+ move.b #CHR_COLON,(a1)+ ":"
+ move.w d7,d0 number
+ bsr Dec3
+ move.b #Q9_CHR_CR,(a1)+
+ moveq.l #Q9_PATH_STDERR,d0
+ movea.l a7,a0
+ moveq.l #ERRLEN,d1
+ Q9CALL Q9_IO_WRITLN
+ moveq.l #0,d1
+ move.w d7,d1 exit status = error code
+ Q9CALL Q9_SVC_EXIT
+
+*--------------------------------------------------------------------------------------------------
+* Function:    Dec3
+* Description: Write the low byte of d0 as three decimal digits.
+* Parameter:   d0.b                                    value 0-255
+*              a1                                      position in the line buffer
+* Return:      a1                                      position after the digits
+*              d0                                      changed
+*--------------------------------------------------------------------------------------------------
+Dec3 andi.l #$FF,d0
+ divu.w #100,d0 hundreds
+ addi.b #$30,d0 to digit
+ move.b d0,(a1)+
+ clr.w d0
+ swap d0
+ divu.w #10,d0 tens
+ addi.b #$30,d0
+ move.b d0,(a1)+
+ swap d0 ones
+ addi.b #$30,d0
+ move.b d0,(a1)+
+ rts
+
+ pag
+*--------------------------------------------------------------------------------------------------
+* Subroutines
+*--------------------------------------------------------------------------------------------------
+
+*--------------------------------------------------------------------------------------------------
+* Function:    Flush
+* Description: Write the collected register pairs to /snd with one Q9_SS_REGBLK call and empty
+*              the pair buffer. Does nothing when the buffer is empty.
+* Parameter:   d5.w                                    number of pairs in the buffer
+*              a6                                      static storage
+* Return:      d5                                      0
+*              a1                                      start of the pair buffer
+*--------------------------------------------------------------------------------------------------
+Flush tst.w d5
+ beq.s Flush90
+ movem.l d0-d4/a0,-(a7)
+ move.w SndPath(a6),d0
+ move.w #Q9_SS_REGBLK,d1
+ move.w d5,d2
+ lea.l Pairs(a6),a0
+ move.l a0,d4
+ Q9CALL Q9_IO_SETSTT
+ movem.l (a7)+,d0-d4/a0
+ moveq.l #0,d5
+ lea.l Pairs(a6),a1
+Flush90 rts
+
+*--------------------------------------------------------------------------------------------------
+* Function:    OpLen
+* Description: Get the operand length of a VGM command that is skipped. The command ranges
+*              follow the VGM specification; each row is commented.
+* Parameter:   d0.b                                    VGM command
+* Return:      d1.w                                    number of operand bytes, -1 = unknown
+*              a0                                      changed for $90-$95
+*--------------------------------------------------------------------------------------------------
+OpLen moveq.l #1,d1
+ cmpi.b #$30,d0
+ blo.s OpBad
+ cmpi.b #$3F,d0 $30-$3F: 1 byte
+ bls.s OpEx
+ moveq.l #2,d1
+ cmpi.b #$4E,d0 $40-$4E: 2 bytes
+ bls.s OpEx
+ moveq.l #1,d1
+ cmpi.b #$50,d0 $4F-$50: 1 byte (PSG)
+ bls.s OpEx
+ moveq.l #2,d1
+ cmpi.b #$5F,d0 $51-$5F: 2 bytes (other FM chips)
+ bls.s OpEx
+ moveq.l #11,d1
+ cmpi.b #$68,d0 $68: PCM RAM write
+ beq.s OpEx
+ cmpi.b #VGM_STRM,d0
+ blo.s OpBad
+ cmpi.b #VGM_STRMX,d0 $90-$95: DAC stream control
+ bhi.s OpLen20
+ move.w d0,d1
+ subi.w #VGM_STRM,d1
+ lea.l Len9x(pc),a0
+ move.b (a0,d1.w),d1
+ ext.w d1
+ rts
+OpLen20 moveq.l #2,d1
+ cmpi.b #$A0,d0
+ blo.s OpBad
+ cmpi.b #$BF,d0 $A0-$BF: 2 bytes
+ bls.s OpEx
+ moveq.l #3,d1
+ cmpi.b #$DF,d0 $C0-$DF: 3 bytes
+ bls.s OpEx
+* $E0-$FF: 4 bytes
+ moveq.l #4,d1
+OpEx rts
+OpBad moveq.l #-1,d1
+ rts
+
+*--------------------------------------------------------------------------------------------------
+* Function:    RdLE
+* Description: Read a 32 bit little-endian value.
+* Parameter:   a0                                      address of the value
+* Return:      d0.l                                    value
+*--------------------------------------------------------------------------------------------------
+RdLE move.b 3(a0),d0
+ lsl.l #8,d0
+ move.b 2(a0),d0
+ lsl.l #8,d0
+ move.b 1(a0),d0
+ lsl.l #8,d0
+ move.b (a0),d0
+ rts
+
+*--------------------------------------------------------------------------------------------------
+* Function:    SkipSp
+* Description: Skip spaces in the parameter string.
+* Parameter:   a5                                      parameter string
+* Return:      a5                                      first character that is not a space
+*--------------------------------------------------------------------------------------------------
+SkipSp cmpi.b #CHR_SPACE,(a5) space?
+ bne.s SkipSp10
+ addq.l #1,a5
+ bra.s SkipSp
+SkipSp10 rts
+
+*--------------------------------------------------------------------------------------------------
+* Function:    Print
+* Description: Write one line to the standard output path with Q$WritLn.
+* Parameter:   a0                                      line, ends with CR
+* Return:      d0, d1                                  changed
+*--------------------------------------------------------------------------------------------------
+Print moveq.l #Q9_PATH_STDOUT,d0
+ moveq.l #LINELEN,d1
+ Q9CALL Q9_IO_WRITLN
+ rts
+
+*--------------------------------------------------------------------------------------------------
+* Function:    PutStr
+* Description: Copy the 0-terminated string at (a0) to the line buffer at (a1).
+* Parameter:   a0                                      string
+*              a1                                      position in the line buffer
+* Return:      a1                                      position after the string
+*              a0, d0                                  changed
+*--------------------------------------------------------------------------------------------------
+PutStr move.b (a0)+,d0
+ beq.s PutStr10
+ move.b d0,(a1)+
+ bra.s PutStr
+PutStr10 rts
+
+*--------------------------------------------------------------------------------------------------
+* Function:    Icpt
+* Description: Signal intercept handler: count the timer signals; every other signal (^C, ^E)
+*              sets the stop flag. Returns with Q$RTE.
+* Parameter:   d1.w                                    signal code
+*              a6                                      static storage
+* Return:      none
+*--------------------------------------------------------------------------------------------------
+Icpt cmpi.w #TICKSIG,d1
+ bne.s Icpt10
+ addq.l #1,Count(a6)
+ Q9CALL Q9_SVC_RTE
+Icpt10 move.b #1,Stop(a6)
+ Q9CALL Q9_SVC_RTE
+
+ pag
+*--------------------------------------------------------------------------------------------------
+* Data
+*--------------------------------------------------------------------------------------------------
+DevName dc.b "/snd",0
+
+* Operand lengths of the DAC stream control commands $90-$95
+Len9x dc.b 4 $90: set up stream control
+ dc.b 4 $91: set stream data
+ dc.b 5 $92: set stream frequency
+ dc.b 10 $93: start stream
+ dc.b 1 $94: stop stream
+ dc.b 4 $95: start stream (fast call)
+
+* Silence and tick timer: key off all channels, timer A to 280 chip samples, start it with
+* interrupt (register, value)
+InitTab dc.b OPM_KON,0,OPM_KON,1,OPM_KON,2,OPM_KON,3 key off channels 0-3
+ dc.b OPM_KON,4,OPM_KON,5,OPM_KON,6,OPM_KON,7 key off channels 4-7
+ dc.b OPM_CLKA1,TIMERNA>>2,OPM_CLKA2,TIMERNA&3 timer A = TIMERNA (186*4+0)
+ dc.b OPM_TIMER,OPM_RESETA+OPM_IRQENA+OPM_LOADA start timer A with interrupt
+InitEnd
+InitN equ (InitEnd-InitTab)/2
+
+* End: key off all channels, timers off (register, value)
+OffTab dc.b OPM_KON,0,OPM_KON,1,OPM_KON,2,OPM_KON,3 key off channels 0-3
+ dc.b OPM_KON,4,OPM_KON,5,OPM_KON,6,OPM_KON,7 key off channels 4-7
+ dc.b OPM_TIMER,OPM_RESETA+OPM_RESETB stop both timers, clear their flags
+OffEnd
+OffN equ (OffEnd-OffTab)/2
+
+PlayMsg dc.b "opmplay: playing (^C stops)",Q9_CHR_CR
+EndMsg dc.b "opmplay: finished",Q9_CHR_CR
+StopMsg dc.b "opmplay: aborted",Q9_CHR_CR
+UseMsg dc.b "Usage: opmplay <file.vgm>",Q9_CHR_CR
+VgmMsg dc.b "opmplay: not a VGM file",Q9_CHR_CR
+OpmMsg dc.b "opmplay: file contains no YM2151 music",Q9_CHR_CR
+CmdMsg dc.b "opmplay: unknown VGM command",Q9_CHR_CR
+ErrPre dc.b "opmplay: ",0
+CantMsg dc.b "can't open '",0
+NotOpMsg dc.b "' - ",0
+ErrMsg dc.b "Error #",0
+
+ ends
+
+*--------------------------------------------------------------------------------------------------
+* EOF opmplay.a
+*--------------------------------------------------------------------------------------------------

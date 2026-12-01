@@ -1,12 +1,15 @@
 # Q9-Tools
 
-Q9-Tools contains system, network and language utilities for the Q9-System.
+Q9-Tools contains system, network, language and media utilities for the
+Q9-System.
 
 The tools are grouped by purpose:
 
 - `SYSTEM/` — system and file commands (`dir`, `copy`, `procs`, ...)
 - `NETWORK/` — network utilities and services (`ping`, `telnet`, `rpcinfo`, ...)
 - `LANGUAGE/` — host-side source converters (`iso2kr`, `kr2iso`)
+- `MEDIA/` — sound, image and video tools (`mp3play`, `modplay`, `opmplay`,
+  `mixer`); see [`docs/MEDIA_TOOLS.md`](docs/MEDIA_TOOLS.md)
 
 Each tool has its own directory inside its group, for example `SYSTEM/dir/`,
 holding its source, its `Makefile`, its `q9makefile` and, where present, a
