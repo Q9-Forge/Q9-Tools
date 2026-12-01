@@ -1,30 +1,42 @@
- nam mixer
- ttl Q9 Klangregler einstellen (/mix)
-
-*****************************************************************************
-* mixer - stellt den Klangregler /mix ein und zeigt die Einstellungen.
+*--------------------------------------------------------------------------------------------------
+* File:        mixer.a
 *
-* Aufruf:  mixer                     Einstellungen anzeigen
-*          mixer <wert>...           einstellen, danach anzeigen
+* Description: Command mixer: sets the tone control /mix (volume, left and right level, bass,
+*              treble, sources in the mix) and shows the current settings.
+* Owner:       afoe / ada
+* Version:     2
 *
-*   vol=<dB>     Gesamtlautstaerke   -80..0 dB
-*   left=<dB>    links               -40..0 dB
-*   right=<dB>   rechts              -40..0 dB
-*   bass=<dB>    Baesse              -12..+12 dB
-*   treble=<dB>  Hoehen              -12..+12 dB
-*   src=<liste>  Quellen in der Summe: ym, mp3, gus, all, none, mit + oder
-*                Komma verbunden (z.B. src=ym+mp3)
-*
-* Die Werte gehen in 2-dB-Schritten (ungerade Werte werden abgerundet),
-* zu grosse oder zu kleine Werte begrenzt der Regler.
+* This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 *
 * Edition History
-*  #   date     comments                                                   by
-* -- -------- ------------------------------------------------------------ ---
-* 01 26-11-28 Erstausgabe                                                    Ada
-* 02 26-11-29 nach Q9-Tools/MEDIA umgezogen; meldet Fehler jetzt             Ada
-*    selbst auf der Fehlerausgabe (vorher nur der Exit-Code)
-*****************************************************************************
+*---------+-----+--------------------------------------------------------------------------+------
+* Date    | Ver.| Description                                                              | By
+*---------+-----+--------------------------------------------------------------------------+------
+* 26-11-28|    1| Initial version                                                          | ada
+* 26-11-29|    2| Moved to Q9-Tools/MEDIA; writes its own error messages to the standard   | ada
+*         |     | error path (before only the exit status)                                 |
+*---------+-----+--------------------------------------------------------------------------+------
+
+* Usage: mixer                  show the settings
+*        mixer <setting>...     change the settings, then show them
+*
+*   vol=<dB>     master volume  -80..0 dB
+*   left=<dB>    left channel   -40..0 dB
+*   right=<dB>   right channel  -40..0 dB
+*   bass=<dB>    bass           -12..+12 dB
+*   treble=<dB>  treble         -12..+12 dB
+*   src=<list>   sources in the mix: ym, mp3, gus, all, none, joined with + or comma
+*                (e.g. src=ym+mp3)
+*
+* The values go in steps of 2 dB (odd values are rounded down); values that are too large or
+* too small are limited by the tone control.
+*
+* Every setting is a one-byte register of the device /mix. Q$SetStt with Q9_SS_REGWR writes
+* register d2 = d3.b, Q$GetStt with Q9_SS_REGRD reads register d2 into the byte at (d4). A level
+* register holds its value for 0 dB plus dB/2; the input register is a bit mask of the sources.
+
+ nam mixer
+ ttl Set and show the tone control /mix
 
 Edition equ 2
 Typ_Lang set (Q9_MT_PROGRAM<<8)+Q9_ML_OBJECT
@@ -34,22 +46,63 @@ Attr_Rev set (Q9_MA_REENT<<8)+0
 
  use <media_defs.d>
 
+*--------------------------------------------------------------------------------------------------
+* Constants
+*--------------------------------------------------------------------------------------------------
 
-R_MASTER equ 0
-R_LEFT equ 1
-R_RIGHT equ 2
-R_BASS equ 3
-R_TREBLE equ 4
-R_INPUT equ 5
+* Registers of /mix
+R_MASTER equ 0 master volume
+R_LEFT equ 1 left channel level
+R_RIGHT equ 2 right channel level
+R_BASS equ 3 bass
+R_TREBLE equ 4 treble
+R_INPUT equ 5 input selection: bit mask of the sources in the mix
+
+* Register values for 0 dB, one step is 2 dB
+MIX_MASTER_0DB equ 40 master volume: 0..40 = -80..0 dB
+MIX_LR_0DB equ 20 left and right level: 0..20 = -40..0 dB
+MIX_TONE_0DB equ 6 bass and treble: 0..12 = -12..+12 dB
+MIX_REG_MAX equ 255 largest value of a register byte
+
+* Bits of the input selection register R_INPUT
+SRC_YM_BIT equ 0 YM2151
+SRC_MP3_BIT equ 1 VS1053b
+SRC_GUS_BIT equ 2 GF1 sample chip
+SRC_YM equ 1<<SRC_YM_BIT mask of the YM2151
+SRC_MP3 equ 1<<SRC_MP3_BIT mask of the VS1053b
+SRC_GUS equ 1<<SRC_GUS_BIT mask of the GF1
+SRC_ALL equ $FF all sources
+
+* Characters
+CHR_SPACE equ $20 space, ends a parameter
+CHR_PLUS equ $2B plus sign, also joins source names
+CHR_COMMA equ $2C comma, joins source names
+CHR_MINUS equ $2D minus sign
+CHR_ZERO equ $30 digit 0
+CHR_COLON equ $3A colon between error group and number
+
+* Buffer lengths and exit status
+LINE_LEN equ 120 output line
+ERRLEN equ 120 error line buffer on the stack
+ERRNAME equ 60 at most this many characters of a name in an error line
+EXIT_USAGE equ 1 exit status after the usage message
 
  vsect
-Path ds.w 1
-Byte ds.b 1 Ergebnis von Q9_SS_REGRD
- ds.b 1
-Line ds.b 120
+Path ds.w 1 path number of /mix
+Byte ds.b 1 result of Q9_SS_REGRD
+ ds.b 1 pad to an even address
+Line ds.b LINE_LEN output line
  ends
 
  pag
+*--------------------------------------------------------------------------------------------------
+* Function:    Start
+* Description: Program entry. Opens /mix and applies the settings from the parameters one after
+*              the other; then shows all settings and ends the process.
+* Parameter:   a5                                      parameter string, ends with 0 or CR
+*              a6                                      static storage
+* Return:      none (ends the process with Q$Exit)
+*--------------------------------------------------------------------------------------------------
 Start:
  lea.l DevName(pc),a0
  moveq.l #Q9_AM_UPDATE,d0
@@ -57,10 +110,11 @@ Start:
  bcs DevErr
  move.w d0,Path(a6)
 
+* Next setting "<keyword>=<value>"
 Parse bsr SkipSp
- tst.b (a5) fertig? (die Shell beendet die Parameter mit 0 ...
+ tst.b (a5) done? (the shell ends the parameters with 0 ...
  beq Show
- cmpi.b #Q9_CHR_CR,(a5) ... oder CR)
+ cmpi.b #Q9_CHR_CR,(a5) ... or with CR)
  beq Show
  lea.l KeyVol(pc),a0
  bsr Match
@@ -82,60 +136,61 @@ Parse bsr SkipSp
  beq DoSrc
  bra Usage
 
-* dB -> Register: Basis + dB/2
+* Level settings: register d2 = value for 0 dB (d3) + dB/2
 DoVol moveq.l #R_MASTER,d2
- moveq.l #40,d3
+ moveq.l #MIX_MASTER_0DB,d3
  bra.s SetDb
 DoLeft moveq.l #R_LEFT,d2
- moveq.l #20,d3
+ moveq.l #MIX_LR_0DB,d3
  bra.s SetDb
 DoRight moveq.l #R_RIGHT,d2
- moveq.l #20,d3
+ moveq.l #MIX_LR_0DB,d3
  bra.s SetDb
 DoBass moveq.l #R_BASS,d2
- moveq.l #6,d3
+ moveq.l #MIX_TONE_0DB,d3
  bra.s SetDb
 DoTreb moveq.l #R_TREBLE,d2
- moveq.l #6,d3
+ moveq.l #MIX_TONE_0DB,d3
 SetDb bsr ParseNum d0 = dB
- asr.l #1,d0 Schritte zu 2 dB
+ asr.l #1,d0 steps of 2 dB
  add.l d0,d3
  bpl.s SetDb10
- moveq.l #0,d3 unter 0: 0 (der Regler begrenzt nach oben)
-SetDb10 cmpi.l #255,d3
+ moveq.l #0,d3 below 0: use 0 (the device limits the upper end)
+SetDb10 cmpi.l #MIX_REG_MAX,d3
  bls.s SetDb20
- move.l #255,d3
+ move.l #MIX_REG_MAX,d3
 SetDb20 bsr SetReg
  bcs Error
  bra Parse
 
-DoSrc moveq.l #0,d3 Bitmaske
+* Source list: names joined with + or comma, collected as a bit mask in d3
+DoSrc moveq.l #0,d3 bit mask
 Src10 lea.l NamYm(pc),a0
  bsr Match
  bne.s Src20
- ori.b #1,d3
+ ori.b #SRC_YM,d3
  bra.s Src80
 Src20 lea.l NamMp3(pc),a0
  bsr Match
  bne.s Src30
- ori.b #2,d3
+ ori.b #SRC_MP3,d3
  bra.s Src80
 Src30 lea.l NamGus(pc),a0
  bsr Match
  bne.s Src40
- ori.b #4,d3
+ ori.b #SRC_GUS,d3
  bra.s Src80
 Src40 lea.l NamAll(pc),a0
  bsr Match
  bne.s Src50
- move.b #$FF,d3
+ move.b #SRC_ALL,d3
  bra.s Src80
 Src50 lea.l NamNone(pc),a0
  bsr Match
  bne Usage
-Src80 cmpi.b #$2B,(a5) weitere Quelle?
+Src80 cmpi.b #CHR_PLUS,(a5) another source?
  beq.s Src85
- cmpi.b #$2C,(a5)
+ cmpi.b #CHR_COMMA,(a5)
  bne.s Src90
 Src85 addq.l #1,a5
  bra.s Src10
@@ -145,31 +200,32 @@ Src90 moveq.l #R_INPUT,d2
  bra Parse
 
  pag
-********************
-* Show: "mixer: vol -10 dB, links 0 dB, rechts 0 dB, bass +4 dB, ..."
-*
+*--------------------------------------------------------------------------------------------------
+* Show all settings in one line on the standard output, close /mix and end the process, e.g.
+* "mixer: vol -10 dB, left 0 dB, right 0 dB, bass +4 dB, treble 0 dB, src ym+mp3"
+*--------------------------------------------------------------------------------------------------
 Show lea.l Line(a6),a1
  lea.l MsgVol(pc),a0
  moveq.l #R_MASTER,d2
- moveq.l #40,d3
- moveq.l #0,d4 ohne Plus
+ moveq.l #MIX_MASTER_0DB,d3
+ moveq.l #0,d4 no plus sign
  bsr ShowDb
  lea.l MsgLeft(pc),a0
  moveq.l #R_LEFT,d2
- moveq.l #20,d3
+ moveq.l #MIX_LR_0DB,d3
  bsr ShowDb
  lea.l MsgRight(pc),a0
  moveq.l #R_RIGHT,d2
- moveq.l #20,d3
+ moveq.l #MIX_LR_0DB,d3
  bsr ShowDb
  lea.l MsgBass(pc),a0
  moveq.l #R_BASS,d2
- moveq.l #6,d3
- moveq.l #1,d4 mit Plus
+ moveq.l #MIX_TONE_0DB,d3
+ moveq.l #1,d4 plus sign before positive values
  bsr ShowDb
  lea.l MsgTreb(pc),a0
  moveq.l #R_TREBLE,d2
- moveq.l #6,d3
+ moveq.l #MIX_TONE_0DB,d3
  bsr ShowDb
  lea.l MsgSrc(pc),a0
  bsr PutStr
@@ -177,17 +233,17 @@ Show lea.l Line(a6),a1
  bsr GetReg
  bcs Error
  move.b Byte(a6),d5
- moveq.l #0,d6 schon eine Quelle ausgegeben?
+ moveq.l #0,d6 no source written yet
  lea.l NamYm(pc),a0
- btst.l #0,d5
+ btst.l #SRC_YM_BIT,d5
  beq.s Show10
  bsr PutSrc
 Show10 lea.l NamMp3(pc),a0
- btst.l #1,d5
+ btst.l #SRC_MP3_BIT,d5
  beq.s Show20
  bsr PutSrc
 Show20 lea.l NamGus(pc),a0
- btst.l #2,d5
+ btst.l #SRC_GUS_BIT,d5
  beq.s Show30
  bsr PutSrc
 Show30 tst.w d6
@@ -195,39 +251,39 @@ Show30 tst.w d6
  lea.l NamNone(pc),a0
  bsr PutStr
 Show40 move.b #Q9_CHR_CR,(a1)+
- moveq.l #1,d0
+ moveq.l #Q9_PATH_STDOUT,d0
  lea.l Line(a6),a0
- moveq.l #120,d1
+ moveq.l #LINE_LEN,d1
  Q9CALL Q9_IO_WRITLN
  move.w Path(a6),d0
  Q9CALL Q9_IO_CLOSE
  moveq.l #0,d1
  Q9CALL Q9_SVC_EXIT
 
-Usage moveq.l #2,d0 Fehlerausgabe
+* Unknown setting: usage message on the standard error path, then end with EXIT_USAGE
+Usage moveq.l #Q9_PATH_STDERR,d0
  lea.l UseMsg(pc),a0
  move.l #UseLen,d1
  Q9CALL Q9_IO_WRITE
- moveq.l #1,d1
+ moveq.l #EXIT_USAGE,d1
  Q9CALL Q9_SVC_EXIT
 
  pag
-********************
-* Fehler: Meldung auf die Fehlerausgabe, dann Ende mit dem Fehlercode
+*--------------------------------------------------------------------------------------------------
+* Error exits: write a message line to the standard error path, then end the process with the
+* error code as exit status. They are reached by a branch and do not return.
 *
-* DevErr:  Geraet DevName nicht zu oeffnen, d1.w = Fehlercode
-* OpenErr: a0 = Name (endet mit 0, CR oder Leerzeichen), d1.w = Fehlercode
-*          "mixer: kann <name> nicht oeffnen - Fehler #000:216"
-* Error:   d1.w = Fehlercode
-*          "mixer: Fehler #000:216"
-*
-ERRLEN equ 120 Zeilenpuffer auf dem Stapel
-ERRNAME equ 60 hoechstens so viele Zeichen des Namens
-
+* DevErr:  the device DevName cannot be opened, d1.w = error code
+* OpenErr: a0 = name that cannot be opened (ends with 0, CR or space), d1.w = error code
+*          line: ErrPre CantMsg <name> NotOpMsg ErrMsg <group>:<number>
+* Error:   d1.w = error code
+*          line: ErrPre ErrMsg <group>:<number>
+* Group and number are the high and the low byte of the error code, three digits each.
+*--------------------------------------------------------------------------------------------------
 DevErr lea.l DevName(pc),a0
-OpenErr movea.l a0,a2 Name
- move.w d1,d7 Fehlercode
- lea.l -ERRLEN(a7),a7 Zeilenpuffer
+OpenErr movea.l a0,a2 name
+ move.w d1,d7 error code
+ lea.l -ERRLEN(a7),a7 line buffer
  movea.l a7,a1
  lea.l ErrPre(pc),a0
  bsr PutStr
@@ -235,7 +291,7 @@ OpenErr movea.l a0,a2 Name
  bsr PutStr
  moveq.l #ERRNAME-1,d2
 OpenE10 move.b (a2)+,d0
- cmpi.b #$20,d0 0, CR oder Leerzeichen beenden den Namen
+ cmpi.b #CHR_SPACE,d0 a control character or space ends the name
  bls.s OpenE20
  move.b d0,(a1)+
  dbra d2,OpenE10
@@ -243,49 +299,67 @@ OpenE20 lea.l NotOpMsg(pc),a0
  bsr PutStr
  bra ErrNum
 
-Error move.w d1,d7 Fehlercode
- lea.l -ERRLEN(a7),a7 Zeilenpuffer
+Error move.w d1,d7 error code
+ lea.l -ERRLEN(a7),a7 line buffer
  movea.l a7,a1
  lea.l ErrPre(pc),a0
  bsr PutStr
 ErrNum lea.l ErrMsg(pc),a0
  bsr PutStr
- move.w d7,d0 Gruppe
+ move.w d7,d0 group
  lsr.w #8,d0
  bsr Dec3
- move.b #$3A,(a1)+ ":"
- move.w d7,d0 Nummer
+ move.b #CHR_COLON,(a1)+
+ move.w d7,d0 number
  bsr Dec3
  move.b #Q9_CHR_CR,(a1)+
- moveq.l #2,d0 Fehlerausgabe
+ moveq.l #Q9_PATH_STDERR,d0
  movea.l a7,a0
  moveq.l #ERRLEN,d1
  Q9CALL Q9_IO_WRITLN
  moveq.l #0,d1
- move.w d7,d1
+ move.w d7,d1 exit status = error code
  Q9CALL Q9_SVC_EXIT
 
-* Dec3: d0.b dreistellig dezimal nach (a1)+
+*--------------------------------------------------------------------------------------------------
+* Function:    Dec3
+* Description: Write the low byte of d0 as three decimal digits to the line buffer.
+* Parameter:   d0.b                                    value 0..255
+*              a1                                      position in the line buffer
+* Return:      a1                                      position after the digits
+*              d0                                      changed
+*--------------------------------------------------------------------------------------------------
 Dec3 andi.l #$FF,d0
- divu.w #100,d0
- addi.b #$30,d0
+ divu.w #100,d0 hundreds
+ addi.b #CHR_ZERO,d0
  move.b d0,(a1)+
  clr.w d0
- swap d0
- divu.w #10,d0
- addi.b #$30,d0
+ swap d0 remainder
+ divu.w #10,d0 tens
+ addi.b #CHR_ZERO,d0
  move.b d0,(a1)+
- swap d0
- addi.b #$30,d0
+ swap d0 ones
+ addi.b #CHR_ZERO,d0
  move.b d0,(a1)+
  rts
 
  pag
-********************
-* Unterprogramme
-*
+*--------------------------------------------------------------------------------------------------
+* Subroutines
+*--------------------------------------------------------------------------------------------------
 
-* ShowDb: Text (a0), dann (Register d2 - Basis d3) * 2 als dB, d4 = 1: "+" vor positiven
+*--------------------------------------------------------------------------------------------------
+* Function:    ShowDb
+* Description: Append the text (a0) and the level of register d2 in dB to the line buffer;
+*              dB = (register value - d3) * 2. Branches to Error if the register cannot be read.
+* Parameter:   a0                                      text before the value
+*              a1                                      position in the line buffer
+*              d2                                      register number
+*              d3                                      register value for 0 dB
+*              d4.w                                    1 = plus sign before positive values
+* Return:      a1                                      position after " dB"
+*              d0/d1/a0                                changed
+*--------------------------------------------------------------------------------------------------
 ShowDb bsr PutStr
  bsr GetReg
  bcs Error
@@ -294,32 +368,56 @@ ShowDb bsr PutStr
  sub.l d3,d0
  add.l d0,d0 dB
  bpl.s ShowDb10
- move.b #$2D,(a1)+
+ move.b #CHR_MINUS,(a1)+
  neg.l d0
  bra.s ShowDb20
 ShowDb10 tst.w d4
  beq.s ShowDb20
- tst.l d0
+ tst.l d0 no sign for 0 dB
  beq.s ShowDb20
- move.b #$2B,(a1)+
+ move.b #CHR_PLUS,(a1)+
 ShowDb20 bsr PutNum
  lea.l MsgDb(pc),a0
  bra PutStr
 
-* PutSrc: Quellenname (a0), bei Bedarf mit "+" davor
+*--------------------------------------------------------------------------------------------------
+* Function:    PutSrc
+* Description: Append the source name (a0) to the line buffer, with a plus sign before it if a
+*              source was written before.
+* Parameter:   a0                                      source name, ends with 0
+*              a1                                      position in the line buffer
+*              d6.w                                    0 = first source
+* Return:      a1                                      position after the name
+*              d6.w                                    1 = a source was written
+*              d0/a0                                   changed
+*--------------------------------------------------------------------------------------------------
 PutSrc tst.w d6
  beq.s PutSrc10
- move.b #$2B,(a1)+
+ move.b #CHR_PLUS,(a1)+
 PutSrc10 moveq.l #1,d6
  bra PutStr
 
-* SetReg: Register d2 = d3.b
+*--------------------------------------------------------------------------------------------------
+* Function:    SetReg
+* Description: Write a register of /mix with Q$SetStt (Q9_SS_REGWR).
+* Parameter:   d2                                      register number
+*              d3.b                                    value
+* Return:      carry                                   set on error, then d1.w = error code
+*              d0/d1                                   changed
+*--------------------------------------------------------------------------------------------------
 SetReg move.w Path(a6),d0
  move.w #Q9_SS_REGWR,d1
  Q9CALL Q9_IO_SETSTT
  rts
 
-* GetReg: Register d2 nach Byte(a6)
+*--------------------------------------------------------------------------------------------------
+* Function:    GetReg
+* Description: Read a register of /mix with Q$GetStt (Q9_SS_REGRD) into Byte(a6).
+* Parameter:   d2                                      register number
+* Return:      Byte(a6)                                register value
+*              carry                                   set on error, then d1.w = error code
+*              d0/d1                                   changed
+*--------------------------------------------------------------------------------------------------
 GetReg movem.l d4/a0,-(a7)
  move.w Path(a6),d0
  move.w #Q9_SS_REGRD,d1
@@ -329,34 +427,50 @@ GetReg movem.l d4/a0,-(a7)
  movem.l (a7)+,d4/a0
  rts
 
-* Match: steht der Text (a0), mit 0 beendet, bei (a5)? Ja: a5 dahinter, Z gesetzt
+*--------------------------------------------------------------------------------------------------
+* Function:    Match
+* Description: Check whether the parameters at (a5) start with the 0-terminated word (a0). On a
+*              match a5 moves behind the word.
+* Parameter:   a0                                      word, ends with 0
+*              a5                                      position in the parameters
+* Return:      Z flag                                  set on a match, clear otherwise
+*              a5                                      behind the word on a match
+*              d0/a0/a2                                changed
+*--------------------------------------------------------------------------------------------------
 Match movea.l a5,a2
 Match10 move.b (a0)+,d0
  beq.s Match20
  cmp.b (a2)+,d0
  beq.s Match10
- moveq.l #1,d0 Z loeschen: passt nicht
+ moveq.l #1,d0 clear Z: no match
  rts
 Match20 movea.l a2,a5
- moveq.l #0,d0 Z setzen: passt
+ moveq.l #0,d0 set Z: match
  rts
 
-* ParseNum: [+|-]Ziffern ab (a5) nach d0.l (veraendert d1/d4, nicht d2/d3)
+*--------------------------------------------------------------------------------------------------
+* Function:    ParseNum
+* Description: Read a decimal number with an optional sign (+ or -) from the parameters.
+* Parameter:   a5                                      position in the parameters
+* Return:      d0.l                                    number
+*              a5                                      position after the number
+*              d1/d4                                   changed (d2/d3 are kept)
+*--------------------------------------------------------------------------------------------------
 ParseNum moveq.l #0,d0
- moveq.l #0,d4
- cmpi.b #$2D,(a5)
+ moveq.l #0,d4 1 = negative
+ cmpi.b #CHR_MINUS,(a5)
  bne.s PNum10
  moveq.l #1,d4
  addq.l #1,a5
  bra.s PNum20
-PNum10 cmpi.b #$2B,(a5)
+PNum10 cmpi.b #CHR_PLUS,(a5)
  bne.s PNum20
  addq.l #1,a5
 PNum20 moveq.l #0,d1
  move.b (a5),d1
- subi.b #$30,d1
+ subi.b #CHR_ZERO,d1
  bcs.s PNum30
- cmpi.b #9,d1
+ cmpi.b #9,d1 not a digit?
  bhi.s PNum30
  mulu.w #10,d0
  add.l d1,d0
@@ -367,55 +481,78 @@ PNum30 tst.w d4
  neg.l d0
 PNum40 rts
 
-* PutStr: Text (a0), mit 0 beendet, nach (a1)+
+*--------------------------------------------------------------------------------------------------
+* Function:    PutStr
+* Description: Copy the 0-terminated string at (a0) to the line buffer at (a1).
+* Parameter:   a0                                      string
+*              a1                                      position in the line buffer
+* Return:      a1                                      position after the copied text
+*              a0                                      behind the terminating 0
+*              d0                                      changed
+*--------------------------------------------------------------------------------------------------
 PutStr move.b (a0)+,d0
  beq.s PutStr10
  move.b d0,(a1)+
  bra.s PutStr
 PutStr10 rts
 
-* PutNum: d0.l (< 655360) dezimal nach (a1)+
+*--------------------------------------------------------------------------------------------------
+* Function:    PutNum
+* Description: Write d0.l in decimal to the line buffer. d0.l must be below 655360, so that the
+*              quotient of the first division by 10 fits into 16 bits.
+* Parameter:   d0.l                                    value 0..655359
+*              a1                                      position in the line buffer
+* Return:      a1                                      position after the digits
+*--------------------------------------------------------------------------------------------------
 PutNum movem.l d0-d2,-(a7)
- moveq.l #0,d2
+ moveq.l #0,d2 number of digits
 PutNum10 divu.w #10,d0
  swap d0
- move.w d0,-(a7)
+ move.w d0,-(a7) digit, lowest first
  clr.w d0
  swap d0
  addq.w #1,d2
  tst.l d0
  bne.s PutNum10
 PutNum20 move.w (a7)+,d1
- addi.b #$30,d1
+ addi.b #CHR_ZERO,d1
  move.b d1,(a1)+
  subq.w #1,d2
  bne.s PutNum20
  movem.l (a7)+,d0-d2
  rts
 
-* SkipSp: Leerzeichen ueberspringen
-SkipSp cmpi.b #$20,(a5)
+*--------------------------------------------------------------------------------------------------
+* Function:    SkipSp
+* Description: Skip spaces in the parameters.
+* Parameter:   a5                                      position in the parameters
+* Return:      a5                                      first character that is not a space
+*--------------------------------------------------------------------------------------------------
+SkipSp cmpi.b #CHR_SPACE,(a5)
  bne.s SkipSp10
  addq.l #1,a5
  bra.s SkipSp
 SkipSp10 rts
 
  pag
-********************
-* Daten
-*
+*--------------------------------------------------------------------------------------------------
+* Data
+*--------------------------------------------------------------------------------------------------
 DevName dc.b "/mix",0
+* Keywords of the settings
 KeyVol dc.b "vol=",0
 KeyLeft dc.b "left=",0
 KeyRight dc.b "right=",0
 KeyBass dc.b "bass=",0
 KeyTreb dc.b "treble=",0
 KeySrc dc.b "src=",0
+* Source names, for the parameters and the output
 NamYm dc.b "ym",0
 NamMp3 dc.b "mp3",0
 NamGus dc.b "gus",0
 NamAll dc.b "all",0
 NamNone dc.b "none",0
+* Parts of the output line
 MsgVol dc.b "mixer: vol ",0
 MsgLeft dc.b ", left ",0
 MsgRight dc.b ", right ",0
@@ -423,6 +560,7 @@ MsgBass dc.b ", bass ",0
 MsgTreb dc.b ", treble ",0
 MsgSrc dc.b ", src ",0
 MsgDb dc.b " dB",0
+* Usage message and parts of the error line
 UseMsg dc.b "Aufruf: mixer [vol=<dB>] [left=<dB>] [right=<dB>] [bass=<dB>] "
  dc.b "[treble=<dB>] [src=ym+mp3+gus|all|none]",Q9_CHR_CR,Q9_CHR_LF
 UseLen equ *-UseMsg
@@ -433,6 +571,6 @@ ErrMsg dc.b "Fehler #",0
 
  ends
 
-*****************************************************************************
+*--------------------------------------------------------------------------------------------------
 * EOF mixer.a
-*****************************************************************************
+*--------------------------------------------------------------------------------------------------

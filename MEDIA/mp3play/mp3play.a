@@ -1,32 +1,40 @@
- nam mp3play
- ttl Q9 MP3/WAV/FLAC-Player fuer den VS1053b (/mp3)
-
-*****************************************************************************
-* mp3play - spielt MP3-, WAV- und FLAC-Dateien ueber den VS1053b-Treiber /mp3.
+*--------------------------------------------------------------------------------------------------
+* File:        mp3play.a
 *
-* Aufruf:  mp3play <datei>        Abbruch mit ^C
+* Description: Command mp3play: plays MP3, WAV and FLAC files through the VS1053b driver /mp3.
+* Owner:       afoe / ada
+* Version:     4
 *
-* Die Datei wird in 2-KB-Bloecken gelesen und mit Q9_SS_DATBLK in den Daten-
-* strom des Chips geschrieben; der Treiber wartet dabei auf DREQ, das Tempo
-* gibt also der Decoder vor. Ab dem vierten Block wird das Format gemeldet,
-* sobald SCI_AUDATA die Abtastrate zeigt (bei FLAC erst nach den Metadaten,
-* z.B. einem Coverbild): SCI_HDAT1 "ve" = WAV, "fL" = FLAC, sonst MP3;
-* SCI_AUDATA Abtastrate, Bit 0 Stereo. Am Dateiende folgen wie beim echten
-* Chip 2052 Fuellbytes (0), dann klingen die letzten Frames aus (FLAC: bis
-* zu zwei Frames im Chip) und SM_CANCEL beendet den Datenstrom; gemeldet
-* wird die gespielte Zeit aus SCI_DECODE_TIME.
+* This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 *
 * Edition History
-*  #   date     comments                                                   by
-* -- -------- ------------------------------------------------------------ ---
-* 01 26-11-28 Erstausgabe                                                    Ada
-* 02 26-11-28 Parameter enden mit 0 (nicht nur CR): Aufruf ohne Datei      Ada
-*    zeigt jetzt die Aufrufhilfe
-* 03 26-11-29 FLAC; Format erst melden, wenn die Abtastrate bekannt ist;   Ada
-*    250 ms statt 100 ms Ausklingen vor SM_CANCEL
-* 04 26-11-29 nach Q9-Tools/MEDIA umgezogen; meldet Fehler jetzt             Ada
-*    selbst auf der Fehlerausgabe (vorher nur der Exit-Code)
-*****************************************************************************
+*---------+-----+--------------------------------------------------------------------------+------
+* Date    | Ver.| Description                                                              | By
+*---------+-----+--------------------------------------------------------------------------+------
+* 26-11-28|    1| Initial version                                                          | ada
+* 26-11-28|    2| Parameters end with 0 (not only with CR): a call without a file now      | ada
+*         |     | shows the usage message                                                  |
+* 26-11-29|    3| FLAC; report the format only when the sample rate is known; 250 ms       | ada
+*         |     | instead of 100 ms for the last frames before SM_CANCEL                   |
+* 26-11-29|    4| Moved to Q9-Tools/MEDIA; writes its own error messages to the standard   | ada
+*         |     | error path (before only the exit status)                                 |
+*---------+-----+--------------------------------------------------------------------------+------
+
+* Usage: mp3play <file>        stop with ^C
+*
+* The file is read in blocks of 2 KB and written with Q9_SS_DATBLK into the data stream of the
+* chip; the driver waits for DREQ, so the decoder sets the pace. From the fourth block on, the
+* format is reported as soon as SCI_AUDATA shows the sample rate (for FLAC only after the
+* metadata, e.g. a cover picture): SCI_HDAT1 "ve" = WAV, "fL" = FLAC, else MP3; SCI_AUDATA
+* holds the sample rate, bit 0 = stereo. At the end of the file 2052 fill bytes (0) follow, as
+* the real chip requires; then the last frames play out (FLAC: up to two frames in the chip) and
+* SM_CANCEL ends the data stream. The program reports the playing time from SCI_DECODE_TIME.
+*
+* Register access to /mp3: Q$SetStt with Q9_SS_REGWR writes SCI register d2 = d3.w, Q$GetStt
+* with Q9_SS_REGRD reads SCI register d2 into the word at (d4).
+
+ nam mp3play
+ ttl MP3/WAV/FLAC player for the VS1053b (/mp3)
 
 Edition equ 4
 Typ_Lang set (Q9_MT_PROGRAM<<8)+Q9_ML_OBJECT
@@ -36,31 +44,62 @@ Attr_Rev set (Q9_MA_REENT<<8)+0
 
  use <media_defs.d>
 
+*--------------------------------------------------------------------------------------------------
+* Constants
+*--------------------------------------------------------------------------------------------------
 
-SCI_MODE equ 0
-SCI_DTIME equ 4
-SCI_AUDATA equ 5
-SCI_HDAT1 equ 9
-MODE_CANCEL equ $0808 SM_SDINEW + SM_CANCEL
+* VS1053b SCI registers
+SCI_MODE equ 0 mode control
+SCI_DTIME equ 4 SCI_DECODE_TIME: playing time in seconds
+SCI_AUDATA equ 5 sample rate in Hz (bits 15..1) and stereo flag (bit 0)
+SCI_HDAT1 equ 9 stream header data 1: format code
 
-BLKSIZE equ 2048
-FILLSIZE equ 2052
+* Bits and values of the SCI registers
+SM_CANCEL equ $0008 SCI_MODE: cancel decoding of the current stream
+SM_SDINEW equ $0800 SCI_MODE: native SPI mode, stays set
+MODE_CANCEL equ SM_SDINEW+SM_CANCEL SCI_MODE value that ends the data stream
+AUDATA_RATE equ $FFFE SCI_AUDATA: mask of the sample rate
+AUDATA_STEREO equ 0 SCI_AUDATA: bit number of the stereo flag
+HDAT1_WAV equ $7665 SCI_HDAT1 for WAV ("ve")
+HDAT1_FLAC equ $664C SCI_HDAT1 for FLAC ("fL")
+
+* Data stream
+BLKSIZE equ 2048 bytes per block read from the file
+FILLSIZE equ 2052 fill bytes (0) after the end of the file
+INFO_BLKS equ 4 report the format at the earliest after this many blocks
+FADE_TICKS equ 25 ticks (250 ms) for the last frames before SM_CANCEL
+
+* Characters
+CHR_SPACE equ $20 space, ends a parameter
+CHR_ZERO equ $30 digit 0
+CHR_COLON equ $3A colon between error group and number
+
+* Buffer lengths
+LINE_LEN equ 80 output line
+ERRLEN equ 120 error line buffer on the stack
+ERRNAME equ 60 at most this many characters of a name in an error line
 
  vsect
-InPath ds.w 1 Pfad zur Datei
-DevPath ds.w 1 Pfad zu /mp3
-Word ds.w 1 Ergebnis von Q9_SS_REGRD
-Blocks ds.w 1 geschriebene Bloecke
-Stop ds.b 1 1 = ^C/^E
-Shown ds.b 1 1 = Format gemeldet
-Line ds.b 80 Ausgabezeile
-Buf ds.b FILLSIZE Datenblock
+InPath ds.w 1 path number of the file
+DevPath ds.w 1 path number of /mp3
+Word ds.w 1 result of Q9_SS_REGRD
+Blocks ds.w 1 number of blocks written
+Stop ds.b 1 1 = stopped by a signal (^C/^E)
+Shown ds.b 1 1 = format reported
+Line ds.b LINE_LEN output line
+Buf ds.b FILLSIZE data block, also holds the fill bytes
  ends
 
  pag
-********************
-* Start
-*
+*--------------------------------------------------------------------------------------------------
+* Function:    Start
+* Description: Program entry. Installs the signal intercept handler, opens the file and /mp3,
+*              sets the playing time to 0 and continues in the main loop, which plays the file
+*              and ends the process.
+* Parameter:   a5                                      file name, ends with 0 or CR
+*              a6                                      static storage
+* Return:      none (ends the process with Q$Exit)
+*--------------------------------------------------------------------------------------------------
 Start:
  lea.l Icpt(pc),a0
  Q9CALL Q9_SVC_ICPT
@@ -69,45 +108,45 @@ Start:
  clr.w Blocks(a6)
 
  bsr SkipSp
- tst.b (a5) kein Dateiname? (Parameter enden mit 0 oder CR)
+ tst.b (a5) no file name? (parameters end with 0 or CR)
  beq Usage
  cmpi.b #Q9_CHR_CR,(a5)
  beq Usage
- movea.l a5,a0 Datei oeffnen
+ movea.l a5,a0 open the file
  moveq.l #Q9_AM_READ,d0
  Q9CALL Q9_IO_OPEN
  bcs FileErr
  move.w d0,InPath(a6)
- lea.l DevName(pc),a0 /mp3 oeffnen
+ lea.l DevName(pc),a0 open /mp3
  moveq.l #Q9_AM_WRITE,d0
  Q9CALL Q9_IO_OPEN
  bcs DevErr
  move.w d0,DevPath(a6)
- moveq.l #SCI_DTIME,d2 Spielzeit auf 0 ("zweimal 0 schreiben")
+ moveq.l #SCI_DTIME,d2 playing time to 0: write 0 twice
  moveq.l #0,d3
  bsr SciWr
  bsr SciWr
 
  pag
-********************
-* Datei blockweise in den Chip
-*
+*--------------------------------------------------------------------------------------------------
+* Main loop: copy the file block by block into the data stream of the chip
+*--------------------------------------------------------------------------------------------------
 Loop move.w InPath(a6),d0
  lea.l Buf(a6),a0
  move.l #BLKSIZE,d1
  Q9CALL Q9_IO_READ
- bcs.s Loop50 Dateiende (oder Lesefehler)
+ bcs.s Loop50 end of file (or read error)
  move.w d1,d2
  bsr SendBlk
- bcs.s Loop40 Signal beim Warten auf DREQ
+ bcs.s Loop40 signal while waiting for DREQ
  tst.b Stop(a6)
  bne Stopped
  addq.w #1,Blocks(a6)
- tst.b Shown(a6) Format schon gemeldet?
+ tst.b Shown(a6) format already reported?
  bne.s Loop
- cmpi.w #4,Blocks(a6) fruehestens nach vier Bloecken
+ cmpi.w #INFO_BLKS,Blocks(a6) not before INFO_BLKS blocks
  blo.s Loop
- moveq.l #SCI_AUDATA,d2 Abtastrate schon bekannt?
+ moveq.l #SCI_AUDATA,d2 sample rate known yet?
  bsr SciRd
  tst.w Word(a6)
  beq.s Loop
@@ -122,7 +161,7 @@ Loop40 tst.b Stop(a6) ^C?
 Loop50 cmpi.w #Q9_ERR_EOF,d1
  bne Error
 
-* Ende: Fuellbytes, ausklingen, SM_CANCEL
+* End of the file: fill bytes, let the last frames play out, then SM_CANCEL
  lea.l Buf(a6),a0
  move.w #FILLSIZE-1,d0
 Fill10 clr.b (a0)+
@@ -130,14 +169,15 @@ Fill10 clr.b (a0)+
  move.w #FILLSIZE,d2
  bsr SendBlk
  bcs.s Loop40
- moveq.l #25,d0 letzte Frames klingen aus
+ moveq.l #FADE_TICKS,d0 the last frames play out
  Q9CALL Q9_SVC_SLEEP
- moveq.l #SCI_DTIME,d2 Spielzeit holen
+ moveq.l #SCI_DTIME,d2 get the playing time
  bsr SciRd
  moveq.l #SCI_MODE,d2
  move.w #MODE_CANCEL,d3
  bsr SciWr
  bsr Close
+* Report the playing time: EndMsg <seconds> SecMsg
  lea.l Line(a6),a1
  lea.l EndMsg(pc),a0
  bsr PutStr
@@ -150,6 +190,7 @@ Fill10 clr.b (a0)+
  moveq.l #0,d1
  Q9CALL Q9_SVC_EXIT
 
+* Stopped by a signal: end the data stream, report it and end the process
 Stopped moveq.l #SCI_MODE,d2
  move.w #MODE_CANCEL,d3
  bsr SciWr
@@ -159,31 +200,31 @@ Stopped moveq.l #SCI_MODE,d2
  moveq.l #0,d1
  Q9CALL Q9_SVC_EXIT
 
+* No file name: usage message on the standard output, then end the process
 Usage lea.l UseMsg(pc),a0
  bsr Print
  moveq.l #0,d1
  Q9CALL Q9_SVC_EXIT
 
  pag
-********************
-* Fehler: Meldung auf die Fehlerausgabe, dann Ende mit dem Fehlercode
+*--------------------------------------------------------------------------------------------------
+* Error exits: write a message line to the standard error path, then end the process with the
+* error code as exit status. They are reached by a branch and do not return.
 *
-* FileErr: Datei aus den Parametern (a5) nicht zu oeffnen, d1.w = Fehlercode
-* DevErr:  Geraet DevName nicht zu oeffnen, d1.w = Fehlercode
-* OpenErr: a0 = Name (endet mit 0, CR oder Leerzeichen), d1.w = Fehlercode
-*          "mp3play: kann <name> nicht oeffnen - Fehler #000:216"
-* Error:   d1.w = Fehlercode
-*          "mp3play: Fehler #000:216"
-*
-ERRLEN equ 120 Zeilenpuffer auf dem Stapel
-ERRNAME equ 60 hoechstens so viele Zeichen des Namens
-
+* FileErr: the file from the parameters (a5) cannot be opened, d1.w = error code
+* DevErr:  the device DevName cannot be opened, d1.w = error code
+* OpenErr: a0 = name that cannot be opened (ends with 0, CR or space), d1.w = error code
+*          line: ErrPre CantMsg <name> NotOpMsg ErrMsg <group>:<number>
+* Error:   d1.w = error code
+*          line: ErrPre ErrMsg <group>:<number>
+* Group and number are the high and the low byte of the error code, three digits each.
+*--------------------------------------------------------------------------------------------------
 FileErr movea.l a5,a0
  bra OpenErr
 DevErr lea.l DevName(pc),a0
-OpenErr movea.l a0,a2 Name
- move.w d1,d7 Fehlercode
- lea.l -ERRLEN(a7),a7 Zeilenpuffer
+OpenErr movea.l a0,a2 name
+ move.w d1,d7 error code
+ lea.l -ERRLEN(a7),a7 line buffer
  movea.l a7,a1
  lea.l ErrPre(pc),a0
  bsr PutStr
@@ -191,7 +232,7 @@ OpenErr movea.l a0,a2 Name
  bsr PutStr
  moveq.l #ERRNAME-1,d2
 OpenE10 move.b (a2)+,d0
- cmpi.b #$20,d0 0, CR oder Leerzeichen beenden den Namen
+ cmpi.b #CHR_SPACE,d0 a control character or space ends the name
  bls.s OpenE20
  move.b d0,(a1)+
  dbra d2,OpenE10
@@ -199,49 +240,63 @@ OpenE20 lea.l NotOpMsg(pc),a0
  bsr PutStr
  bra ErrNum
 
-Error move.w d1,d7 Fehlercode
- lea.l -ERRLEN(a7),a7 Zeilenpuffer
+Error move.w d1,d7 error code
+ lea.l -ERRLEN(a7),a7 line buffer
  movea.l a7,a1
  lea.l ErrPre(pc),a0
  bsr PutStr
 ErrNum lea.l ErrMsg(pc),a0
  bsr PutStr
- move.w d7,d0 Gruppe
+ move.w d7,d0 group
  lsr.w #8,d0
  bsr Dec3
- move.b #$3A,(a1)+ ":"
- move.w d7,d0 Nummer
+ move.b #CHR_COLON,(a1)+
+ move.w d7,d0 number
  bsr Dec3
  move.b #Q9_CHR_CR,(a1)+
- moveq.l #2,d0 Fehlerausgabe
+ moveq.l #Q9_PATH_STDERR,d0
  movea.l a7,a0
  moveq.l #ERRLEN,d1
  Q9CALL Q9_IO_WRITLN
  moveq.l #0,d1
- move.w d7,d1
+ move.w d7,d1 exit status = error code
  Q9CALL Q9_SVC_EXIT
 
-* Dec3: d0.b dreistellig dezimal nach (a1)+
+*--------------------------------------------------------------------------------------------------
+* Function:    Dec3
+* Description: Write the low byte of d0 as three decimal digits to the line buffer.
+* Parameter:   d0.b                                    value 0..255
+*              a1                                      position in the line buffer
+* Return:      a1                                      position after the digits
+*              d0                                      changed
+*--------------------------------------------------------------------------------------------------
 Dec3 andi.l #$FF,d0
- divu.w #100,d0
- addi.b #$30,d0
+ divu.w #100,d0 hundreds
+ addi.b #CHR_ZERO,d0
  move.b d0,(a1)+
  clr.w d0
- swap d0
- divu.w #10,d0
- addi.b #$30,d0
+ swap d0 remainder
+ divu.w #10,d0 tens
+ addi.b #CHR_ZERO,d0
  move.b d0,(a1)+
- swap d0
- addi.b #$30,d0
+ swap d0 ones
+ addi.b #CHR_ZERO,d0
  move.b d0,(a1)+
  rts
 
  pag
-********************
-* Unterprogramme
-*
+*--------------------------------------------------------------------------------------------------
+* Subroutines
+*--------------------------------------------------------------------------------------------------
 
-* SendBlk: d2.w Bytes aus Buf mit Q9_SS_DATBLK schreiben (carry = Fehler/Signal)
+*--------------------------------------------------------------------------------------------------
+* Function:    SendBlk
+* Description: Write d2.w bytes from Buf into the data stream of the chip with Q$SetStt
+*              (Q9_SS_DATBLK). The driver waits for DREQ.
+* Parameter:   d2.w                                    number of bytes
+* Return:      carry                                   set on error or signal, d1.w = error code
+*              d0/d1/d4/a0                             changed
+*--------------------------------------------------------------------------------------------------
 SendBlk move.w DevPath(a6),d0
  move.w #Q9_SS_DATBLK,d1
  lea.l Buf(a6),a0
@@ -249,13 +304,27 @@ SendBlk move.w DevPath(a6),d0
  Q9CALL Q9_IO_SETSTT
  rts
 
-* SciWr: SCI-Register d2 = d3.w
+*--------------------------------------------------------------------------------------------------
+* Function:    SciWr
+* Description: Write an SCI register of the VS1053b with Q$SetStt (Q9_SS_REGWR).
+* Parameter:   d2                                      register number
+*              d3.w                                    value
+* Return:      carry                                   set on error, then d1.w = error code
+*              d0/d1                                   changed
+*--------------------------------------------------------------------------------------------------
 SciWr move.w DevPath(a6),d0
  move.w #Q9_SS_REGWR,d1
  Q9CALL Q9_IO_SETSTT
  rts
 
-* SciRd: SCI-Register d2 nach Word(a6)
+*--------------------------------------------------------------------------------------------------
+* Function:    SciRd
+* Description: Read an SCI register of the VS1053b with Q$GetStt (Q9_SS_REGRD) into Word(a6).
+* Parameter:   d2                                      register number
+* Return:      Word(a6)                                register value
+*              carry                                   set on error, then d1.w = error code
+*              d0/d1/d4/a0                             changed
+*--------------------------------------------------------------------------------------------------
 SciRd move.w DevPath(a6),d0
  move.w #Q9_SS_REGRD,d1
  lea.l Word(a6),a0
@@ -263,93 +332,145 @@ SciRd move.w DevPath(a6),d0
  Q9CALL Q9_IO_GETSTT
  rts
 
-* Close: beide Pfade schliessen
+*--------------------------------------------------------------------------------------------------
+* Function:    Close
+* Description: Close the paths to /mp3 and to the file.
+* Parameter:   none
+* Return:      none (d0 changed)
+*--------------------------------------------------------------------------------------------------
 Close move.w DevPath(a6),d0
  Q9CALL Q9_IO_CLOSE
  move.w InPath(a6),d0
  Q9CALL Q9_IO_CLOSE
  rts
 
-* Info: "mp3play: MP3 44100 Hz Stereo"
+*--------------------------------------------------------------------------------------------------
+* Function:    Info
+* Description: Report the format of the stream on the standard output, e.g.
+*              "mp3play: MP3 44100 Hz Stereo". Continues in PutLine.
+* Parameter:   none
+* Return:      none (d0/d1/d2/d4/a0/a1 changed)
+*--------------------------------------------------------------------------------------------------
 Info lea.l Line(a6),a1
  lea.l PreMsg(pc),a0
  bsr PutStr
  moveq.l #SCI_HDAT1,d2
  bsr SciRd
  lea.l WavMsg(pc),a0
- cmpi.w #$7665,Word(a6) "ve" = WAV
+ cmpi.w #HDAT1_WAV,Word(a6) WAV?
  beq.s Info10
  lea.l FlacMsg(pc),a0
- cmpi.w #$664C,Word(a6) "fL" = FLAC
+ cmpi.w #HDAT1_FLAC,Word(a6) FLAC?
  beq.s Info10
- lea.l Mp3Msg(pc),a0
+ lea.l Mp3Msg(pc),a0 else MP3
 Info10 bsr PutStr
  moveq.l #SCI_AUDATA,d2
  bsr SciRd
  moveq.l #0,d0
  move.w Word(a6),d0
- andi.w #$FFFE,d0 Abtastrate
+ andi.w #AUDATA_RATE,d0 sample rate
  bsr PutNum
  lea.l HzMsg(pc),a0
  bsr PutStr
  lea.l MonoMsg(pc),a0
- btst.b #0,Word+1(a6) Bit 0: Stereo
+ btst.b #AUDATA_STEREO,Word+1(a6) stereo flag in the low byte
  beq.s Info20
  lea.l StMsg(pc),a0
 Info20 bsr PutStr
-* weiter in PutLine
+* continues in PutLine
 
-* PutLine: CR anhaengen, Line ausgeben
+*--------------------------------------------------------------------------------------------------
+* Function:    PutLine
+* Description: Append CR to the line buffer and write Line to the standard output. Continues in
+*              Print.
+* Parameter:   a1                                      position in Line
+* Return:      none (d0/d1/a0/a1 changed)
+*--------------------------------------------------------------------------------------------------
 PutLine move.b #Q9_CHR_CR,(a1)+
  lea.l Line(a6),a0
-* Print: Zeile ab (a0) auf die Standardausgabe
-Print moveq.l #1,d0
- moveq.l #80,d1
+
+*--------------------------------------------------------------------------------------------------
+* Function:    Print
+* Description: Write one line (ends with CR, at most LINE_LEN bytes) from (a0) to the standard
+*              output with Q$WritLn.
+* Parameter:   a0                                      line
+* Return:      none (d0/d1 changed)
+*--------------------------------------------------------------------------------------------------
+Print moveq.l #Q9_PATH_STDOUT,d0
+ moveq.l #LINE_LEN,d1
  Q9CALL Q9_IO_WRITLN
  rts
 
-* PutStr: Zeichenkette (a0), mit 0 beendet, nach (a1)+
+*--------------------------------------------------------------------------------------------------
+* Function:    PutStr
+* Description: Copy the 0-terminated string at (a0) to the line buffer at (a1).
+* Parameter:   a0                                      string
+*              a1                                      position in the line buffer
+* Return:      a1                                      position after the copied text
+*              a0                                      behind the terminating 0
+*              d0                                      changed
+*--------------------------------------------------------------------------------------------------
 PutStr move.b (a0)+,d0
  beq.s PutStr10
  move.b d0,(a1)+
  bra.s PutStr
 PutStr10 rts
 
-* PutNum: d0.l (< 655360) dezimal nach (a1)+
+*--------------------------------------------------------------------------------------------------
+* Function:    PutNum
+* Description: Write d0.l in decimal to the line buffer. d0.l must be below 655360, so that the
+*              quotient of the first division by 10 fits into 16 bits.
+* Parameter:   d0.l                                    value 0..655359
+*              a1                                      position in the line buffer
+* Return:      a1                                      position after the digits
+*--------------------------------------------------------------------------------------------------
 PutNum movem.l d0-d2,-(a7)
- moveq.l #0,d2
+ moveq.l #0,d2 number of digits
 PutNum10 divu.w #10,d0
  swap d0
- move.w d0,-(a7) Ziffer
+ move.w d0,-(a7) digit, lowest first
  clr.w d0
  swap d0
  addq.w #1,d2
  tst.l d0
  bne.s PutNum10
 PutNum20 move.w (a7)+,d1
- addi.b #$30,d1
+ addi.b #CHR_ZERO,d1
  move.b d1,(a1)+
  subq.w #1,d2
  bne.s PutNum20
  movem.l (a7)+,d0-d2
  rts
 
-* SkipSp: Leerzeichen in den Parametern ueberspringen
-SkipSp cmpi.b #$20,(a5)
+*--------------------------------------------------------------------------------------------------
+* Function:    SkipSp
+* Description: Skip spaces in the parameters.
+* Parameter:   a5                                      position in the parameters
+* Return:      a5                                      first character that is not a space
+*--------------------------------------------------------------------------------------------------
+SkipSp cmpi.b #CHR_SPACE,(a5)
  bne.s SkipSp10
  addq.l #1,a5
  bra.s SkipSp
 SkipSp10 rts
 
-* Icpt: jedes Signal (^C, ^E) bricht ab
+*--------------------------------------------------------------------------------------------------
+* Function:    Icpt
+* Description: Signal intercept handler: every signal (^C, ^E) stops playing. Sets Stop and
+*              returns with Q$RTE.
+* Parameter:   d1.w                                    signal code (not used)
+*              a6                                      static storage
+* Return:      none
+*--------------------------------------------------------------------------------------------------
 Icpt move.b #1,Stop(a6)
  Q9CALL Q9_SVC_RTE
 
  pag
-********************
-* Daten
-*
+*--------------------------------------------------------------------------------------------------
+* Data
+*--------------------------------------------------------------------------------------------------
 DevName dc.b "/mp3",0
+* Parts of the format line
 PreMsg dc.b "mp3play: ",0
 Mp3Msg dc.b "MP3 ",0
 WavMsg dc.b "WAV ",0
@@ -357,10 +478,13 @@ FlacMsg dc.b "FLAC ",0
 HzMsg dc.b " Hz ",0
 StMsg dc.b "Stereo",0
 MonoMsg dc.b "Mono",0
+* Parts of the final line
 EndMsg dc.b "mp3play: Ende nach ",0
 SecMsg dc.b " s",0
+* Complete lines for Print
 StopMsg dc.b "mp3play: abgebrochen",Q9_CHR_CR
 UseMsg dc.b "Aufruf: mp3play <datei.mp3|datei.wav|datei.flac>",Q9_CHR_CR
+* Parts of the error line
 ErrPre dc.b "mp3play: ",0
 CantMsg dc.b "kann ",0
 NotOpMsg dc.b " nicht oeffnen - ",0
@@ -368,6 +492,6 @@ ErrMsg dc.b "Fehler #",0
 
  ends
 
-*****************************************************************************
+*--------------------------------------------------------------------------------------------------
 * EOF mp3play.a
-*****************************************************************************
+*--------------------------------------------------------------------------------------------------
