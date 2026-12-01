@@ -54,7 +54,8 @@ static int q9_ident_parse(q9_ident_reader read, void *ctx, unsigned long extent,
     m->attr_rev = compact ? ((unsigned int)(h[7] & 0xf0) << 8) | (h[7] & 15) : q9_ident_u16(h + 20, le);
     m->edition = compact ? 0 : q9_ident_u16(h + 22, le);
     m->access = compact ? 0 : q9_ident_u16(h + 16, le);
-    m->exec = m->data = m->stack = 0;
+    /* separate assignments: the 68k compiler qcir rejects a chain of member assignments */
+    m->exec = 0; m->data = 0; m->stack = 0;
     if (!compact && m->header_size != 48) {
         m->exec = q9_ident_u32(h + 36, le); m->data = q9_ident_u32(h + 44, le); m->stack = q9_ident_u32(h + 48, le);
     } else if (!compact && (m->type_lang >> 8 == 1 || m->type_lang >> 8 == 2)) {
