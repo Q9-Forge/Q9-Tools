@@ -46,9 +46,7 @@ static void usage(void)
 {
     fputs("Usage:   load [<opts>] {<module> [<opts>]}\015", stdout);
     fputs("Purpose: load module files into system memory\015", stdout);
-#ifndef __Q9_ARM64__
     fputs("     -s            mark loaded module as sticky\015", stdout);
-#endif
     fputs("     -l            show path of each loaded file\015", stdout);
     fputs("     -d            read module file from the default data directory\015", stdout);
 #ifndef __Q9_ARM64__
@@ -113,7 +111,8 @@ static int load_one(const char *name, struct options *options)
     }
     memcpy(path+prefix, name, length+1);
 #ifdef __Q9_ARM64__
-    error = q9_load_resident(path, options->data_dir ? FAM_READ : FAM_EXEC);
+    error = q9_load_resident(path, (options->data_dir ? FAM_READ : FAM_EXEC) |
+                             (options->sticky ? Q9_LOAD_STICKY : 0));
 #else
     type_lang = 0;
     attr_rev = 0;
@@ -167,12 +166,7 @@ int main(int argc, char **argv)
             usage();
             return 0;
         } else if (strcmp(*argv, "-s") == 0) {
-#ifdef __Q9_ARM64__
-            fputs("sticky loading is not supported on ARM64\015", stderr);
-            return 1;
-#else
             options.sticky = 1;
-#endif
         } else if (strcmp(*argv, "-l") == 0) {
             options.print_path = 1;
         } else if (strcmp(*argv, "-d") == 0) {

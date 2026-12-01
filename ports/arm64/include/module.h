@@ -5,7 +5,8 @@ struct mod_dir {
     void *md_mptr;
     uint64_t md_static;
     void *md_group;
-    u_int16 md_mchk, md_link;
+    u_int16 md_mchk;
+    int32_t md_link;
     uint64_t md_size;
     u_int16 md_type, md_language, md_access, md_attrrev, md_edition;
     u_int32 md_owner;
@@ -13,6 +14,7 @@ struct mod_dir {
 };
 error_code q9_link_resident(const char *);
 error_code q9_unload_resident(const char *);
+#define Q9_LOAD_STICKY 0x200U
 error_code q9_load_resident(const char *, u_int32);
 error_code q9_module_open(const char *, uint64_t *, uint64_t *);
 error_code q9_module_read(uint64_t, uint64_t, void *, uint64_t);

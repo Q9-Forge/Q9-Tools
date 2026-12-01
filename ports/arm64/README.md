@@ -63,7 +63,9 @@ requests a superuser system-retained Q$Load reference that survives utility
 exit and is released by Q$UnLoad (the standalone `unlink` command). Ordinary Q$Load references
 remain process-owned. The utility supports execution/data directory loading,
 multiple and quoted filenames, list input, continued errors and path output.
-Sticky attributes and memory colors are explicitly unsupported. The source
+`load -s` requests effective sticky residency for loaded modules. They remain at
+zero links until an additional unlink or idle-group pressure reclaim; `mdir`
+displays signed counts. Memory colors remain unsupported. The source
 bounds-checks assembled paths before copying them.
 
 

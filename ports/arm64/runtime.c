@@ -342,7 +342,7 @@ error_code _os_get_moddir(struct mod_dir *out, u_int32 *size)
         if (count==capacity) return 1;
         struct mod_dir *d=&out[count++]; memset(d,0,sizeof(*d));
         d->md_mptr=(void *)(uintptr_t)m.address; d->md_static=m.data_size; d->md_size=m.size;
-        d->md_link=(u_int16)m.links; d->md_type=(u_int16)m.type; d->md_language=m.language;
+        d->md_link=(int32_t)m.links; d->md_type=(u_int16)m.type; d->md_language=m.language;
         d->md_owner=m.owner; d->md_access=m.access; d->md_attrrev=m.attrrev; d->md_edition=m.edition;
         memcpy(d->md_name,m.name,sizeof(d->md_name));
     }

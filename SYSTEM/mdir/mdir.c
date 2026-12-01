@@ -171,7 +171,7 @@ static void print_module(struct mod_dir *entry, struct options *options)
         if (!k) owner[used++] = '.';
     }
     owner[used] = 0;
-    printf("%016lx %8lu %11s %04x %-4s %04x %5u %4u %s\015",
+    printf("%016lx %8lu %11s %04x %-4s %04x %5u %4d %s\015",
            (unsigned long)entry->md_mptr, (unsigned long)entry->md_size, owner,
            entry->md_access, options->language ? language_word(entry->md_language) : type_word(entry->md_type),
            entry->md_attrrev, entry->md_edition, entry->md_link, entry->md_name);
