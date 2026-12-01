@@ -8,10 +8,10 @@
 * Aufruf:  modplay <datei.mod>       Abbruch mit ^C
 *
 * Ablauf wie auf dem Amiga: die Samples liegen im Klangchip (GF1-DRAM, per
-* SS.DramWr geladen), der 68k fuehrt nur die Muster aus. Je Tick (Timer 1
+* Q9_SS_DRAMWR geladen), der 68k fuehrt nur die Muster aus. Je Tick (Timer 1
 * des GF1, 2,5/BPM s; unter 123 BPM Timer 2) kommt ein Signal; der Player
 * rechnet dann die vier Kanaele und schreibt alle geaenderten GF1-Register
-* mit einem SS.RegBlk-Aufruf. Die Stimmen 0..3 spielen die Kanaele mit
+* mit einem Q9_SS_REGBLK-Aufruf. Die Stimmen 0..3 spielen die Kanaele mit
 * Amiga-Panorama (links, rechts, rechts, links, nicht ganz hart).
 *
 * Effekte: 0 Arpeggio, 1/2 Portamento, 3 Tonportamento, 4 Vibrato, 5/6
@@ -35,17 +35,13 @@
 *****************************************************************************
 
 Edition equ 2
-Typ_Lang set (Prgrm<<8)+Objct
-Attr_Rev set (ReEnt<<8)+0
+Typ_Lang set (Q9_MT_PROGRAM<<8)+Q9_ML_OBJECT
+Attr_Rev set (Q9_MA_REENT<<8)+0
 
  psect modplay,Typ_Lang,Attr_Rev,Edition,4096,Start
 
- use <oskdefs.d>
+ use <media_defs.d>
 
-SS.RegWr equ $101 SetStt: D2.w Stimme*256+Register, D3.w Wert
-SS.RegBlk equ $1100 SetStt: D2.w Eintraege {Stimme,Reg,Wert.w} ab D4.l
-SS.TmrSig equ $1101 SetStt: D2.w Signal je Timer-Interrupt, 0 = aus
-SS.DramWr equ $1103 SetStt: D2.w Bytes ab D4.l nach GF1-Adresse D3.l
 
 TICKSIG equ 200
 NCH equ 4
@@ -127,7 +123,7 @@ Line ds.b 100
 *
 Start:
  lea.l Icpt(pc),a0
- OS9 F$Icpt
+ Q9CALL Q9_SVC_ICPT
  clr.l Count(a6)
  clr.l Done(a6)
  clr.b Stop(a6)
@@ -136,31 +132,31 @@ Start:
  bsr SkipSp
  tst.b (a5) kein Dateiname? (Parameter enden mit 0 oder CR)
  beq Usage
- cmpi.b #C$CR,(a5)
+ cmpi.b #Q9_CHR_CR,(a5)
  beq Usage
  movea.l a5,a0
- moveq.l #Read_,d0
- OS9 I$Open
+ moveq.l #Q9_AM_READ,d0
+ Q9CALL Q9_IO_OPEN
  bcs FileErr
  move.w d0,d3
- move.w #SS_Size,d1
- OS9 I$GetStt
+ move.w #Q9_SS_SIZE,d1
+ Q9CALL Q9_IO_GETSTT
  bcs Error
  move.l d2,d4
  move.l d2,d0
- OS9 F$SRqMem
+ Q9CALL Q9_SVC_SRQMEM
  bcs Error
  move.l a2,FileBuf(a6)
  movea.l a2,a0
  move.w d3,d0
  move.l d4,d1
- OS9 I$Read
+ Q9CALL Q9_IO_READ
  bcs Error
  move.l a2,d0
  add.l d1,d0
  move.l d0,FileEnd(a6)
  move.w d3,d0
- OS9 I$Close
+ Q9CALL Q9_IO_CLOSE
 
  movea.l FileBuf(a6),a2
  move.l FileEnd(a6),d0
@@ -208,8 +204,8 @@ Head30 dbra d2,Head20
 * /gus oeffnen, Samples in den GF1-Speicher laden
 *
  lea.l DevName(pc),a0
- moveq.l #Write_,d0
- OS9 I$Open
+ moveq.l #Q9_AM_WRITE,d0
+ Q9CALL Q9_IO_OPEN
  bcs DevErr
  move.w d0,SndPath(a6)
 
@@ -300,9 +296,9 @@ Init20 clr.b (a0)+
  move.w #125,d0
  bsr SetTempo
  move.w SndPath(a6),d0
- move.w #SS.TmrSig,d1
+ move.w #Q9_SS_TMRSIG,d1
  move.w #TICKSIG,d2
- OS9 I$SetStt
+ Q9CALL Q9_IO_SETSTT
  bcs Error
  bsr Info
 
@@ -318,7 +314,7 @@ Main tst.b Stop(a6)
  cmp.l Done(a6),d0
  bhi.s Main10
  moveq.l #0,d0 bis zum naechsten Signal schlafen
- OS9 F$Sleep
+ Q9CALL Q9_SVC_SLEEP
  bra.s Main
 Main10 addq.l #1,Done(a6)
  bsr DoTick
@@ -328,9 +324,9 @@ Finished lea.l EndMsg(pc),a2
  bra.s Quit
 Stopped lea.l StopMsg(pc),a2
 Quit move.w SndPath(a6),d0 Signal abbestellen, Timer aus
- move.w #SS.TmrSig,d1
+ move.w #Q9_SS_TMRSIG,d1
  moveq.l #0,d2
- OS9 I$SetStt
+ Q9CALL Q9_IO_SETSTT
  move.w #R_TMRCTL,d2
  moveq.l #0,d3
  bsr RegWr
@@ -344,11 +340,11 @@ Quit10 move.w d7,d2
  cmpi.w #NCH,d7
  blo.s Quit10
  move.w SndPath(a6),d0
- OS9 I$Close
+ Q9CALL Q9_IO_CLOSE
  movea.l a2,a0
  bsr Print
  moveq.l #0,d1
- OS9 F$Exit
+ Q9CALL Q9_SVC_EXIT
 
 Usage lea.l UseMsg(pc),a0
  bra.s Fail0
@@ -357,10 +353,10 @@ NotMod lea.l ModMsg(pc),a0
 TooBig lea.l BigMsg(pc),a0
 Fail bsr Print
  moveq.l #1,d1
- OS9 F$Exit
+ Q9CALL Q9_SVC_EXIT
 Fail0 bsr Print
  moveq.l #0,d1
- OS9 F$Exit
+ Q9CALL Q9_SVC_EXIT
 
  pag
 ********************
@@ -410,14 +406,14 @@ ErrNum lea.l ErrMsg(pc),a0
  move.b #$3A,(a1)+ ":"
  move.w d7,d0 Nummer
  bsr Dec3
- move.b #C$CR,(a1)+
+ move.b #Q9_CHR_CR,(a1)+
  moveq.l #2,d0 Fehlerausgabe
  movea.l a7,a0
  moveq.l #ERRLEN,d1
- OS9 I$WritLn
+ Q9CALL Q9_IO_WRITLN
  moveq.l #0,d1
  move.w d7,d1
- OS9 F$Exit
+ Q9CALL Q9_SVC_EXIT
 
 * Dec3: d0.b dreistellig dezimal nach (a1)+
 Dec3 andi.l #$FF,d0
@@ -962,14 +958,14 @@ Entry cmpi.w #MAXBLK,NBlk(a6)
  addq.w #1,NBlk(a6)
 Entry90 rts
 
-* Flush: Block mit einem SS.RegBlk schreiben
+* Flush: Block mit einem Q9_SS_REGBLK schreiben
 Flush move.w NBlk(a6),d2
  beq.s Flush90
  move.w SndPath(a6),d0
- move.w #SS.RegBlk,d1
+ move.w #Q9_SS_REGBLK,d1
  lea.l Blk(a6),a0
  move.l a0,d4
- OS9 I$SetStt
+ Q9CALL Q9_IO_SETSTT
 Flush90 rts
 
  pag
@@ -1001,8 +997,8 @@ SetT20 lsr.w #2,d1 in 320-us-Schritten
 
 * RegWr: GF1-Register d2.w (Stimme*256+Register) = d3.w
 RegWr move.w SndPath(a6),d0
- move.w #SS.RegWr,d1
- OS9 I$SetStt
+ move.w #Q9_SS_REGWR,d1
+ Q9CALL Q9_IO_SETSTT
  rts
 
 * Upload: d5 Bytes ab (a0) nach GF1-Adresse d3, in Stuecken bis 32 KB
@@ -1015,9 +1011,9 @@ Upload10 tst.l d5
  move.l d5,d2
 Upload20 move.l d2,-(a7)
  move.w SndPath(a6),d0
- move.w #SS.DramWr,d1
+ move.w #Q9_SS_DRAMWR,d1
  move.l a0,d4
- OS9 I$SetStt
+ Q9CALL Q9_IO_SETSTT
  move.l (a7)+,d2
  bcs.s Upload95
  adda.l d2,a0
@@ -1060,14 +1056,14 @@ Info20 lea.l DashMsg(pc),a0
  bsr PutNum
  lea.l KbMsg(pc),a0
  bsr PutStr
- move.b #C$CR,(a1)+
+ move.b #Q9_CHR_CR,(a1)+
  lea.l Line(a6),a0
 * faellt durch
 
 * Print: Zeile ab (a0) auf die Standardausgabe
 Print moveq.l #1,d0
  moveq.l #100,d1
- OS9 I$WritLn
+ Q9CALL Q9_IO_WRITLN
  rts
 
 * PutStr: Text (a0), mit 0 beendet, nach (a1)+
@@ -1107,9 +1103,9 @@ SkipSp10 rts
 Icpt cmpi.w #TICKSIG,d1
  bne.s Icpt10
  addq.l #1,Count(a6)
- OS9 F$RTE
+ Q9CALL Q9_SVC_RTE
 Icpt10 move.b #1,Stop(a6)
- OS9 F$RTE
+ Q9CALL Q9_SVC_RTE
 
  pag
 ********************
@@ -1143,11 +1139,11 @@ DashMsg dc.b " - ",0
 PatMsg dc.b " Muster, ",0
 PosMsg dc.b " Positionen, ",0
 KbMsg dc.b " KB Samples",0
-EndMsg dc.b "modplay: Ende",C$CR
-StopMsg dc.b "modplay: abgebrochen",C$CR
-UseMsg dc.b "Aufruf: modplay <datei.mod>",C$CR
-ModMsg dc.b "modplay: keine 4-Kanal-MOD-Datei",C$CR
-BigMsg dc.b "modplay: Samples groesser als 1 MB",C$CR
+EndMsg dc.b "modplay: Ende",Q9_CHR_CR
+StopMsg dc.b "modplay: abgebrochen",Q9_CHR_CR
+UseMsg dc.b "Aufruf: modplay <datei.mod>",Q9_CHR_CR
+ModMsg dc.b "modplay: keine 4-Kanal-MOD-Datei",Q9_CHR_CR
+BigMsg dc.b "modplay: Samples groesser als 1 MB",Q9_CHR_CR
 ErrPre dc.b "modplay: ",0
 CantMsg dc.b "kann ",0
 NotOpMsg dc.b " nicht oeffnen - ",0

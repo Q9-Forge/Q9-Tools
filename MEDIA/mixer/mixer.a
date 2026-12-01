@@ -27,15 +27,13 @@
 *****************************************************************************
 
 Edition equ 2
-Typ_Lang set (Prgrm<<8)+Objct
-Attr_Rev set (ReEnt<<8)+0
+Typ_Lang set (Q9_MT_PROGRAM<<8)+Q9_ML_OBJECT
+Attr_Rev set (Q9_MA_REENT<<8)+0
 
  psect mixer,Typ_Lang,Attr_Rev,Edition,1024,Start
 
- use <oskdefs.d>
+ use <media_defs.d>
 
-SS.RegRd equ $100 GetStt: Register D2.b nach (D4.l)
-SS.RegWr equ $101 SetStt: Register D2.b = D3.b
 
 R_MASTER equ 0
 R_LEFT equ 1
@@ -46,7 +44,7 @@ R_INPUT equ 5
 
  vsect
 Path ds.w 1
-Byte ds.b 1 Ergebnis von SS.RegRd
+Byte ds.b 1 Ergebnis von Q9_SS_REGRD
  ds.b 1
 Line ds.b 120
  ends
@@ -54,15 +52,15 @@ Line ds.b 120
  pag
 Start:
  lea.l DevName(pc),a0
- moveq.l #Updat_,d0
- OS9 I$Open
+ moveq.l #Q9_AM_UPDATE,d0
+ Q9CALL Q9_IO_OPEN
  bcs DevErr
  move.w d0,Path(a6)
 
 Parse bsr SkipSp
  tst.b (a5) fertig? (die Shell beendet die Parameter mit 0 ...
  beq Show
- cmpi.b #C$CR,(a5) ... oder CR)
+ cmpi.b #Q9_CHR_CR,(a5) ... oder CR)
  beq Show
  lea.l KeyVol(pc),a0
  bsr Match
@@ -196,22 +194,22 @@ Show30 tst.w d6
  bne.s Show40
  lea.l NamNone(pc),a0
  bsr PutStr
-Show40 move.b #C$CR,(a1)+
+Show40 move.b #Q9_CHR_CR,(a1)+
  moveq.l #1,d0
  lea.l Line(a6),a0
  moveq.l #120,d1
- OS9 I$WritLn
+ Q9CALL Q9_IO_WRITLN
  move.w Path(a6),d0
- OS9 I$Close
+ Q9CALL Q9_IO_CLOSE
  moveq.l #0,d1
- OS9 F$Exit
+ Q9CALL Q9_SVC_EXIT
 
 Usage moveq.l #2,d0 Fehlerausgabe
  lea.l UseMsg(pc),a0
  move.l #UseLen,d1
- OS9 I$Write
+ Q9CALL Q9_IO_WRITE
  moveq.l #1,d1
- OS9 F$Exit
+ Q9CALL Q9_SVC_EXIT
 
  pag
 ********************
@@ -258,14 +256,14 @@ ErrNum lea.l ErrMsg(pc),a0
  move.b #$3A,(a1)+ ":"
  move.w d7,d0 Nummer
  bsr Dec3
- move.b #C$CR,(a1)+
+ move.b #Q9_CHR_CR,(a1)+
  moveq.l #2,d0 Fehlerausgabe
  movea.l a7,a0
  moveq.l #ERRLEN,d1
- OS9 I$WritLn
+ Q9CALL Q9_IO_WRITLN
  moveq.l #0,d1
  move.w d7,d1
- OS9 F$Exit
+ Q9CALL Q9_SVC_EXIT
 
 * Dec3: d0.b dreistellig dezimal nach (a1)+
 Dec3 andi.l #$FF,d0
@@ -317,17 +315,17 @@ PutSrc10 moveq.l #1,d6
 
 * SetReg: Register d2 = d3.b
 SetReg move.w Path(a6),d0
- move.w #SS.RegWr,d1
- OS9 I$SetStt
+ move.w #Q9_SS_REGWR,d1
+ Q9CALL Q9_IO_SETSTT
  rts
 
 * GetReg: Register d2 nach Byte(a6)
 GetReg movem.l d4/a0,-(a7)
  move.w Path(a6),d0
- move.w #SS.RegRd,d1
+ move.w #Q9_SS_REGRD,d1
  lea.l Byte(a6),a0
  move.l a0,d4
- OS9 I$GetStt
+ Q9CALL Q9_IO_GETSTT
  movem.l (a7)+,d4/a0
  rts
 
@@ -426,7 +424,7 @@ MsgTreb dc.b ", treble ",0
 MsgSrc dc.b ", src ",0
 MsgDb dc.b " dB",0
 UseMsg dc.b "Aufruf: mixer [vol=<dB>] [left=<dB>] [right=<dB>] [bass=<dB>] "
- dc.b "[treble=<dB>] [src=ym+mp3+gus|all|none]",C$CR,C$LF
+ dc.b "[treble=<dB>] [src=ym+mp3+gus|all|none]",Q9_CHR_CR,Q9_CHR_LF
 UseLen equ *-UseMsg
 ErrPre dc.b "mixer: ",0
 CantMsg dc.b "kann ",0

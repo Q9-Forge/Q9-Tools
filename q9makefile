@@ -12,7 +12,7 @@ help:
 	echo "    QMQ                (native build on Q9/68k with CC)"
 	echo "    AXQ / WXQ          (cross-build with external 68k compiler)"
 	echo "  Q9/68k media tools (MEDIA, 68k assembler with qr68k/ql68k):"
-	echo "    AQQ                (needs MWOS_ROOT for oskdefs.d and sys.l)"
+	echo "    AQQ                (definitions in MEDIA/media_defs.d, no library)"
 	echo "  Q9/x86 target tools (SYSTEM, NETWORK):"
 	echo "    AQP / LQP / WQP    (cross-build with QCC on macOS, Linux, Windows)"
 	echo "    PQP                (native build on Q9/x86 with QCC)"

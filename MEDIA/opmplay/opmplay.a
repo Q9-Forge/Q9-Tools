@@ -13,7 +13,7 @@
 * eingehalten; Befehle fuer andere Chips werden uebersprungen.
 *
 * Takt: Timer A des YM2151 laeuft mit 280 Chip-Samples (5,006 ms); der
-* Treiber schickt bei jedem Interrupt ein Signal (SS.TmrSig). Je Signal
+* Treiber schickt bei jedem Interrupt ein Signal (Q9_SS_TMRSIG). Je Signal
 * wachsen die "verfuegbaren" VGM-Samples um 220,77 (gerechnet in
 * Sechzehnteln: 3532). Die Timer-Register $10-$14 gehoeren deshalb dem
 * Player; Schreibzugriffe der Datei darauf werden ausgelassen.
@@ -24,7 +24,7 @@
 * der damaligen X68000-Player.
 *
 * Registerpaare werden gesammelt und vor jeder Wartezeit mit einem einzigen
-* SS.RegBlk-Aufruf an den Treiber gegeben.
+* Q9_SS_REGBLK-Aufruf an den Treiber gegeben.
 *
 * Register im Abspielteil:
 *   a3 = naechster VGM-Befehl, a4 = Dateiende, a1 = Schreibzeiger Paarpuffer
@@ -42,20 +42,18 @@
 *****************************************************************************
 
 Edition equ 3
-Typ_Lang set (Prgrm<<8)+Objct
-Attr_Rev set (ReEnt<<8)+0
+Typ_Lang set (Q9_MT_PROGRAM<<8)+Q9_ML_OBJECT
+Attr_Rev set (Q9_MA_REENT<<8)+0
 
  psect opmplay,Typ_Lang,Attr_Rev,Edition,2048,Start
 
- use <oskdefs.d>
+ use <media_defs.d>
 
-SS.RegBlk equ $1100 SetStt: D2.w Paare ab D4.l
-SS.TmrSig equ $1101 SetStt: D2.w Signal je Timer-Interrupt, 0 = aus
 
 TICKSIG equ 200 Signal je Timer-Interrupt
 TIMERNA equ 744 Timer A: 1024-744 = 280 Chip-Samples = 5,006 ms
 TICK16 equ 3532 VGM-Samples (44,1 kHz) je Timer-Signal, mal 16
-MAXPAIRS equ 256 Paare je SS.RegBlk
+MAXPAIRS equ 256 Paare je Q9_SS_REGBLK
 
  vsect
 SndPath ds.w 1 Pfad zu /snd
@@ -75,40 +73,40 @@ Pairs ds.b MAXPAIRS*2 gesammelte Registerpaare
 *
 Start:
  lea.l Icpt(pc),a0 Signale abfangen
- OS9 F$Icpt
+ Q9CALL Q9_SVC_ICPT
  clr.l Count(a6)
  clr.b Stop(a6)
 
  bsr SkipSp
  tst.b (a5) kein Dateiname? (Parameter enden mit 0 oder CR)
  beq Usage
- cmpi.b #C$CR,(a5) kein Dateiname?
+ cmpi.b #Q9_CHR_CR,(a5) kein Dateiname?
  beq Usage
 
 * Datei ganz einlesen
  movea.l a5,a0
- moveq.l #Read_,d0
- OS9 I$Open
+ moveq.l #Q9_AM_READ,d0
+ Q9CALL Q9_IO_OPEN
  bcs FileErr
  move.w d0,d3 Dateipfad
- move.w #SS_Size,d1
- OS9 I$GetStt d2.l = Dateigroesse
+ move.w #Q9_SS_SIZE,d1
+ Q9CALL Q9_IO_GETSTT d2.l = Dateigroesse
  bcs Error
  move.l d2,d4
  move.l d2,d0
- OS9 F$SRqMem a2 = Speicher
+ Q9CALL Q9_SVC_SRQMEM a2 = Speicher
  bcs Error
  move.l a2,FileBuf(a6)
  movea.l a2,a0
  move.w d3,d0
  move.l d4,d1
- OS9 I$Read
+ Q9CALL Q9_IO_READ
  bcs Error
  move.l a2,d0
  add.l d1,d0
  move.l d0,FileEnd(a6)
  move.w d3,d0
- OS9 I$Close
+ Q9CALL Q9_IO_CLOSE
 
 * Kopf: "Vgm ", YM2151-Takt, Datenbeginn
  movea.l FileBuf(a6),a0
@@ -137,21 +135,21 @@ Head10 movea.l FileEnd(a6),a4
 
 * /snd: Ruhe, Tick-Timer starten, Signal bestellen
  lea.l DevName(pc),a0
- moveq.l #Write_,d0
- OS9 I$Open
+ moveq.l #Q9_AM_WRITE,d0
+ Q9CALL Q9_IO_OPEN
  bcs DevErr
  move.w d0,SndPath(a6)
  lea.l InitTab(pc),a0
  move.l a0,d4
  move.w #InitN,d2
  move.w SndPath(a6),d0
- move.w #SS.RegBlk,d1
- OS9 I$SetStt
+ move.w #Q9_SS_REGBLK,d1
+ Q9CALL Q9_IO_SETSTT
  bcs Error
  move.w SndPath(a6),d0
- move.w #SS.TmrSig,d1
+ move.w #Q9_SS_TMRSIG,d1
  move.w #TICKSIG,d2
- OS9 I$SetStt
+ Q9CALL Q9_IO_SETSTT
  bcs Error
 
  lea.l PlayMsg(pc),a0
@@ -241,7 +239,7 @@ Wait10 tst.l d6 noch im Plus?
  tst.b Stop(a6)
  bne Stopped
  moveq.l #0,d0 bis zum naechsten Signal schlafen
- OS9 F$Sleep
+ Q9CALL Q9_SVC_SLEEP
  bra.s Wait10
 Wait20 add.l d0,d7
  mulu.w #TICK16,d0
@@ -267,29 +265,29 @@ Stopped lea.l StopMsg(pc),a2
  moveq.l #0,d3
 
 Finish move.w SndPath(a6),d0 Signal abbestellen
- move.w #SS.TmrSig,d1
+ move.w #Q9_SS_TMRSIG,d1
  moveq.l #0,d2
- OS9 I$SetStt
+ Q9CALL Q9_IO_SETSTT
  move.w SndPath(a6),d0 alle Kanaele los, Timer aus
- move.w #SS.RegBlk,d1
+ move.w #Q9_SS_REGBLK,d1
  move.w #OffN,d2
  lea.l OffTab(pc),a0
  move.l a0,d4
- OS9 I$SetStt
+ Q9CALL Q9_IO_SETSTT
  move.l d3,d0
  beq.s Finish10
- OS9 F$Sleep
+ Q9CALL Q9_SVC_SLEEP
 Finish10 move.w SndPath(a6),d0
- OS9 I$Close
+ Q9CALL Q9_IO_CLOSE
  movea.l a2,a0
  bsr Print
  moveq.l #0,d1
- OS9 F$Exit
+ Q9CALL Q9_SVC_EXIT
 
 Usage lea.l UseMsg(pc),a0
  bsr Print
  moveq.l #0,d1
- OS9 F$Exit
+ Q9CALL Q9_SVC_EXIT
 
 NotVgm lea.l VgmMsg(pc),a0
  bra.s Fail
@@ -298,7 +296,7 @@ NoOpm lea.l OpmMsg(pc),a0
 BadCmd lea.l CmdMsg(pc),a0
 Fail bsr Print
  moveq.l #1,d1
- OS9 F$Exit
+ Q9CALL Q9_SVC_EXIT
 
  pag
 ********************
@@ -348,14 +346,14 @@ ErrNum lea.l ErrMsg(pc),a0
  move.b #$3A,(a1)+ ":"
  move.w d7,d0 Nummer
  bsr Dec3
- move.b #C$CR,(a1)+
+ move.b #Q9_CHR_CR,(a1)+
  moveq.l #2,d0 Fehlerausgabe
  movea.l a7,a0
  moveq.l #ERRLEN,d1
- OS9 I$WritLn
+ Q9CALL Q9_IO_WRITLN
  moveq.l #0,d1
  move.w d7,d1
- OS9 F$Exit
+ Q9CALL Q9_SVC_EXIT
 
 * Dec3: d0.b dreistellig dezimal nach (a1)+
 Dec3 andi.l #$FF,d0
@@ -377,16 +375,16 @@ Dec3 andi.l #$FF,d0
 * Unterprogramme
 *
 
-* Flush: gesammelte Paare mit einem SS.RegBlk schreiben
+* Flush: gesammelte Paare mit einem Q9_SS_REGBLK schreiben
 Flush tst.w d5
  beq.s Flush90
  movem.l d0-d4/a0,-(a7)
  move.w SndPath(a6),d0
- move.w #SS.RegBlk,d1
+ move.w #Q9_SS_REGBLK,d1
  move.w d5,d2
  lea.l Pairs(a6),a0
  move.l a0,d4
- OS9 I$SetStt
+ Q9CALL Q9_IO_SETSTT
  movem.l (a7)+,d0-d4/a0
  moveq.l #0,d5
  lea.l Pairs(a6),a1
@@ -453,7 +451,7 @@ SkipSp10 rts
 * Print: Zeile ab (a0) auf die Standardausgabe
 Print moveq.l #1,d0
  moveq.l #80,d1
- OS9 I$WritLn
+ Q9CALL Q9_IO_WRITLN
  rts
 
 * PutStr: Zeichenkette (a0), mit 0 beendet, nach (a1)+
@@ -467,9 +465,9 @@ PutStr10 rts
 Icpt cmpi.w #TICKSIG,d1
  bne.s Icpt10
  addq.l #1,Count(a6)
- OS9 F$RTE
+ Q9CALL Q9_SVC_RTE
 Icpt10 move.b #1,Stop(a6)
- OS9 F$RTE
+ Q9CALL Q9_SVC_RTE
 
  pag
 ********************
@@ -491,13 +489,13 @@ OffTab dc.b $08,0,$08,1,$08,2,$08,3,$08,4,$08,5,$08,6,$08,7
 OffEnd
 OffN equ (OffEnd-OffTab)/2
 
-PlayMsg dc.b "opmplay: spielt (Abbruch mit ^C)",C$CR
-EndMsg dc.b "opmplay: Ende",C$CR
-StopMsg dc.b "opmplay: abgebrochen",C$CR
-UseMsg dc.b "Aufruf: opmplay <datei.vgm>",C$CR
-VgmMsg dc.b "opmplay: keine VGM-Datei",C$CR
-OpmMsg dc.b "opmplay: Datei enthaelt keine YM2151-Musik",C$CR
-CmdMsg dc.b "opmplay: unbekannter VGM-Befehl",C$CR
+PlayMsg dc.b "opmplay: spielt (Abbruch mit ^C)",Q9_CHR_CR
+EndMsg dc.b "opmplay: Ende",Q9_CHR_CR
+StopMsg dc.b "opmplay: abgebrochen",Q9_CHR_CR
+UseMsg dc.b "Aufruf: opmplay <datei.vgm>",Q9_CHR_CR
+VgmMsg dc.b "opmplay: keine VGM-Datei",Q9_CHR_CR
+OpmMsg dc.b "opmplay: Datei enthaelt keine YM2151-Musik",Q9_CHR_CR
+CmdMsg dc.b "opmplay: unbekannter VGM-Befehl",Q9_CHR_CR
 ErrPre dc.b "opmplay: ",0
 CantMsg dc.b "kann ",0
 NotOpMsg dc.b " nicht oeffnen - ",0
