@@ -31,8 +31,10 @@ struct options {
     const char *names[16];
 #endif
 };
-// copy of the module directory, filled by _os_get_moddir (at most 256 entries)
+#ifndef __Q9_ARM64__
+// Legacy ports copy the module directory into this buffer.
 static struct mod_dir directory_buffer[256];
+#endif
 
 //-------------------------------------------------------------------------------------------------
 // Function:    type_word
@@ -198,7 +200,6 @@ static void print_module(struct mod_dir *entry, struct options *options)
 static int arm64_main(int argc, char **argv)
 {
     struct options options;
-    u_int32 size = sizeof directory_buffer;
     unsigned int count, i, column = 0, width = 1, columns;
     time_t now; struct tm *current;
     memset(&options, 0, sizeof options); options.type = -1;
@@ -221,10 +222,13 @@ static int arm64_main(int argc, char **argv)
             options.names[options.name_count++] = text;
         }
     }
-    error_code error = _os_get_moddir(directory_buffer, &size);
-    if (error) { fprintf(stderr, "can't get module directory (error " Q9_ERROR_FORMAT ").\015", Q9_ERROR_ARGS(error)); return 1; }
-    count = size / sizeof(directory_buffer[0]);
-    if (count > 256) count = 256;
+    struct mod_dir entry;
+    for(count=0;!q9_module_entry(count,&entry);count++) {
+        if(selected(&entry,&options)) {
+            unsigned int length=(unsigned int)strlen(entry.md_name);
+            if(length>width) width=length;
+        }
+    }
     if (!options.unformatted && !options.extended) {
         now = time((time_t *)0); current = localtime(&now);
         if (current) printf("Module Directory at %02d:%02d:%02d\015", current->tm_hour, current->tm_min, current->tm_sec);
@@ -234,21 +238,15 @@ static int arm64_main(int argc, char **argv)
         printf("%-16s %8s %11s %4s %-4s %4s %5s %4s %s\015", "Addr", "Size", "Owner", "Perm", options.language ? "Lang" : "Type", "Revs", "Ed #", "Lnk", "Module name");
         printf("%-16s %8s %11s %4s %-4s %4s %5s %4s %s\015", "----------------", "--------", "-----------", "----", "----", "----", "-----", "----", "-----------");
     }
-    for (i = 0; i < count; i++) {
-        if (selected(&directory_buffer[i], &options)) {
-            unsigned int length = (unsigned int)strlen(directory_buffer[i].md_name);
-            if (length > width) width = length;
-        }
-    }
     width += 2; columns = 80 / width;
     if (!columns) columns = 1;
     for (i = 0; i < count; i++) {
-        struct mod_dir *entry = &directory_buffer[i];
-        if (!selected(entry, &options)) continue;
-        if (options.extended || options.unformatted) print_module(entry, &options);
+        if(q9_module_entry(i,&entry)) break;
+        if (!selected(&entry, &options)) continue;
+        if (options.extended || options.unformatted) print_module(&entry, &options);
         else {
-            unsigned int length = (unsigned int)strlen(entry->md_name);
-            fputs(entry->md_name, stdout);
+            unsigned int length = (unsigned int)strlen(entry.md_name);
+            fputs(entry.md_name, stdout);
             if (++column == columns) { putchar('\015'); column = 0; }
             else while (length++ < width) putchar(' ');
         }

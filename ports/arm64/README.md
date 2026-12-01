@@ -118,3 +118,8 @@ adapters backed by native F_TIME. Calendar conversion uses Q9's existing
 Gregorian inverse arithmetic and accepts the full unsigned 32-bit OS-9000
 seconds range (1970–2106). localtime currently means UTC; timezone/DST
 configuration is not implemented. date supports the existing -m/-j/-? options.
+
+ARM64 `mdir` streams module entries with `q9_module_entry` and has no 256-entry
+snapshot limit. `_os_get_moddir` still supports caller-provided sized buffers.
+The kernel's module directory expands with available arena memory; module indexes
+and link/group ownership survive entry-table relocation.

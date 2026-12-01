@@ -333,18 +333,24 @@ error_code q9_gblkmp(void *buffer, struct q9_gblkmp_info *info)
     }
     return 0;
 }
+error_code q9_module_entry(u_int32 index, struct mod_dir *out)
+{
+    struct q9a_module m;
+    if(!out) return 225;
+    if(service(Q9A_MODULE,index,(uintptr_t)&m).value) return 221;
+    memset(out,0,sizeof(*out));
+    out->md_mptr=(void *)(uintptr_t)m.address; out->md_static=m.data_size; out->md_size=m.size;
+    out->md_link=(int32_t)m.links; out->md_type=(u_int16)m.type; out->md_language=m.language;
+    out->md_owner=m.owner; out->md_access=m.access; out->md_attrrev=m.attrrev; out->md_edition=m.edition;
+    memcpy(out->md_name,m.name,sizeof(out->md_name)); return 0;
+}
 error_code _os_get_moddir(struct mod_dir *out, u_int32 *size)
 {
     unsigned int count=0, capacity=*size/sizeof(*out);
-    for (;;) {
-        struct q9a_module m;
-        if (service(Q9A_MODULE,count,(uintptr_t)&m).value) break;
-        if (count==capacity) return 1;
-        struct mod_dir *d=&out[count++]; memset(d,0,sizeof(*d));
-        d->md_mptr=(void *)(uintptr_t)m.address; d->md_static=m.data_size; d->md_size=m.size;
-        d->md_link=(int32_t)m.links; d->md_type=(u_int16)m.type; d->md_language=m.language;
-        d->md_owner=m.owner; d->md_access=m.access; d->md_attrrev=m.attrrev; d->md_edition=m.edition;
-        memcpy(d->md_name,m.name,sizeof(d->md_name));
+    struct mod_dir entry;
+    while(!q9_module_entry(count,&entry)) {
+        if(count==capacity) return 1;
+        out[count++]=entry;
     }
     *size=count*sizeof(*out); return 0;
 }

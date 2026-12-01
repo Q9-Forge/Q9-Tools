@@ -18,5 +18,6 @@ error_code q9_unload_resident(const char *);
 error_code q9_load_resident(const char *, u_int32);
 error_code q9_module_open(const char *, uint64_t *, uint64_t *);
 error_code q9_module_read(uint64_t, uint64_t, void *, uint64_t);
+error_code q9_module_entry(u_int32, struct mod_dir *);
 error_code _os_get_moddir(struct mod_dir *, u_int32 *);
 #endif
