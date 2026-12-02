@@ -3,7 +3,7 @@
 //
 // Description: Print the environment variables of the current process.
 // Owner:       afoe / cla
-// Version:     0.12
+// Version:     0.13
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //
@@ -14,13 +14,18 @@
 // 26-08-04| 0.10| Initial version                                                          | cla
 // 26-11-25| 0.11| File and function headers, comments in English                           | cla
 // 26-11-26| 0.12| Reword usage and diagnostic messages                                     | gud
+// 26-12-02| 0.13| _environ from stdlib.h on the 68k target                                 | cla
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
-/* The Q9 C runtime exports the process environment as _environ. */
+/* The process environment is _environ. On the 68k target stdlib.h defines it (it reads the
+   per-process variable through the library); the x86 target still declares it here. */
+#ifdef __Q9_X86__
 extern char **_environ;
+#endif
 
 //-------------------------------------------------------------------------------------------------
 // Function:    main
