@@ -1,0 +1,59 @@
+*--------------------------------------------------------------------------------------------------
+* File:        xiz_q9.a
+*
+* Description: C callable wrapper _xiz_makdir for the service Q$MakDir (create a directory),
+*              used by xiz on the Q9-System, whose C library has no binding for it.
+* Owner:       afoe / ada
+* Version:     0.10
+*
+* This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
+*
+* Edition History
+*---------+-----+--------------------------------------------------------------------------+------
+* Date    | Ver.| Description                                                              | By
+*---------+-----+--------------------------------------------------------------------------+------
+* 26-12-02| 0.10| Initial version                                                          | ada
+*---------+-----+--------------------------------------------------------------------------+------
+
+* Q$MakDir:
+*   in:  a0   = path name
+*        d0.b = access mode
+*        d1.w = attributes of the new directory
+*   out: carry set on error, d1.w = error number
+*
+* 68K C calling convention: 1st integral argument in d0, 2nd in d1, further arguments pushed
+* right to left on the stack. Only d0/d1 (and a7) may be changed by a called function, so a0
+* is saved and restored here.
+*
+* No xdef is needed: a label with a trailing colon inside a psect is global.
+
+Q9_SVC_MAKDIR	equ	$0085		Q$MakDir: create a directory
+Q9_AM_WRITE	equ	2		access mode: write
+XIZ_DIR_ATTR	equ	$3F		owner and public may read, write and search
+
+	psect	xiz_q9,0,0,0,0,0
+
+*--------------------------------------------------------------------------------------------------
+* Function:    _xiz_makdir
+* Description: Create a directory with Q$MakDir.
+*              C prototype: int _xiz_makdir(const char *path)
+* Parameter:   const char *path (d0)                   path name
+* Return:      int (d0)                                0 on success, else the Q9 error number
+*--------------------------------------------------------------------------------------------------
+_xiz_makdir:
+	move.l	a0,-(sp)		save caller's a0
+	movea.l	d0,a0			path name
+	moveq.l	#Q9_AM_WRITE,d0
+	move.w	#XIZ_DIR_ATTR,d1
+	trap	#0
+	dc.w	Q9_SVC_MAKDIR
+	bcc.s	_xiz_makdir_ok
+	moveq.l	#0,d0
+	move.w	d1,d0			carry set: d1.w holds the Q9 error number
+	bra.s	_xiz_makdir_done
+_xiz_makdir_ok:
+	moveq.l	#0,d0			success -> 0
+_xiz_makdir_done:
+	movea.l	(sp)+,a0		restore caller's a0
+	rts
+	ends

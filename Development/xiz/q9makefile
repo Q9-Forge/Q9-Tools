@@ -1,9 +1,15 @@
-# Build xiz (list, test and unpack .xiz help picture archives) with the host compiler.
+# Build xiz (list, test and unpack .xiz help picture archives) for the cross-build hosts
+# (macOS ACA/ACI, Linux LGL, Windows WCW) and for Q9/68k (AQQ/LQQ/WQQ cross, QQQ native).
+# Q9/68k: qcc takes one C file, so xiz.c is compiled with -c, the Q$MakDir binding xiz_q9.a is
+# assembled with qr68k, and ql68k links both with the Q9 start code and qclib.
 [global]
 TOOLCHAIN_FILE = ../../../Q9-QCC/Q9-Make/toolchains/qmake.conf
 PROGRAM = xiz
+APP = xiz
 SOURCE = xiz.c
+ASM = xiz_q9.a
 CFLAGS_XIZ = -std=c11 -O2 -Wall -Wextra -Werror
+STACK = 32K
 
 check-sdk:
 	test -n "$(Q9SDK)" || { echo "Set Q9SDK to the SDK root first" >&2; exit 2; }
@@ -38,3 +44,50 @@ test: $(HOST_OUTPUT_DIR)/$(PROGRAM)
 	tests/run_tests.sh "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
 clean:
 	rm -f "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
+
+[WCW]
+all: windows
+windows: $(HOST_OUTPUT_DIR)/$(PROGRAM).exe
+$(HOST_OUTPUT_DIR)/$(PROGRAM).exe: $(SOURCE) q9makefile
+	if not exist "$(HOST_OUTPUT_DIR)" mkdir "$(HOST_OUTPUT_DIR)"
+	$(HOST_CC) $(HOST_CFLAGS) $(CFLAGS_XIZ) -o "$(HOST_OUTPUT_DIR)/$(PROGRAM).exe" "$(SOURCE)"
+clean:
+	if exist "$(HOST_OUTPUT_DIR)\$(PROGRAM).exe" del "$(HOST_OUTPUT_DIR)\$(PROGRAM).exe"
+
+[AQQ]
+QR68 = $(Q9SDK)/macOS/ARM64/CMDS/qr68k
+QL68 = $(Q9SDK)/macOS/ARM64/CMDS/ql68k
+all: $(TARGET_OUTPUT_DIR)/$(APP)
+$(TARGET_OUTPUT_DIR)/$(APP): $(SOURCE) $(ASM) q9makefile
+	mkdir -p build "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -c -o build/xiz.r $(SOURCE) && $(QR68) -o=build/xiz_q9.r $(ASM) && $(QL68) $(LIBS)/q9_start.r build/xiz.r build/xiz_q9.r -l=$(LIBS)/qclib.l -a -M=$(STACK) -O="$(TARGET_OUTPUT_DIR)/$(APP)"
+clean:
+	rm -f build/xiz.r build/xiz_q9.r "$(TARGET_OUTPUT_DIR)/$(APP)"
+
+[LQQ]
+QR68 = $(Q9SDK)/Linux/CMDS/qr68k
+QL68 = $(Q9SDK)/Linux/CMDS/ql68k
+all: $(TARGET_OUTPUT_DIR)/$(APP)
+$(TARGET_OUTPUT_DIR)/$(APP): $(SOURCE) $(ASM) q9makefile
+	mkdir -p build "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -c -o build/xiz.r $(SOURCE) && $(QR68) -o=build/xiz_q9.r $(ASM) && $(QL68) $(LIBS)/q9_start.r build/xiz.r build/xiz_q9.r -l=$(LIBS)/qclib.l -a -M=$(STACK) -O="$(TARGET_OUTPUT_DIR)/$(APP)"
+clean:
+	rm -f build/xiz.r build/xiz_q9.r "$(TARGET_OUTPUT_DIR)/$(APP)"
+
+[WQQ]
+QR68 = $(Q9SDK)\Windows\CMDS\qr68k.exe
+QL68 = $(Q9SDK)\Windows\CMDS\ql68k.exe
+all: $(TARGET_OUTPUT_DIR)/$(APP)
+$(TARGET_OUTPUT_DIR)/$(APP): $(SOURCE) $(ASM) q9makefile
+	mkdir -p build "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -c -o build/xiz.r $(SOURCE) && $(QR68) -o=build/xiz_q9.r $(ASM) && $(QL68) $(LIBS)/q9_start.r build/xiz.r build/xiz_q9.r -l=$(LIBS)/qclib.l -a -M=$(STACK) -O="$(TARGET_OUTPUT_DIR)/$(APP)"
+clean:
+	rm -f build/xiz.r build/xiz_q9.r "$(TARGET_OUTPUT_DIR)/$(APP)"
+
+[QQQ]
+QR68 = qr68k
+QL68 = ql68k
+all: $(TARGET_OUTPUT_DIR)/$(APP)
+$(TARGET_OUTPUT_DIR)/$(APP): $(SOURCE) $(ASM)
+	$(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -c -o xiz.r $(SOURCE)
+	$(QR68) -o=xiz_q9.r $(ASM)
+	$(QL68) $(LIBS)/q9_start.r xiz.r xiz_q9.r -l=$(LIBS)/qclib.l -a -M=$(STACK) -O=$(TARGET_OUTPUT_DIR)/$(APP)
+clean:
+	del xiz.r xiz_q9.r $(TARGET_OUTPUT_DIR)/$(APP)

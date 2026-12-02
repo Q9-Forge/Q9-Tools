@@ -7,6 +7,7 @@
 !SYSTEM/mfree/q9_gblkmp.a
 !SYSTEM/qid/qid_cpymem.a
 !MEDIA/*/*.a
+!Development/*/*.a
 *.r
 *.mod
 *.tmp
