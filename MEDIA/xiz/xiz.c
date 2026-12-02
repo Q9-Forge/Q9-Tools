@@ -70,9 +70,9 @@
 #define XIZ_PATH_MAX        1024u       // longest output path built
 
 // LZW data (compress format)
-#define LZW_MAGIC0          0x1Fu       // first byte of LZW data
-#define LZW_MAGIC1          0x9Du       // second byte of LZW data
-#define LZW_HDR_SIZE        3u          // magic and flag byte
+#define LZW_SIG0          0x1Fu       // first byte of LZW data
+#define LZW_SIG1          0x9Du       // second byte of LZW data
+#define LZW_HDR_SIZE        3u          // signature and flag byte
 #define LZW_FLAG_BLOCK      0x80u       // flag: block mode, code LZW_CLEAR empties the table
 #define LZW_FLAG_BITS       0x1Fu       // flag: mask of the largest code width
 #define LZW_INIT_BITS       9u          // code width at the start and after LZW_CLEAR
@@ -83,8 +83,8 @@
 #define LZW_FIRST           257u        // block mode: first free table entry
 
 // gzip and deflate data
-#define GZ_MAGIC0           0x1Fu       // first byte of gzip data
-#define GZ_MAGIC1           0x8Bu       // second byte of gzip data
+#define GZ_SIG0           0x1Fu       // first byte of gzip data
+#define GZ_SIG1           0x8Bu       // second byte of gzip data
 #define GZ_CM_DEFLATE       8u          // compression method deflate
 #define GZ_OFS_CM           2u          // header offset: compression method
 #define GZ_OFS_FLAGS        3u          // header offset: flags
@@ -425,10 +425,10 @@ static const char *method_name(const xiz_archive *ar, const xiz_entry *e)
 {
     const uint8_t *src = ar->data + e->offset;
 
-    if (e->packed >= 2u && src[0] == LZW_MAGIC0 && src[1] == LZW_MAGIC1) {
+    if (e->packed >= 2u && src[0] == LZW_SIG0 && src[1] == LZW_SIG1) {
         return "lzw";
     }
-    if (e->packed >= 2u && src[0] == GZ_MAGIC0 && src[1] == GZ_MAGIC1) {
+    if (e->packed >= 2u && src[0] == GZ_SIG0 && src[1] == GZ_SIG1) {
         return "deflate";
     }
     if (e->packed == e->size) {
