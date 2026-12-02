@@ -7,7 +7,7 @@
 !SYSTEM/mfree/q9_gblkmp.a
 !SYSTEM/qid/qid_cpymem.a
 !MEDIA/*/*.a
-!Development/*/*.a
+!DEVELOPMENT/*/*.a
 *.r
 *.mod
 *.tmp
@@ -21,8 +21,8 @@ PROJECT.md
 /SYSTEM/bash_v1.12.10/
 /docs/FEHLENDE_TOOLS.md
 /docs/HERKUNFT_PRUEFUNG.md
-/LANGUAGE/iso2kr/x.c
-/LANGUAGE/iso2kr/x.cc
+/DEVELOPMENT/iso2kr/x.c
+/DEVELOPMENT/iso2kr/x.cc
 
 # Build outputs inside the tool directories. The build copies the finished
 # modules to $(TARGET_OUTPUT_DIR) (CMDS in the SDK); these are intermediates.
@@ -98,8 +98,8 @@ PROJECT.md
 /SYSTEM/iniz/iniz
 /NETWORK/intent/Qintent
 /NETWORK/intent/intent
-/LANGUAGE/iso2kr/iso2kr
-/LANGUAGE/iso2kr/iso2kr.old
+/DEVELOPMENT/iso2kr/iso2kr
+/DEVELOPMENT/iso2kr/iso2kr.old
 /SYSTEM/link/Qlink
 /SYSTEM/link/link
 /SYSTEM/list/Qlist

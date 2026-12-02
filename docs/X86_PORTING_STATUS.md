@@ -13,7 +13,7 @@ sh tools/build_x86_objects.sh
 sh tools/build_x86_objects.sh --only SYSTEM/ident
 ```
 
-The builder covers 82 C translation units in `SYSTEM`, `NETWORK` and `LANGUAGE`,
+The builder covers 82 C translation units in `SYSTEM`, `NETWORK` and `DEVELOPMENT` (`iso2kr`, `kr2iso`),
 including `mbr`, `iso2kr` and `kr2iso`. Every translation unit has a distinct
 output, including the RPC client/server pairs. Example and scratch C files are
 not command targets.

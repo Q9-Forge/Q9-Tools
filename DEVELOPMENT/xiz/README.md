@@ -68,7 +68,7 @@ folder record to the root. Packing methods, recognised by the first bytes:
 | QQQ | Q9/68k, built on the Q9 | module `$(TARGET_OUTPUT_DIR)/xiz` |
 
 ```sh
-cd Development/xiz
+cd DEVELOPMENT/xiz
 qmake -P ACA all      # macOS
 qmake -P ACA test     # tests/run_tests.sh with the built xiz
 qmake -P AQQ all      # Q9/68k module

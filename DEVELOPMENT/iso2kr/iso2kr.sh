@@ -1,8 +1,22 @@
 #!/bin/bash
-# Format C source with clang-format. Without an output path, write to stdout.
+#--------------------------------------------------------------------------------------------------
+# File:        iso2kr.sh
+# Description: Apply the local clang-format profile to a C source file.
+#              Write to standard output unless an output file is specified.
+#
+# This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
+#
+# Edition History
+# Date    | Description
+# 26-11-30| Document the script and its usage function.
+#--------------------------------------------------------------------------------------------------
 
 set -e
 
+# Function:    usage
+# Description: Print the accepted command-line syntax.
+# Parameter:   none
+# Return:      Status of the help output command.
 usage() {
     echo "Usage: $(basename "$0") <input.c> [<output.c> | -o <output.c>]"
 }

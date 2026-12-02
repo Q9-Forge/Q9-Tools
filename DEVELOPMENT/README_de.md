@@ -1,4 +1,4 @@
-# Development
+# DEVELOPMENT
 
 Werkzeuge, die nicht nur für das Q9-System gedacht sind, sondern auch für die
 Cross-Build-Systeme: Jedes Werkzeug hier baut für die Host-Profile (macOS,
@@ -10,6 +10,8 @@ Englische Fassung: [README.md](README.md)
 | Werkzeug | Zweck                                                     | Profile |
 |----------|-----------------------------------------------------------|---------|
 | `xiz`    | Hilfe-Bildarchive (`.xiz`) auflisten, prüfen, entpacken   | ACA, ACI, LGL, WCW; AQQ, LQQ, WQQ, QQQ |
+| `iso2kr` | ISO-C nach K&R-C umwandeln (Host-Quelltextkonverter)      | ACA, ACI, ICI, LGL, RGR, R32, WCW |
+| `kr2iso` | K&R-C nach ISO-C umwandeln (Host-Quelltextkonverter)      | ACA, ACI, ICI, LGL, RGR, R32, WCW |
 
 Gebaut wird aus diesem Verzeichnis mit `qmake -P <profil> all`, z. B.
 `qmake -P ACA all` für macOS oder `qmake -P AQQ all` für Q9/68k.

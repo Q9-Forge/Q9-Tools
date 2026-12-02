@@ -3,7 +3,7 @@
 //
 // Description: Copy the contents of files to standard output.
 // Owner:       afoe / cla
-// Version:     0.12
+// Version:     0.13
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //
@@ -14,6 +14,7 @@
 // 26-08-04| 0.10| Initial version                                                          | cla
 // 26-11-25| 0.11| File and function headers, comments in English                           | cla
 // 26-11-26| 0.12| Reword usage and diagnostic messages                                     | gud
+// 26-11-30| 0.13| Document the current handling of -x                                     | codex
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <stdio.h>
@@ -31,7 +32,7 @@ static void usage(void)
     fputs("Purpose:  write file contents to standard output\015", stdout);
     fputs("     -z=<path> read file names from <path>\015", stdout);
     fputs("     -z        read file names from standard input\015", stdout);
-    fputs("     -x        open path in the execution directory\015", stdout);
+    fputs("     -x        accepted for compatibility; paths are opened as given\015", stdout);
 }
 
 //-------------------------------------------------------------------------------------------------

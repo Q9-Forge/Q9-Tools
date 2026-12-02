@@ -19,7 +19,7 @@
 """Inventory all tool directories, build private ROFs and diagnose linking.
 
 A linked-prototype is a QCC diagnostic container, not a final Q9/x86 executable.
-Examples and scratch files in LANGUAGE/iso2kr/ are not program targets.
+Examples and scratch files in DEVELOPMENT/iso2kr/ are not program targets.
 """
 import argparse
 import csv
@@ -34,13 +34,22 @@ OUT = ROOT / "out/x86-objects"
 QLX = QCC_ROOT / "Q9-BACKEND-x86/q9-qlx86/build/qlx86"
 CLIB = QCC_ROOT / "Q9-BACKEND-x86/q9-qclib/build/qclib-q9x86-candidate.r"
 
-AREAS = ("SYSTEM", "NETWORK", "LANGUAGE")
+AREAS = ("SYSTEM", "NETWORK", "DEVELOPMENT")
 HOST_TOOLS = {"iso2kr", "kr2iso"}
+
+#--------------------------------------------------------------------------------------------------
+# Function:    area_of
+# Description: Name of the top-level area a tool directory belongs to.
+# Parameter:   directory                               Path of the tool directory
+# Return:      str                                     area name, e.g. SYSTEM
+#--------------------------------------------------------------------------------------------------
+def area_of(directory):
+    return directory.parent.name
 
 #--------------------------------------------------------------------------------------------------
 # Function:    sources
 # Description: Yield (directory, source) for every tool directory below SYSTEM, NETWORK
-#              and LANGUAGE; source is None if a directory has no C source. Host tools
+#              and DEVELOPMENT; source is None if a directory has no C source. Host tools
 #              only build their main file.
 # Parameter:   void                                    no parameter
 # Return:      generator                               (Path, Path or None) tuples
@@ -49,6 +58,8 @@ def sources():
     for directory in sorted(d for area in AREAS for d in (ROOT / area).iterdir()):
         if not directory.is_dir() or directory.name.startswith("."):
             continue
+        if area_of(directory) == "DEVELOPMENT" and directory.name not in HOST_TOOLS:
+            continue  # other DEVELOPMENT tools (xiz) are not part of the x86 build
         if directory.name in HOST_TOOLS:
             main = directory / (directory.name + ".c")
             found = [main] if main.is_file() else []

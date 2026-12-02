@@ -70,7 +70,7 @@ Ordnereintrag in die Wurzel. Packverfahren, erkannt an den ersten Bytes:
 | QQQ | Q9/68k, gebaut auf dem Q9 | Modul `$(TARGET_OUTPUT_DIR)/xiz` |
 
 ```sh
-cd Development/xiz
+cd DEVELOPMENT/xiz
 qmake -P ACA all      # macOS
 qmake -P ACA test     # tests/run_tests.sh mit dem gebauten xiz
 qmake -P AQQ all      # Q9/68k-Modul
