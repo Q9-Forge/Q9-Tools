@@ -4,7 +4,7 @@
 // Description: Suspend the process for a number of ticks or seconds, or until a signal
 //              arrives (count 0).
 // Owner:       afoe / cla
-// Version:     0.12
+// Version:     0.13
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //
@@ -15,6 +15,7 @@
 // 26-08-04| 0.10| Initial version                                                          | cla
 // 26-11-25| 0.11| File and function headers, comments in English                           | cla
 // 26-11-26| 0.12| Reword usage and diagnostic messages                                     | gud
+// 26-12-02| 0.13| _os9_sleep as declared in signal.h                                       | cla
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <stdio.h>
@@ -84,7 +85,7 @@ int main(int argc, char **argv)
     /* Both Q9 targets accept high-bit 1/256-second units.
      * A fixed 60-Hz assumption gives the wrong duration on other clocks. */
     ticks = seconds_mode ? (0x80000000U | count * 256U) : count;
-    if (_os_sleep(&ticks) != 0) {
+    if (_os9_sleep(&ticks) != 0) {
         fputs("sleep interrupted\015", stderr);
         return 1;
     }
