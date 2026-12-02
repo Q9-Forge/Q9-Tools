@@ -43,7 +43,7 @@ drivers are defined in `MEDIA/media_defs.d` (`Q9CALL`, `Q9_SVC_*`, `Q9_IO_*`,
 ## Building
 
 The sources are assembled with `qr68k` and linked with `ql68k`, both from the
-QCC chain in the Q9SDK (`$Q9SDK/macOS/ARM64/CMDS`).
+QCC chain in the Q9SDK (`$Q9SDK/DEVTOOLS/MACOS_ARM64/BIN`).
 
 ```sh
 cd MEDIA
