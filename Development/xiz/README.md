@@ -59,7 +59,7 @@ folder record to the root. Packing methods, recognised by the first bytes:
 ## Building and tests
 
 ```sh
-cd MEDIA/xiz
+cd Development/xiz
 qmake -P ACA all      # also ACI, LGL
 qmake -P ACA test     # tests/run_tests.sh
 ```

@@ -15,9 +15,8 @@ German version: [MEDIA_TOOLS_de.md](MEDIA_TOOLS_de.md)
 | `opmplay` | play VGM files on the YM2151               | `/snd` | `ym2151`  | 4       |
 | `mixer`   | volume, tone and source selection          | `/mix` | `lmc1992` | 3       |
 
-Image: the host tool `xiz` lists, tests and unpacks help picture archives
-(`.xiz`, pictures for `.hlp` help texts); see [`MEDIA/xiz/README.md`](../MEDIA/xiz/README.md).
-Video: no tools yet.
+Image and video: no tools yet. The archive tool `xiz` for help pictures
+(`.xiz`) lives in [`Development/xiz`](../Development/xiz/README.md).
 
 The programs are 68k assembler and run on the Q9-System for 68k. They moved
 here from Q9-Port on 2026-11-29. Since then they print their errors on the

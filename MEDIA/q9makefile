@@ -1,26 +1,9 @@
 # Q9 media tools: sound, image and video.
 # The sound players are hand-written 68k assembler for Q9/68k and are built
 # with the QCC chain's assembler and linker (qr68k, ql68k); so far only the
-# AQQ configuration is defined and verified. xiz is a host tool in C.
+# AQQ configuration is defined and verified.
 [global]
 TOOLCHAIN_FILE = ../../Q9-QCC/Q9-Make/toolchains/qmake.conf
-
-[ACA]
-SUBDIRS = xiz
-all: macCla
-macCla:
-clean:
-
-[ACI]
-SUBDIRS = xiz
-all: macX64
-macX64:
-clean:
-
-[LGL]
-SUBDIRS = xiz
-all:
-clean:
 
 [AQQ]
 SUBDIRS = mixer modplay mp3play opmplay

@@ -62,7 +62,7 @@ Ordnereintrag in die Wurzel. Packverfahren, erkannt an den ersten Bytes:
 ## Bauen und Tests
 
 ```sh
-cd MEDIA/xiz
+cd Development/xiz
 qmake -P ACA all      # ebenso ACI, LGL
 qmake -P ACA test     # tests/run_tests.sh
 ```
