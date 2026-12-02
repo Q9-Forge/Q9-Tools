@@ -3,7 +3,8 @@
 Lists, tests and unpacks help picture archives (`.xiz`). Such an archive sits
 next to the help texts (`.hlp`) of a program and holds the pictures they refer
 to (`|BITMAP:name.bmp|`), usually one folder per language (`DE/`, `EN/`).
-xiz is a host tool (macOS, Linux) written in C11 without external libraries.
+xiz runs on the cross-build hosts (macOS, Linux, Windows) and on the Q9-System
+(68k); it is written in C11 without external libraries.
 
 German version: [README_de.md](README_de.md)
 
@@ -56,16 +57,41 @@ folder record to the root. Packing methods, recognised by the first bytes:
 - **deflate** – gzip format (`1F 8B`) with CRC-32 and size at the end.
 - **stored** – neither, packed size equal to unpacked size.
 
-## Building and tests
+## Building
+
+| Profile | Platform | Result |
+|---------|----------|--------|
+| ACA, ACI | macOS arm64, x86_64 | `$(HOST_OUTPUT_DIR)/xiz` |
+| LGL | Linux | `$(HOST_OUTPUT_DIR)/xiz` |
+| WCW | Windows | `$(HOST_OUTPUT_DIR)/xiz.exe` |
+| AQQ, LQQ, WQQ | Q9/68k, built on macOS, Linux, Windows | module `$(TARGET_OUTPUT_DIR)/xiz` |
+| QQQ | Q9/68k, built on the Q9 | module `$(TARGET_OUTPUT_DIR)/xiz` |
 
 ```sh
 cd Development/xiz
-qmake -P ACA all      # also ACI, LGL
-qmake -P ACA test     # tests/run_tests.sh
+qmake -P ACA all      # macOS
+qmake -P ACA test     # tests/run_tests.sh with the built xiz
+qmake -P AQQ all      # Q9/68k module
 ```
+
+For Q9/68k, qcc takes one C file, so the build compiles `xiz.c` with `-c`,
+assembles `xiz_q9.a` (binding for `Q$MakDir`, which the Q9 C library does not
+offer) with `qr68k` and links both with `q9_start.r` and `qclib.l` (stack
+32 KB). It needs a qcc that accepts `-I` (current Q9-QCC).
+
+On the Q9-System the C library has no `errno`, so error messages there say
+"file system error" instead of the exact reason; unpacked files may be read
+and written by their owner.
+
+## Tests
 
 `tests/run_tests.sh [<xiz>]` builds archives from generated data (LZW with 16
 bits and table clears, LZW with flag byte 0 and 13 bits, deflate with fixed,
 dynamic and stored blocks, unpacked entries, folders) and checks listing,
 testing, unpacking, overwrite protection, a wrong checksum, an unsafe name, a
 cut archive and a wrong call. It needs `cc`, `python3` and `compress`.
+
+Checked so far: ACA (all tests) and the AQQ module on the Q9 emulator (list,
+test and unpack of LZW and deflate archives, folders created with `Q$MakDir`,
+overwrite protection; the unpacked files are identical to those from the
+host). ACI, LGL, WCW, LQQ, WQQ and QQQ are not tested yet.

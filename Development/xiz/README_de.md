@@ -3,8 +3,8 @@
 Listet, prüft und entpackt Hilfe-Bildarchive (`.xiz`). Ein solches Archiv liegt
 neben den Hilfetexten (`.hlp`) eines Programms und enthält die Bilder, auf die
 sie verweisen (`|BITMAP:name.bmp|`), meist mit einem Ordner je Sprache (`DE/`,
-`EN/`). xiz ist ein Werkzeug für den Wirt (macOS, Linux), geschrieben in C11
-ohne fremde Bibliotheken.
+`EN/`). xiz läuft auf den Cross-Build-Rechnern (macOS, Linux, Windows) und auf
+dem Q9-System (68k); geschrieben ist es in C11 ohne fremde Bibliotheken.
 
 Englische Fassung: [README.md](README.md)
 
@@ -59,13 +59,34 @@ Ordnereintrag in die Wurzel. Packverfahren, erkannt an den ersten Bytes:
 - **deflate** – gzip-Format (`1F 8B`) mit CRC-32 und Größe am Ende.
 - **stored** – weder noch, gepackte gleich entpackte Größe.
 
-## Bauen und Tests
+## Bauen
+
+| Profil | Plattform | Ergebnis |
+|--------|-----------|----------|
+| ACA, ACI | macOS arm64, x86_64 | `$(HOST_OUTPUT_DIR)/xiz` |
+| LGL | Linux | `$(HOST_OUTPUT_DIR)/xiz` |
+| WCW | Windows | `$(HOST_OUTPUT_DIR)/xiz.exe` |
+| AQQ, LQQ, WQQ | Q9/68k, gebaut auf macOS, Linux, Windows | Modul `$(TARGET_OUTPUT_DIR)/xiz` |
+| QQQ | Q9/68k, gebaut auf dem Q9 | Modul `$(TARGET_OUTPUT_DIR)/xiz` |
 
 ```sh
 cd Development/xiz
-qmake -P ACA all      # ebenso ACI, LGL
-qmake -P ACA test     # tests/run_tests.sh
+qmake -P ACA all      # macOS
+qmake -P ACA test     # tests/run_tests.sh mit dem gebauten xiz
+qmake -P AQQ all      # Q9/68k-Modul
 ```
+
+Für Q9/68k nimmt qcc nur eine C-Datei. Der Bau übersetzt deshalb `xiz.c` mit
+`-c`, assembliert `xiz_q9.a` (Anbindung von `Q$MakDir`, die die
+Q9-C-Bibliothek nicht bietet) mit `qr68k` und bindet beides mit `q9_start.r`
+und `qclib.l` (Stack 32 KB). Nötig ist ein qcc, das `-I` kennt (aktuelles
+Q9-QCC).
+
+Auf dem Q9-System hat die C-Bibliothek kein `errno`; Fehlermeldungen nennen dort
+„file system error“ statt des genauen Grundes. Ausgepackte Dateien darf ihr
+Eigentümer lesen und schreiben.
+
+## Tests
 
 `tests/run_tests.sh [<xiz>]` baut Archive aus erzeugten Daten (LZW mit 16 Bit
 und Tabellenrücksetzungen, LZW mit Flag-Byte 0 und 13 Bit, Deflate mit festen,
@@ -73,3 +94,8 @@ dynamischen und ungepackten Blöcken, ungepackte Einträge, Ordner) und prüft
 Auflisten, Prüfen, Entpacken, Überschreibschutz, eine falsche Prüfsumme, einen
 unsicheren Namen, ein abgeschnittenes Archiv und einen falschen Aufruf. Es
 braucht `cc`, `python3` und `compress`.
+
+Bisher geprüft: ACA (alle Tests) und das AQQ-Modul im Q9-Emulator (Auflisten,
+Prüfen und Entpacken von LZW- und Deflate-Archiven, Ordner über `Q$MakDir`,
+Überschreibschutz; die ausgepackten Dateien sind identisch mit denen vom Wirt).
+ACI, LGL, WCW, LQQ, WQQ und QQQ sind noch nicht getestet.
