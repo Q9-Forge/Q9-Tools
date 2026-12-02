@@ -16,7 +16,8 @@ Englische Fassung: [MEDIA_TOOLS.md](MEDIA_TOOLS.md)
 | `opmplay` | VGM-Dateien für den YM2151 abspielen       | `/snd` | `ym2151`  | 4       |
 | `mixer`   | Lautstärke, Klang und Quellen einstellen   | `/mix` | `lmc1992` | 3       |
 
-Bild und Film: noch keine Werkzeuge.
+Bild und Film: noch keine Werkzeuge. Das Archivwerkzeug `xiz` für
+Hilfe-Bilder (`.xiz`) liegt in [`Development/xiz`](../Development/xiz/README_de.md).
 
 Die Programme sind 68k-Assembler und laufen auf dem Q9-System für 68k. Sie
 kamen am 2026-11-29 aus Q9-Port hierher. Seitdem melden sie Fehler selbst auf
