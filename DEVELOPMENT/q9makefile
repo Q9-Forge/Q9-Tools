@@ -31,7 +31,7 @@ SUBDIRS = iso2kr kr2iso
 all:
 clean:
 
-[R32]
+[HGH]
 SUBDIRS = iso2kr kr2iso
 all:
 clean:

@@ -10,8 +10,8 @@ Englische Fassung: [README.md](README.md)
 | Werkzeug | Zweck                                                     | Profile |
 |----------|-----------------------------------------------------------|---------|
 | `xiz`    | Hilfe-Bildarchive (`.xiz`) auflisten, prüfen, entpacken   | ACA, ACI, LGL, WCW; AQQ, LQQ, WQQ, QQQ |
-| `iso2kr` | ISO-C nach K&R-C umwandeln (Host-Quelltextkonverter)      | ACA, ACI, ICI, LGL, RGR, R32, WCW |
-| `kr2iso` | K&R-C nach ISO-C umwandeln (Host-Quelltextkonverter)      | ACA, ACI, ICI, LGL, RGR, R32, WCW |
+| `iso2kr` | ISO-C nach K&R-C umwandeln (Host-Quelltextkonverter)      | ACA, ACI, ICI, LGL, RGR, HGH, WCW |
+| `kr2iso` | K&R-C nach ISO-C umwandeln (Host-Quelltextkonverter)      | ACA, ACI, ICI, LGL, RGR, HGH, WCW |
 
 Gebaut wird aus diesem Verzeichnis mit `qmake -P <profil> all`, z. B.
 `qmake -P ACA all` für macOS oder `qmake -P AQQ all` für Q9/68k.
