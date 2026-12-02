@@ -1,0 +1,40 @@
+# Build xiz (list, test and unpack .xiz help picture archives) with the host compiler.
+[global]
+TOOLCHAIN_FILE = ../../../Q9-QCC/Q9-Make/toolchains/qmake.conf
+PROGRAM = xiz
+SOURCE = xiz.c
+CFLAGS_XIZ = -std=c11 -O2 -Wall -Wextra -Werror
+
+check-sdk:
+	test -n "$(Q9SDK)" || { echo "Set Q9SDK to the SDK root first" >&2; exit 2; }
+	test -d "$(Q9SDK)" || { echo "Q9SDK directory does not exist: $(Q9SDK)" >&2; exit 2; }
+
+[ACA]
+all: macCla
+macCla: $(HOST_OUTPUT_DIR)/$(PROGRAM)
+$(HOST_OUTPUT_DIR)/$(PROGRAM): check-sdk $(SOURCE) q9makefile
+	mkdir -p "$(HOST_OUTPUT_DIR)" && $(HOST_CC) $(HOST_CFLAGS) $(CFLAGS_XIZ) -o "$(HOST_OUTPUT_DIR)/$(PROGRAM)" "$(SOURCE)"
+test: $(HOST_OUTPUT_DIR)/$(PROGRAM)
+	tests/run_tests.sh "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
+clean:
+	rm -f "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
+
+[ACI]
+all: macX64
+macX64: $(HOST_OUTPUT_DIR)/$(PROGRAM)
+$(HOST_OUTPUT_DIR)/$(PROGRAM): check-sdk $(SOURCE) q9makefile
+	mkdir -p "$(HOST_OUTPUT_DIR)" && $(HOST_CC) $(HOST_CFLAGS) $(CFLAGS_XIZ) -o "$(HOST_OUTPUT_DIR)/$(PROGRAM)" "$(SOURCE)"
+test: $(HOST_OUTPUT_DIR)/$(PROGRAM)
+	tests/run_tests.sh "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
+clean:
+	rm -f "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
+
+[LGL]
+all: linux
+linux: $(HOST_OUTPUT_DIR)/$(PROGRAM)
+$(HOST_OUTPUT_DIR)/$(PROGRAM): check-sdk $(SOURCE) q9makefile
+	mkdir -p "$(HOST_OUTPUT_DIR)" && $(HOST_CC) $(HOST_CFLAGS) $(CFLAGS_XIZ) -o "$(HOST_OUTPUT_DIR)/$(PROGRAM)" "$(SOURCE)"
+test: $(HOST_OUTPUT_DIR)/$(PROGRAM)
+	tests/run_tests.sh "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
+clean:
+	rm -f "$(HOST_OUTPUT_DIR)/$(PROGRAM)"

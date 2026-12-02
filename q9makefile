@@ -4,8 +4,8 @@ TOOLCHAIN_FILE = ../Q9-QCC/Q9-Make/toolchains/qmake.conf
 
 help:
 	echo "\nqmake: Q9-Tools - host utilities and Q9 system/network tools"
-	echo "  Host tools (LANGUAGE: iso2kr, kr2iso):"
-	echo "    ACA / ACI / LGL / WCW"
+	echo "  Host tools (LANGUAGE: iso2kr, kr2iso; MEDIA: xiz):"
+	echo "    ACA / ACI / LGL / WCW  (xiz: ACA / ACI / LGL)"
 	echo "  Q9/68k target tools (SYSTEM, NETWORK):"
 	echo "    AQQ / LQQ / WQQ    (cross-build with QCC on macOS, Linux, Windows)"
 	echo "    QQQ                (native build on Q9/68k with QCC)"
@@ -19,19 +19,19 @@ help:
 	echo "  Targets: all, clean\n"
 
 [ACA]
-SUBDIRS = LANGUAGE
+SUBDIRS = LANGUAGE MEDIA
 all: macCla
 macCla:
 clean:
 
 [ACI]
-SUBDIRS = LANGUAGE
+SUBDIRS = LANGUAGE MEDIA
 all: macX64
 macX64:
 clean:
 
 [LGL]
-SUBDIRS = LANGUAGE
+SUBDIRS = LANGUAGE MEDIA
 all:
 clean:
 
