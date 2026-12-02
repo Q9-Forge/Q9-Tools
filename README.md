@@ -9,7 +9,7 @@ The tools are grouped by purpose:
 - `NETWORK/` — network utilities and services (`ping`, `telnet`, `rpcinfo`, ...)
 - `LANGUAGE/` — host-side source converters (`iso2kr`, `kr2iso`)
 - `MEDIA/` — sound, image and video tools (`mp3play`, `modplay`, `opmplay`,
-  `mixer`); see [`docs/MEDIA_TOOLS.md`](docs/MEDIA_TOOLS.md)
+  `mixer`, host tool `xiz`); see [`docs/MEDIA_TOOLS.md`](docs/MEDIA_TOOLS.md)
 
 Each tool has its own directory inside its group, for example `SYSTEM/dir/`,
 holding its source, its `Makefile`, its `q9makefile` and, where present, a
