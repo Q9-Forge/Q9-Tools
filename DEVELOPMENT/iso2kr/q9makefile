@@ -46,7 +46,7 @@ $(HOST_OUTPUT_DIR)/$(PROGRAM): check-sdk $(SOURCE) q9makefile
 clean:
 	rm -f "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
 
-[R32]
+[HGH]
 all: $(HOST_OUTPUT_DIR)/$(PROGRAM)
 $(HOST_OUTPUT_DIR)/$(PROGRAM): check-sdk $(SOURCE) q9makefile
 	mkdir -p "$(HOST_OUTPUT_DIR)" && $(HOST_CC) $(HOST_CFLAGS) -O2 -Wall -Wextra -o "$(HOST_OUTPUT_DIR)/$(PROGRAM)" "$(SOURCE)"

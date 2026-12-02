@@ -10,8 +10,8 @@ German version: [README_de.md](README_de.md)
 | Tool  | Purpose                                              | Profiles |
 |-------|------------------------------------------------------|----------|
 | `xiz` | list, test and unpack help picture archives (`.xiz`) | ACA, ACI, LGL, WCW; AQQ, LQQ, WQQ, QQQ |
-| `iso2kr` | convert ISO C to K&R C (host-side source converter) | ACA, ACI, ICI, LGL, RGR, R32, WCW |
-| `kr2iso` | convert K&R C to ISO C (host-side source converter) | ACA, ACI, ICI, LGL, RGR, R32, WCW |
+| `iso2kr` | convert ISO C to K&R C (host-side source converter) | ACA, ACI, ICI, LGL, RGR, HGH, WCW |
+| `kr2iso` | convert K&R C to ISO C (host-side source converter) | ACA, ACI, ICI, LGL, RGR, HGH, WCW |
 
 Build from this directory with `qmake -P <profile> all`, for example
 `qmake -P ACA all` for macOS or `qmake -P AQQ all` for Q9/68k. Host tools go to
