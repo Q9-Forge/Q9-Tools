@@ -16,7 +16,7 @@ German version: [MEDIA_TOOLS_de.md](MEDIA_TOOLS_de.md)
 | `mixer`   | volume, tone and source selection          | `/mix` | `lmc1992` | 3       |
 
 Image and video: no tools yet. The archive tool `xiz` for help pictures
-(`.xiz`) lives in [`Development/xiz`](../Development/xiz/README.md).
+(`.xiz`) lives in [`DEVELOPMENT/xiz`](../DEVELOPMENT/xiz/README.md).
 
 The programs are 68k assembler and run on the Q9-System for 68k. They moved
 here from Q9-Port on 2026-11-29. Since then they print their errors on the

@@ -27,9 +27,9 @@
 - `Qrpcscan` – scannt RPC-Programmnummern im Portmapper
 - `Qroutectl` – kontrolliertes Hinzufügen/Löschen von NetDB-Routen
 
-Die Module werden mit den Q9-Netzwerkbibliotheken (`rpc.l`, `socket.l`,
-`netdb.l`, `ndblib.l`) gelinkt und mit `Qident` / `qid` auf CRC und
-Header-Parität geprüft.
+Bei den bisherigen Modul-Builds wurden CRC und Header-Parität mit
+`Qident` / `qid` geprüft. Die eigenen Q9-Netzwerkbibliotheken für den
+neuen Build stehen noch aus.
 
 Die Socket-Anbindung nutzt die `getstat/setstat`-Schnittstellen; diese sind
 in den jeweiligen Q9-Quellen dokumentiert. `Qping` wartet in der aktuellen
@@ -50,3 +50,13 @@ RPC-Prozeduren auf.
 
 `Qroutectl` verändert die Routingtabelle ausschließlich mit dem expliziten
 Zusatz `--apply`; die read-only-Abfrage bleibt weiterhin `Qroute`.
+
+## TODO – Q9-Netzwerkbibliotheken
+
+- [ ] Eigene Q9-Versionen von `socket.l`, `rpc.l`, `netdb.l` und
+  `ndblib.l` bauen.
+- [ ] Die Netzwerk-Buildprofile auf die eigenen Bibliotheken umstellen.
+  Weitere Laufzeitbibliotheken in den externen 68k-Profilen separat prüfen.
+- [ ] Die betroffenen Netzwerk-Tools mit der Q9-Toolchain neu linken und
+  Modulheader und CRC mit `Qident` / `qid` sowie die Funktion im passenden
+  Q9-Zielsystem prüfen.

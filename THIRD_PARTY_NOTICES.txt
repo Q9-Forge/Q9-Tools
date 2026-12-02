@@ -1,0 +1,15 @@
+Q9-Tools Third-Party Notices
+
+ansi2knr (DEVELOPMENT/iso2kr/iso2kr.c)
+----------------------------------
+Q9-Tools includes a modified version of ansi2knr, originally written by
+L. Peter Deutsch of Aladdin Enterprises. It is built as a separate
+host-side executable named iso2kr.
+
+The original notices and the applicable license text, titled
+"Ghostscript General Public License (Clarified 11 Feb 1988)", are
+included in DEVELOPMENT/iso2kr/iso2kr.c.
+
+When distributing the iso2kr executable, include its corresponding
+source, including the Q9 modifications, and preserve those notices
+and the license text.

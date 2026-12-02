@@ -4,9 +4,9 @@ TOOLCHAIN_FILE = ../Q9-QCC/Q9-Make/toolchains/qmake.conf
 
 help:
 	echo "\nqmake: Q9-Tools - host utilities and Q9 system/network tools"
-	echo "  Host tools (LANGUAGE: iso2kr, kr2iso; Development: xiz):"
+	echo "  Host tools (DEVELOPMENT: iso2kr, kr2iso, xiz):"
 	echo "    ACA / ACI / LGL / WCW"
-	echo "  Q9/68k target tools (SYSTEM, NETWORK, Development):"
+	echo "  Q9/68k target tools (SYSTEM, NETWORK, DEVELOPMENT):"
 	echo "    AQQ / LQQ / WQQ    (cross-build with QCC on macOS, Linux, Windows)"
 	echo "    QQQ                (native build on Q9/68k with QCC)"
 	echo "    QMQ                (native build on Q9/68k with CC)"
@@ -19,52 +19,52 @@ help:
 	echo "  Targets: all, clean\n"
 
 [ACA]
-SUBDIRS = LANGUAGE Development
+SUBDIRS = DEVELOPMENT
 all: macCla
 macCla:
 clean:
 
 [ACI]
-SUBDIRS = LANGUAGE Development
+SUBDIRS = DEVELOPMENT
 all: macX64
 macX64:
 clean:
 
 [LGL]
-SUBDIRS = LANGUAGE Development
+SUBDIRS = DEVELOPMENT
 all:
 clean:
 
 [WCW]
-SUBDIRS = LANGUAGE Development
+SUBDIRS = DEVELOPMENT
 all:
 clean:
 
 [AQQ]
 TARGET_OUTPUT_DIR = $(Q9SDK)/Q9/68K/CMDS_BY/AQQ
 EXPORT = TARGET_OUTPUT_DIR
-SUBDIRS = SYSTEM NETWORK MEDIA Development
+SUBDIRS = SYSTEM NETWORK MEDIA DEVELOPMENT
 all:
 clean:
 
 [LQQ]
 TARGET_OUTPUT_DIR = $(Q9SDK)/Q9/68K/CMDS_BY/LQQ
 EXPORT = TARGET_OUTPUT_DIR
-SUBDIRS = SYSTEM NETWORK Development
+SUBDIRS = SYSTEM NETWORK DEVELOPMENT
 all:
 clean:
 
 [WQQ]
 TARGET_OUTPUT_DIR = $(Q9SDK)/Q9/68K/CMDS_BY/WQQ
 EXPORT = TARGET_OUTPUT_DIR
-SUBDIRS = SYSTEM NETWORK Development
+SUBDIRS = SYSTEM NETWORK DEVELOPMENT
 all:
 clean:
 
 [QQQ]
 TARGET_OUTPUT_DIR = /dd/CMDS_QCC
 EXPORT = TARGET_OUTPUT_DIR
-SUBDIRS = SYSTEM NETWORK Development
+SUBDIRS = SYSTEM NETWORK DEVELOPMENT
 all:
 clean:
 

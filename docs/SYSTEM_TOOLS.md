@@ -38,3 +38,13 @@ Header-Parität geprüft werden. Die vollständige Optionsmatrix steht in
 
 Der detailliertere Arbeitsstand und bekannte Kernelgrenzen stehen in
 [`PORT_STATUS.md`](PORT_STATUS.md).
+
+## TODO – Q9/68k-Systembibliotheken
+
+- [ ] Eigene Q9-Bibliotheken für die bisher von `unix.l` und `sys_clib.l`
+  bereitgestellten Schnittstellen bauen.
+- [ ] Die externen 68k-Buildprofile auf die eigenen Bibliotheken umstellen.
+- [ ] Die Include-Option im QCC-Profil abgleichen. Beim letzten Buildversuch
+  hat der installierte `qcc` das Rezeptargument `-I` abgelehnt.
+- [ ] Die betroffenen Systemwerkzeuge neu linken und Modulheader, CRC und
+  Funktion auf Q9/68k prüfen.

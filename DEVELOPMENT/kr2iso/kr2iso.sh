@@ -1,8 +1,22 @@
 #!/bin/bash
-# kr2iso - Convert K&R format to ISO C using clang-format
+#--------------------------------------------------------------------------------------------------
+# File:        kr2iso.sh
+# Description: Apply the local clang-format profile to a C source file.
+#              Without an output argument, replace the input file.
+#
+# This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
+#
+# Edition History
+# Date    | Description
+# 26-11-30| Document the script and its usage function.
+#--------------------------------------------------------------------------------------------------
 
 set -e
 
+# Function:    show_usage
+# Description: Print usage and terminate the script.
+# Parameter:   none
+# Return:      Does not return. Exits with status 1.
 show_usage() {
     echo "Usage: $(basename "$0") [options] <input.c>"
     echo "Options:"
