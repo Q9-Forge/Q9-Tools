@@ -45,7 +45,7 @@ Definitionsdatei und keine Bibliothek.
 ## Bauen
 
 Assembliert wird mit `qr68k`, gebunden mit `ql68k`, beide aus der QCC-Kette im
-Q9SDK (`$Q9SDK/macOS/ARM64/CMDS`).
+Q9SDK (`$Q9SDK/DEVTOOLS/MACOS_ARM64/BIN`).
 
 ```sh
 cd MEDIA
