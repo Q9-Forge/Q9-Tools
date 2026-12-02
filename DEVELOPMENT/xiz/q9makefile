@@ -58,8 +58,8 @@ clean:
 QR68 = $(Q9SDK)/DEVTOOLS/MACOS_ARM64/BIN/qr68k
 QL68 = $(Q9SDK)/DEVTOOLS/MACOS_ARM64/BIN/ql68k
 all: $(TARGET_OUTPUT_DIR)/$(APP)
-$(TARGET_OUTPUT_DIR)/$(APP): $(SOURCE) $(ASM) q9makefile
-	mkdir -p build "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -c -o build/xiz.r $(SOURCE) && $(QR68) -o=build/xiz_q9.r $(ASM) && $(QL68) $(LIBS)/q9_start.r build/xiz.r build/xiz_q9.r -l=$(LIBS)/qclib.l -a -M=$(STACK) -O="$(TARGET_OUTPUT_DIR)/$(APP)"
+$(TARGET_OUTPUT_DIR)/$(APP): $(SOURCE) $(ASM) q9makefile $(TARGET_CC) $(DEFS)/stdio.h $(LIBS)/qclib.l $(LIBS)/q9_start.r
+	mkdir -p build "$(TARGET_OUTPUT_DIR)" && PATH="$(HOST_OUTPUT_DIR):$PATH" $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -c -o build/xiz.r $(SOURCE) && $(QR68) -o=build/xiz_q9.r $(ASM) && $(QL68) $(LIBS)/q9_start.r build/xiz.r build/xiz_q9.r -l=$(LIBS)/qclib.l -a -M=$(STACK) -O="$(TARGET_OUTPUT_DIR)/$(APP)"
 clean:
 	rm -f build/xiz.r build/xiz_q9.r "$(TARGET_OUTPUT_DIR)/$(APP)"
 
@@ -67,8 +67,8 @@ clean:
 QR68 = $(Q9SDK)/DEVTOOLS/LINUX_X86_64/BIN/qr68k
 QL68 = $(Q9SDK)/DEVTOOLS/LINUX_X86_64/BIN/ql68k
 all: $(TARGET_OUTPUT_DIR)/$(APP)
-$(TARGET_OUTPUT_DIR)/$(APP): $(SOURCE) $(ASM) q9makefile
-	mkdir -p build "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -c -o build/xiz.r $(SOURCE) && $(QR68) -o=build/xiz_q9.r $(ASM) && $(QL68) $(LIBS)/q9_start.r build/xiz.r build/xiz_q9.r -l=$(LIBS)/qclib.l -a -M=$(STACK) -O="$(TARGET_OUTPUT_DIR)/$(APP)"
+$(TARGET_OUTPUT_DIR)/$(APP): $(SOURCE) $(ASM) q9makefile $(TARGET_CC) $(DEFS)/stdio.h $(LIBS)/qclib.l $(LIBS)/q9_start.r
+	mkdir -p build "$(TARGET_OUTPUT_DIR)" && PATH="$(HOST_OUTPUT_DIR):$PATH" $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -c -o build/xiz.r $(SOURCE) && $(QR68) -o=build/xiz_q9.r $(ASM) && $(QL68) $(LIBS)/q9_start.r build/xiz.r build/xiz_q9.r -l=$(LIBS)/qclib.l -a -M=$(STACK) -O="$(TARGET_OUTPUT_DIR)/$(APP)"
 clean:
 	rm -f build/xiz.r build/xiz_q9.r "$(TARGET_OUTPUT_DIR)/$(APP)"
 
