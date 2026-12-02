@@ -5,7 +5,7 @@
 # Description: Compile every tool to a Q9/x86 ROF with QCC and report link problems;
 #              results go to out/x86-objects as TSV tables.
 # Owner:       afoe / cla
-# Version:     0.11
+# Version:     0.12
 #
 # This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 #
@@ -15,6 +15,7 @@
 #---------+-----+--------------------------------------------------------------------------+-------
 # 26-11-17| 0.10| Initial version                                                          | cla
 # 26-11-25| 0.11| File and function headers, comments in English                           | cla
+# 26-12-02| 0.12| x86 library path Q9-QCLIB/x86 (Q9-QCC #29)                               | cla
 #---------+-----+--------------------------------------------------------------------------+-------
 """Inventory all tool directories, build private ROFs and diagnose linking.
 
@@ -32,7 +33,7 @@ QCC_ROOT = ROOT.parent / "Q9-QCC"
 QCC_RUN = QCC_ROOT / "Q9-QCC"
 OUT = ROOT / "out/x86-objects"
 QLX = QCC_ROOT / "Q9-BACKEND-x86/q9-qlx86/build/qlx86"
-CLIB = QCC_ROOT / "Q9-BACKEND-x86/q9-qclib/build/qclib-q9x86-candidate.r"
+CLIB = QCC_ROOT / "Q9-QCLIB/x86/build/qclib-q9x86-candidate.r"
 
 AREAS = ("SYSTEM", "NETWORK", "DEVELOPMENT")
 HOST_TOOLS = {"iso2kr", "kr2iso"}
