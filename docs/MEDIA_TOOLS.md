@@ -34,7 +34,7 @@ are the same.
 ## Sources
 
 Every source starts with the Q9-Forge file header and has a header for each
-function (see `CODING_RULES.md` in Q9-SDK). The names of the Q9-System
+function (see `CODING_RULES.md` in Q9SDK). The names of the Q9-System
 services, module attributes, access modes and the status codes of the sound
 drivers are defined in `MEDIA/media_defs.d` (`Q9CALL`, `Q9_SVC_*`, `Q9_IO_*`,
 `Q9_SS_*`, ...); the tools need no other include file and no library.
@@ -42,7 +42,7 @@ drivers are defined in `MEDIA/media_defs.d` (`Q9CALL`, `Q9_SVC_*`, `Q9_IO_*`,
 ## Building
 
 The sources are assembled with `qr68k` and linked with `ql68k`, both from the
-QCC chain in the Q9-SDK (`$Q9SDK/macOS/ARM64/CMDS`).
+QCC chain in the Q9SDK (`$Q9SDK/macOS/ARM64/CMDS`).
 
 ```sh
 cd MEDIA

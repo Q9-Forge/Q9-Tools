@@ -28,4 +28,4 @@ statt seinen Inhalt aufzulisten. Eine Rekursionstiefe von null wird abgelehnt.
 ## Build
 
 Gebaut wird mit `qmake` aus dem Wurzelverzeichnis von Q9-Tools; das fertige
-Modul `Qdir` wird im `CMDS`-Zielverzeichnis des Q9-SDK abgelegt.
+Modul `Qdir` wird im `CMDS`-Zielverzeichnis des Q9SDK abgelegt.

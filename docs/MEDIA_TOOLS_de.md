@@ -35,7 +35,7 @@ Modulname sind gleich.
 ## Quellen
 
 Jede Quelle beginnt mit dem Q9-Forge-Dateikopf und hat zu jeder Funktion einen
-Funktionskopf (siehe `CODING_RULES_de.md` in Q9-SDK). Die Namen der Dienste
+Funktionskopf (siehe `CODING_RULES_de.md` in Q9SDK). Die Namen der Dienste
 des Q9-Systems, der Modulattribute, der Zugriffsarten und der Statuscodes der
 Sound-Treiber stehen in `MEDIA/media_defs.d` (`Q9CALL`, `Q9_SVC_*`,
 `Q9_IO_*`, `Q9_SS_*` …); die Werkzeuge brauchen keine weitere
@@ -44,7 +44,7 @@ Definitionsdatei und keine Bibliothek.
 ## Bauen
 
 Assembliert wird mit `qr68k`, gebunden mit `ql68k`, beide aus der QCC-Kette im
-Q9-SDK (`$Q9SDK/macOS/ARM64/CMDS`).
+Q9SDK (`$Q9SDK/macOS/ARM64/CMDS`).
 
 ```sh
 cd MEDIA
