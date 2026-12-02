@@ -22,7 +22,7 @@ import tempfile
 
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[1]
-QDEFS=next((p for p in (ROOT.parent/"Q9-QCC/Q9DEFS/include", ROOT.parent/"Q9-QCC-OLD/Q9DEFS/include", ROOT.parent/"Q9-SDK/Q9/DEFS") if p.is_dir()), ROOT.parent/"Q9-QCC/Q9DEFS/include")
+QDEFS=next((p for p in (ROOT.parent/"Q9-QCC/Q9DEFS/include", ROOT.parent/"Q9-QCC-OLD/Q9DEFS/include", ROOT.parent/"Q9SDK/Q9/DEFS") if p.is_dir()), ROOT.parent/"Q9-QCC/Q9DEFS/include")
 with tempfile.TemporaryDirectory(prefix="q9-chown-owner-") as directory:
     work=Path(directory)
     names=work/"names"
