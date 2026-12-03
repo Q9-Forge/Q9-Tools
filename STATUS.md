@@ -14,7 +14,8 @@ Status per group; the single tools with one column per architecture are in the S
 | 🟡 | builds and starts, but limited (function incomplete, output wrong, or only the start checked) |
 | 🔴 | does not build, or the core function fails |
 | ⚪ | no Q9 target (host-only tool) |
-| ✗ | not available yet for this architecture |
+| ✗ | not available yet for this architecture (planned) |
+| — | not possible on this architecture for system reasons |
 
 ## Groups
 

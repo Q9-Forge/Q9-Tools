@@ -14,7 +14,8 @@ As of 2026-12-03. 68k: built with profile `AQQ` against the C library of Q9-QCC 
 | 🟡 | builds and starts, but limited (function incomplete, output wrong, or only the start checked) |
 | 🔴 | does not build, or the core function fails |
 | ⚪ | no Q9 target (host-only tool) |
-| ✗ | not available yet for this architecture |
+| ✗ | not available yet for this architecture (planned) |
+| — | not possible on this architecture for system reasons |
 
 No Q9/x86 tool is available yet: the SDK has no x86 headers and no x86 C library; so far only test builds of the objects exist (docs/X86_PORTING_STATUS.md).
 
@@ -78,31 +79,31 @@ The causes 1 to 6 named in the notes are explained in [../STATUS.md](../STATUS.m
 
 ## Missing compared with the reference system
 
-Commands of the reference system that Q9-Tools does not have yet (not available on any architecture). The column "Reference" tells in which line of the reference system the command exists: 68k, x86 or both.
+Commands of the reference system that Q9-Tools does not have yet (not available on any architecture yet; the aim is all three architectures). The column "Reference" tells in which line of the reference system the command exists: 68k, x86 or both.
 
 | Tool | 68k | x86 | ARM64 | Reference | Purpose |
 |---|:-:|:-:|:-:|:-:|---|
 | activ | ✗ | ✗ | ✗ | x86 | resume a suspended process |
 | alias | ✗ | ✗ | ✗ | x86 | set path list aliases |
 | backup | ✗ | ✗ | ✗ | 68k + x86 | disk backup |
-| bfed | ✗ | ✗ | ✗ | 68k + x86 | – |
+| bfed | ✗ | ✗ | ✗ | 68k + x86 | unknown |
 | bootgen | ✗ | ✗ | ✗ | 68k + x86 | write the bootstrap / boot file to a device (68k: other name) |
-| cachechk | ✗ | ✗ | ✗ | x86 | – |
+| cachechk | ✗ | ✗ | ✗ | x86 | measure memory and cache transfer speed |
 | cdeject | ✗ | ✗ | ✗ | x86 | eject a CD |
 | cfp | ✗ | ✗ | ✗ | 68k + x86 | command file processor |
-| cio | ✗ | ✗ | ✗ | 68k | C I/O trap module (module, no command) |
-| cmdd | ✗ | ✗ | ✗ | x86 | – |
+| cio | ✗ | — | — | 68k | C I/O trap module (module, no command); not possible on x86, ARM64: 68k trap module |
+| cmdd | ✗ | ✗ | ✗ | x86 | unknown |
 | code | ✗ | ✗ | ✗ | 68k + x86 | show key codes |
-| com | ✗ | ✗ | ✗ | 68k | – |
+| com | ✗ | ✗ | ✗ | 68k | unknown |
 | compress | ✗ | ✗ | ✗ | 68k + x86 | compress text files |
 | csl | ✗ | ✗ | ✗ | 68k + x86 | shared C library module (module, no command) |
-| cudo | ✗ | ✗ | ✗ | 68k + x86 | – |
+| cudo | ✗ | ✗ | ✗ | 68k + x86 | unknown |
 | delmdir | ✗ | ✗ | ✗ | x86 | delete a module directory |
-| demoncd | ✗ | ✗ | ✗ | x86 | – |
+| demoncd | ✗ | ✗ | ✗ | x86 | unknown |
 | diskcache | ✗ | ✗ | ✗ | 68k + x86 | disk cache control |
-| dmppci | ✗ | ✗ | ✗ | x86 | dump the PCI configuration (PC hardware) |
+| dmppci | — | ✗ | ✗ | x86 | dump the PCI configuration; not possible on 68k: Q9/68k has no PCI bus |
 | dosfile | ✗ | ✗ | ✗ | x86 | convert a DOS file |
-| dpsplit | ✗ | ✗ | ✗ | 68k + x86 | – |
+| dpsplit | ✗ | ✗ | ✗ | 68k + x86 | unknown |
 | dsave | ✗ | ✗ | ✗ | 68k + x86 | procedure file that copies a directory tree |
 | edt | ✗ | ✗ | ✗ | 68k + x86 | line editor |
 | exbin | ✗ | ✗ | ✗ | 68k + x86 | S-records to binary |
@@ -112,39 +113,39 @@ Commands of the reference system that Q9-Tools does not have yet (not available 
 | format | ✗ | ✗ | ✗ | 68k + x86 | format a disk |
 | frestore | ✗ | ✗ | ✗ | 68k + x86 | restore a file system backup |
 | fsave | ✗ | ✗ | ✗ | 68k + x86 | file system backup |
-| gimmeio | ✗ | ✗ | ✗ | x86 | – |
-| int10h | ✗ | ✗ | ✗ | x86 | – (PC BIOS) |
+| gimmeio | — | ✗ | — | x86 | unknown (the name points to x86 I/O ports); not possible on 68k, ARM64: x86 I/O ports |
+| int10h | — | ✗ | — | x86 | PC BIOS video interrupt; not possible on 68k, ARM64: PC BIOS |
 | irqs | ✗ | ✗ | ✗ | 68k + x86 | show the interrupt polling table |
 | kermit | ✗ | ✗ | ✗ | 68k + x86 | serial file transfer |
-| lmm | ✗ | ✗ | ✗ | 68k + x86 | – |
+| lmm | ✗ | ✗ | ✗ | 68k + x86 | unknown |
 | ln | ✗ | ✗ | ✗ | x86 | link to a file |
-| loggerd | ✗ | ✗ | ✗ | x86 | – |
+| loggerd | ✗ | ✗ | ✗ | x86 | unknown |
 | login | ✗ | ✗ | ✗ | 68k + x86 | user login |
 | loop | ✗ | ✗ | ✗ | x86 | run programs repeatedly |
 | makmdir | ✗ | ✗ | ✗ | x86 | create a module directory |
 | maps | ✗ | ✗ | ✗ | 68k | process memory maps |
-| math | ✗ | ✗ | ✗ | 68k | math trap module (module, no command) |
+| math | ✗ | — | — | 68k | math trap module (module, no command); not possible on x86, ARM64: 68k trap module |
 | mdattr | ✗ | ✗ | ✗ | x86 | permissions of a module directory |
 | merge | ✗ | ✗ | ✗ | 68k + x86 | copy files one after the other to stdout |
 | mount | ✗ | ✗ | ✗ | 68k + x86 | mount a file system |
-| mouse | ✗ | ✗ | ✗ | x86 | – |
-| mshell | ✗ | ✗ | ✗ | 68k + x86 | – |
-| on | ✗ | ✗ | ✗ | 68k | – |
+| mouse | ✗ | ✗ | ✗ | x86 | show mouse data |
+| mshell | ✗ | ✗ | ✗ | 68k + x86 | unknown |
+| on | ✗ | ✗ | ✗ | 68k | unknown |
 | p2init | ✗ | ✗ | ✗ | 68k + x86 | initialise extension modules |
 | park | ✗ | ✗ | ✗ | x86 | park the hard disk heads |
 | partdgen | ✗ | ✗ | ✗ | 68k | partition descriptors |
 | partition | ✗ | ✗ | ✗ | 68k | partition a disk |
 | pcformat | ✗ | ✗ | ✗ | 68k + x86 | format a PC disk |
-| pciv | ✗ | ✗ | ✗ | x86 | – (PC hardware) |
-| pcmcia | ✗ | ✗ | ✗ | x86 | PCMCIA sockets (PC) |
-| pinfo | ✗ | ✗ | ✗ | x86 | – |
+| pciv | — | ✗ | ✗ | x86 | show PCI devices; not possible on 68k: Q9/68k has no PCI bus |
+| pcmcia | — | ✗ | — | x86 | PCMCIA sockets (PC); not possible on 68k, ARM64: PC card controller of the PC |
+| pinfo | ✗ | ✗ | ✗ | x86 | show partition information |
 | pwrstat | ✗ | ✗ | ✗ | 68k + x86 | power status |
-| rdtsc | ✗ | ✗ | ✗ | x86 | – (x86 CPU) |
-| rldd | ✗ | ✗ | ✗ | 68k | – |
-| setpci | ✗ | ✗ | ✗ | x86 | set a PCI register (PC hardware) |
+| rdtsc | — | ✗ | — | x86 | measure the clock tick with the x86 time stamp counter; not possible on 68k, ARM64: x86 instruction |
+| rldd | ✗ | ✗ | ✗ | 68k | unknown |
+| setpci | — | ✗ | ✗ | x86 | set a PCI register; not possible on 68k: Q9/68k has no PCI bus |
 | shell | ✗ | ✗ | ✗ | 68k + x86 | command shell |
-| slm80386 | ✗ | ✗ | ✗ | x86 | – (x86 CPU) |
-| slmmmx | ✗ | ✗ | ✗ | x86 | – (x86 CPU) |
+| slm80386 | — | ✗ | — | x86 | CPU-specific module for the 80386; not possible on 68k, ARM64: x86 CPU |
+| slmmmx | — | ✗ | — | x86 | CPU-specific module for MMX processors; not possible on 68k, ARM64: x86 CPU |
 | su | ✗ | ✗ | ✗ | 68k + x86 | switch user |
 | suspend | ✗ | ✗ | ✗ | x86 | suspend a process |
 | symbios_info | ✗ | ✗ | ✗ | x86 | SCSI controller information |
@@ -154,11 +155,11 @@ Commands of the reference system that Q9-Tools does not have yet (not available 
 | tapegen | ✗ | ✗ | ✗ | 68k + x86 | write a boot tape |
 | tapestart | ✗ | ✗ | ✗ | 68k | start from tape |
 | tar | ✗ | ✗ | ✗ | 68k + x86 | tape archive |
-| target | ✗ | ✗ | ✗ | 68k + x86 | – |
+| target | ✗ | ✗ | ✗ | 68k + x86 | unknown |
 | tmode | ✗ | ✗ | ✗ | 68k + x86 | terminal path options (the ARM64 build of Q9-OS expects SYSTEM/tmode) |
 | tsmon | ✗ | ✗ | ✗ | 68k + x86 | time-sharing monitor (login on terminals) |
 | umacs | ✗ | ✗ | ✗ | 68k + x86 | screen editor |
 | undel | ✗ | ✗ | ✗ | 68k + x86 | undelete files |
 | unzip | ✗ | ✗ | ✗ | 68k | unpack ZIP archives |
-| vidbios | ✗ | ✗ | ✗ | x86 | video BIOS calls (PC) |
+| vidbios | — | ✗ | — | x86 | video BIOS calls (PC); not possible on 68k, ARM64: PC BIOS |
 | xmode | ✗ | ✗ | ✗ | 68k + x86 | device descriptor options |

@@ -14,7 +14,8 @@ As of 2026-12-03. 68k: built with profile `AQQ` against the C library of Q9-QCC 
 | 🟡 | builds and starts, but limited (function incomplete, output wrong, or only the start checked) |
 | 🔴 | does not build, or the core function fails |
 | ⚪ | no Q9 target (host-only tool) |
-| ✗ | not available yet for this architecture |
+| ✗ | not available yet for this architecture (planned) |
+| — | not possible on this architecture for system reasons |
 
 No Q9/x86 tool is available yet: the SDK has no x86 headers and no x86 C library; so far only test builds of the objects exist (docs/X86_PORTING_STATUS.md).
 
@@ -31,7 +32,7 @@ The causes 1 to 6 named in the notes are explained in [../STATUS.md](../STATUS.m
 
 ## Missing compared with the reference system
 
-Commands of the reference system that Q9-Tools does not have yet (not available on any architecture). The column "Reference" tells in which line of the reference system the command exists: 68k, x86 or both.
+Commands of the reference system that Q9-Tools does not have yet (not available on any architecture yet; the aim is all three architectures). The column "Reference" tells in which line of the reference system the command exists: 68k, x86 or both.
 
 | Tool | 68k | x86 | ARM64 | Reference | Purpose |
 |---|:-:|:-:|:-:|:-:|---|

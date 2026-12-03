@@ -14,7 +14,8 @@ Stand je Gruppe; die einzelnen Tools mit einer Spalte je Architektur stehen in d
 | 🟡 | baut und startet, aber eingeschränkt (Funktion unvollständig, Ausgabe fehlerhaft oder nur der Start geprüft) |
 | 🔴 | baut nicht, oder die Kernfunktion versagt |
 | ⚪ | kein Q9-Ziel (reines Host-Werkzeug) |
-| ✗ | für diese Architektur noch nicht verfügbar |
+| ✗ | für diese Architektur noch nicht verfügbar (geplant) |
+| — | auf dieser Architektur systembedingt nicht möglich |
 
 ## Gruppen
 

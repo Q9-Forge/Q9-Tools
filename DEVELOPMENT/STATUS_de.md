@@ -14,7 +14,8 @@ Stand: 2026-12-03. 68k: gebaut mit Profil `AQQ` gegen die C-Bibliothek aus Q9-QC
 | 🟡 | baut und startet, aber eingeschränkt (Funktion unvollständig, Ausgabe fehlerhaft oder nur der Start geprüft) |
 | 🔴 | baut nicht, oder die Kernfunktion versagt |
 | ⚪ | kein Q9-Ziel (reines Host-Werkzeug) |
-| ✗ | für diese Architektur noch nicht verfügbar |
+| ✗ | für diese Architektur noch nicht verfügbar (geplant) |
+| — | auf dieser Architektur systembedingt nicht möglich |
 
 Für Q9/x86 ist noch kein Tool verfügbar: Im SDK fehlen die x86-Header und die x86-C-Bibliothek; bisher gibt es nur Probebauten der Objekte (docs/X86_PORTING_STATUS.md).
 
@@ -30,7 +31,7 @@ Die in den Bemerkungen genannten Ursachen 1 bis 6 stehen in [../STATUS_de.md](..
 
 ## Fehlend gegenüber dem Referenzsystem
 
-Befehle des Referenzsystems, die es in Q9-Tools noch nicht gibt (auf keiner Architektur verfügbar). Die Spalte „Referenz“ sagt, in welcher Linie des Referenzsystems es den Befehl gibt: 68k, x86 oder beide.
+Befehle des Referenzsystems, die es in Q9-Tools noch nicht gibt (noch auf keiner Architektur verfügbar; Ziel sind alle drei Architekturen). Die Spalte „Referenz“ sagt, in welcher Linie des Referenzsystems es den Befehl gibt: 68k, x86 oder beide.
 
 | Tool | 68k | x86 | ARM64 | Referenz | Zweck |
 |---|:-:|:-:|:-:|:-:|---|
@@ -41,5 +42,5 @@ Befehle des Referenzsystems, die es in Q9-Tools noch nicht gibt (auf keiner Arch
 | moded | ✗ | ✗ | ✗ | 68k | Moduldeskriptor-Editor |
 | padrom | ✗ | ✗ | ✗ | 68k + x86 | ROM-Abbild auffüllen |
 | romsplit | ✗ | ✗ | ✗ | 68k + x86 | ROM-Abbild teilen |
-| rpcdbgen | ✗ | ✗ | ✗ | 68k + x86 | – |
+| rpcdbgen | ✗ | ✗ | ✗ | 68k + x86 | unklar |
 | rpcgen | ✗ | ✗ | ✗ | 68k | RPC-Codegenerator |

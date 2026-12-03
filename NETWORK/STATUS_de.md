@@ -14,7 +14,8 @@ Stand: 2026-12-03. 68k: gebaut mit Profil `AQQ` gegen die C-Bibliothek aus Q9-QC
 | 🟡 | baut und startet, aber eingeschränkt (Funktion unvollständig, Ausgabe fehlerhaft oder nur der Start geprüft) |
 | 🔴 | baut nicht, oder die Kernfunktion versagt |
 | ⚪ | kein Q9-Ziel (reines Host-Werkzeug) |
-| ✗ | für diese Architektur noch nicht verfügbar |
+| ✗ | für diese Architektur noch nicht verfügbar (geplant) |
+| — | auf dieser Architektur systembedingt nicht möglich |
 
 Für Q9/x86 ist noch kein Tool verfügbar: Im SDK fehlen die x86-Header und die x86-C-Bibliothek; bisher gibt es nur Probebauten der Objekte (docs/X86_PORTING_STATUS.md).
 
@@ -56,7 +57,7 @@ Die in den Bemerkungen genannten Ursachen 1 bis 6 stehen in [../STATUS_de.md](..
 
 ## Fehlend gegenüber dem Referenzsystem
 
-Befehle des Referenzsystems, die es in Q9-Tools noch nicht gibt (auf keiner Architektur verfügbar). Die Spalte „Referenz“ sagt, in welcher Linie des Referenzsystems es den Befehl gibt: 68k, x86 oder beide.
+Befehle des Referenzsystems, die es in Q9-Tools noch nicht gibt (noch auf keiner Architektur verfügbar; Ziel sind alle drei Architekturen). Die Spalte „Referenz“ sagt, in welcher Linie des Referenzsystems es den Befehl gibt: 68k, x86 oder beide.
 
 | Tool | 68k | x86 | ARM64 | Referenz | Zweck |
 |---|:-:|:-:|:-:|:-:|---|
@@ -69,19 +70,19 @@ Befehle des Referenzsystems, die es in Q9-Tools noch nicht gibt (auf keiner Arch
 | ftp | ✗ | ✗ | ✗ | 68k + x86 | FTP-Client |
 | ftpd | ✗ | ✗ | ✗ | 68k + x86 | FTP-Server |
 | ftpdc | ✗ | ✗ | ✗ | 68k + x86 | FTP-Server je Verbindung |
-| hawkview | ✗ | ✗ | ✗ | x86 | – |
+| hawkview | ✗ | ✗ | ✗ | x86 | unklar |
 | idbdump | ✗ | ✗ | ✗ | 68k + x86 | Netzwerk-Datenmodul ausgeben (hängt an der /etc-Entscheidung) |
 | idbgen | ✗ | ✗ | ✗ | 68k + x86 | Netzwerk-Datenmodul erzeugen (hängt an der /etc-Entscheidung) |
 | ipstart | ✗ | ✗ | ✗ | 68k + x86 | IP-Stack starten |
 | mbdump | ✗ | ✗ | ✗ | 68k + x86 | Netzpuffer ausgeben |
 | mbinstall | ✗ | ✗ | ✗ | 68k + x86 | Netzpuffer einrichten |
 | mbinstall_csl | ✗ | ✗ | ✗ | x86 | Netzpuffer einrichten (Variante) |
-| mbufsys | ✗ | ✗ | ✗ | x86 | – |
-| mbufusr | ✗ | ✗ | ✗ | x86 | – |
+| mbufsys | ✗ | ✗ | ✗ | x86 | unklar |
+| mbufusr | ✗ | ✗ | ✗ | x86 | unklar |
 | mountd | ✗ | ✗ | ✗ | 68k + x86 | NFS-Mount-Server |
 | msgd | ✗ | ✗ | ✗ | 68k + x86 | RPC-Nachrichtenserver (Gegenstück zu rmsg) |
 | ndbmod | ✗ | ✗ | ✗ | 68k + x86 | Netzwerk-Datenmodul ändern (hängt an der /etc-Entscheidung) |
-| ndpio | ✗ | ✗ | ✗ | 68k + x86 | – |
+| ndpio | ✗ | ✗ | ✗ | 68k + x86 | unklar |
 | nfsc | ✗ | ✗ | ✗ | 68k + x86 | NFS-Client |
 | nfsd | ✗ | ✗ | ✗ | 68k + x86 | NFS-Server |
 | nfsstat | ✗ | ✗ | ✗ | 68k + x86 | NFS-Statistik |
@@ -89,30 +90,30 @@ Befehle des Referenzsystems, die es in Q9-Tools noch nicht gibt (auf keiner Arch
 | portmap | ✗ | ✗ | ✗ | 68k + x86 | RPC-Portmapper |
 | pppauth | ✗ | ✗ | ✗ | 68k + x86 | PPP-Anmeldung |
 | pppd | ✗ | ✗ | ✗ | 68k + x86 | PPP-Dienst |
-| rcopy | ✗ | ✗ | ✗ | 68k | – |
+| rcopy | ✗ | ✗ | ✗ | 68k | unklar |
 | rexd | ✗ | ✗ | ✗ | 68k | Server für entfernte Ausführung |
 | rexdc | ✗ | ✗ | ✗ | 68k | entfernte Ausführung je Verbindung |
-| rload | ✗ | ✗ | ✗ | 68k | – |
+| rload | ✗ | ✗ | ✗ | 68k | unklar |
 | routed | ✗ | ✗ | ✗ | 68k + x86 | Routing-Dienst |
-| router | ✗ | ✗ | ✗ | x86 | – |
-| rpcdump | ✗ | ✗ | ✗ | 68k + x86 | – |
-| rpchost | ✗ | ✗ | ✗ | 68k + x86 | – |
-| rpr | ✗ | ✗ | ✗ | 68k | – |
+| router | ✗ | ✗ | ✗ | x86 | unklar |
+| rpcdump | ✗ | ✗ | ✗ | 68k + x86 | unklar |
+| rpchost | ✗ | ✗ | ✗ | 68k + x86 | unklar |
+| rpr | ✗ | ✗ | ✗ | 68k | unklar |
 | rstatd | ✗ | ✗ | ✗ | 68k + x86 | RPC-Statistikserver |
 | rup | ✗ | ✗ | ✗ | 68k + x86 | Rechnerstatus |
 | rusers | ✗ | ✗ | ✗ | 68k + x86 | entfernte Benutzer |
 | rusersd | ✗ | ✗ | ✗ | 68k + x86 | Server für entfernte Benutzer |
 | showmount | ✗ | ✗ | ✗ | 68k + x86 | NFS-Einhängungen |
 | sortd | ✗ | ✗ | ✗ | 68k | RPC-Sortierserver (Gegenstück zu rsort) |
-| spfndpd | ✗ | ✗ | ✗ | 68k + x86 | – |
-| spfndpdc | ✗ | ✗ | ✗ | 68k + x86 | – |
-| spfnppd | ✗ | ✗ | ✗ | 68k + x86 | – |
-| spfnppdc | ✗ | ✗ | ✗ | 68k + x86 | – |
+| spfndpd | ✗ | ✗ | ✗ | 68k + x86 | unklar |
+| spfndpdc | ✗ | ✗ | ✗ | 68k + x86 | unklar |
+| spfnppd | ✗ | ✗ | ✗ | 68k + x86 | unklar |
+| spfnppdc | ✗ | ✗ | ✗ | 68k + x86 | unklar |
 | spray | ✗ | ✗ | ✗ | 68k | RPC-Lasttest |
 | sprayd | ✗ | ✗ | ✗ | 68k | RPC-Lasttest-Server |
 | telnetd | ✗ | ✗ | ✗ | 68k + x86 | Telnet-Server |
 | telnetdc | ✗ | ✗ | ✗ | 68k + x86 | Telnet-Server je Verbindung |
 | tftpd | ✗ | ✗ | ✗ | 68k + x86 | TFTP-Server |
 | tftpdc | ✗ | ✗ | ✗ | 68k + x86 | TFTP-Server je Verbindung |
-| undpd | ✗ | ✗ | ✗ | 68k + x86 | – |
-| undpdc | ✗ | ✗ | ✗ | 68k + x86 | – |
+| undpd | ✗ | ✗ | ✗ | 68k + x86 | unklar |
+| undpdc | ✗ | ✗ | ✗ | 68k + x86 | unklar |
