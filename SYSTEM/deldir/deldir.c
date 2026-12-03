@@ -3,7 +3,7 @@
 //
 // Description: Delete directories given on the command line or read from a file.
 // Owner:       afoe / cla
-// Version:     0.12
+// Version:     0.13
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //
@@ -14,12 +14,23 @@
 // 26-08-04| 0.10| Initial version                                                          | cla
 // 26-11-25| 0.11| File and function headers, comments in English                           | cla
 // 26-11-26| 0.12| Reword usage and diagnostic messages                                     | gud
+// 26-12-03| 0.13| Delete like the file system expects it: check that the directory is      | ada
+//         |     | empty, clear the directory attribute, delete it as a file                |
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <stdio.h>
 #include <string.h>
 #include <modes.h>
 #include "../../include/q9_error.h"
+
+#define DIR_ENTRY_SIZE   32          /* one directory entry: 28 name bytes, 4 bytes descriptor LSN */
+#define DIR_NAME_SIZE    28
+#define NAME_END_BIT     0x80        /* set on the last character of an entry name */
+#define FILE_ATTRIBUTES  (S_IREAD | S_IWRITE)          /* plain file, owner read and write */
+#define DIR_ATTRIBUTES   (S_IFDIR | 0x3f)              /* d-ewrewr, as makdir creates it */
+
+/* Set the attribute bits of an open path (SS_Attr); provided by the C library. */
+extern error_code _os_ss_attr(path_id path, u_int32 attributes);
 
 //-------------------------------------------------------------------------------------------------
 // Function:    usage
@@ -44,15 +55,71 @@ static void usage(void)
 #include "deldir_arm64.h"
 #else
 //-------------------------------------------------------------------------------------------------
+// Function:    is_dot_entry
+// Description: Tell whether a directory entry is "." or ".." (the last name byte has bit 7 set).
+// Parameter:   const unsigned char *name               28 name bytes of the entry
+// Return:      int                                     1 for "." or "..", 0 otherwise
+//-------------------------------------------------------------------------------------------------
+static int is_dot_entry(const unsigned char *name)
+{
+    if (name[0] == ('.' | NAME_END_BIT)) return 1;
+    return name[0] == '.' && name[1] == ('.' | NAME_END_BIT);
+}
+
+//-------------------------------------------------------------------------------------------------
+// Function:    count_entries
+// Description: Count the used entries of an open directory other than "." and "..".
+// Parameter:   path_id dir                             directory opened for reading
+// Return:      int                                     number of entries
+//-------------------------------------------------------------------------------------------------
+static int count_entries(path_id dir)
+{
+    unsigned char entry[DIR_ENTRY_SIZE];
+    u_int32 count;
+    int used = 0;
+
+    for (;;) {
+        count = DIR_ENTRY_SIZE;
+        if (_os_read(dir, entry, &count) != 0 || count < DIR_ENTRY_SIZE) break;
+        if (entry[0] != 0 && !is_dot_entry(entry)) used++;
+    }
+    return used;
+}
+
+//-------------------------------------------------------------------------------------------------
 // Function:    delete_one
-// Description: Delete one directory with _os_delete (FAM_DIR, plus FAM_EXEC for -x).
+// Description: Delete one empty directory. The file system deletes a directory only as a plain
+//              file: open it, make sure it is empty, clear the directory attribute, then delete it
+//              (with FAM_EXEC for -x). If the delete fails, the directory attribute is set again.
 // Parameter:   const char *path                        directory path
 //              int execution                           1: path is relative to the execution dir
 // Return:      int                                     0 on success, 1 on error
 //-------------------------------------------------------------------------------------------------
 static int delete_one(const char *path, int execution)
 {
-    error_code error = _os_delete(path, FAM_DIR | (execution ? FAM_EXEC : 0));
+    u_int32 exec = execution ? FAM_EXEC : 0;
+    path_id dir;
+    error_code error;
+    int used;
+
+    error = _os_open(path, FAM_DIR | FAM_READ | exec, &dir);
+    if (error == 0) {
+        used = count_entries(dir);
+        if (used != 0) {
+            _os_close(dir);
+            fprintf(stderr, "directory '%s' is not empty (%d entries)\015", path, used);
+            return 1;
+        }
+        error = _os_ss_attr(dir, FILE_ATTRIBUTES);
+        _os_close(dir);
+    }
+    if (error == 0) {
+        error = _os_delete(path, FAM_WRITE | exec);
+        if (error != 0 && _os_open(path, FAM_READ | exec, &dir) == 0) {
+            _os_ss_attr(dir, DIR_ATTRIBUTES);
+            _os_close(dir);
+        }
+    }
     if (error != 0) { fprintf(stderr, "unable to remove directory '%s' - Error #" Q9_ERROR_FORMAT "\015", path, Q9_ERROR_ARGS(error)); return 1; }
     printf("Removed directory: %s\015", path);
     return 0;

@@ -4,7 +4,7 @@ German version: [STATUS_de.md](STATUS_de.md)
 
 Overview: [../STATUS.md](../STATUS.md)
 
-As of 2026-12-03. 68k: built with profile `AQQ` against the C library of Q9-QCC `main` (fe519a0) with the fix of Q9-QCC PR #43, checked in the Q9-Flux emulator (68030).
+As of 2026-12-03. 68k: built with profile `AQQ` against the C library of Q9-QCC `main` (a682602) with the fix of Q9-QCC PR #43, checked in the Q9-Flux emulator (68030).
 
 ## Legend
 
@@ -25,18 +25,18 @@ The causes 1 to 6 named in the notes are explained in [../STATUS.md](../STATUS.m
 
 | Tool | 68k | x86 | ARM64 | Cause / note |
 |---|:-:|:-:|:-:|---|
-| beam | 🟡 | ✗ | ✗ | sends, but reports 2 packets sent for a count of 1 |
+| beam | 🟡 | ✗ | ✗ | sends count + 1 packets as intended (start packet 0 to end packet); reception not checked |
 | bootptest | 🟡 | ✗ | ✗ | only the start checked (no BOOTP server) |
 | bootpwait | 🟡 | ✗ | ✗ | only the start checked (no BOOTP server) |
 | host | 🟢 | ✗ | ✗ | `localhost` → 127.0.0.1 |
 | hostconf | 🔴 | ✗ | ✗ | does not build: `endhostconfent` (cause 2) |
-| ifconfig | 🔴 | ✗ | ✗ | "can't read address for en0" – the interface query fails, cause open |
+| ifconfig | 🟢 | ✗ | ✗ | enet0 (default) and lo0 checked; needs Q9-QCC PR #44 (struct field by value), before it printed 0.0.0.0 or crashed |
 | inetd | 🔴 | ✗ | ✗ | does not build: `getinetdent` (cause 2) |
 | intent | 🔴 | ✗ | ✗ | does not build: `endintent` (cause 2) |
 | mrecv | 🟢 | ✗ | ✗ | receives the message of msend over multicast (needs cause 1 fixed) |
 | msend | 🟢 | ✗ | ✗ | message received by mrecv |
 | netstat | 🔴 | ✗ | ✗ | does not build: `endroutent` (cause 2) |
-| ping | 🟡 | ✗ | ✗ | the reply arrives, but the sender is shown as 0.0.0.0 |
+| ping | 🟢 | ✗ | ✗ | reply from 127.0.0.1; needs Q9-QCC PR #44 (struct field by value), before it showed 0.0.0.0 |
 | proto | 🟢 | ✗ | ✗ | `tcp` → 6 |
 | rdir | 🔴 | ✗ | ✗ | does not build: `clnt_call` (cause 3) |
 | rmsg | 🔴 | ✗ | ✗ | does not build: `clnt_call` (cause 3) |

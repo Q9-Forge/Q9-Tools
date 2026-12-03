@@ -4,7 +4,7 @@ German version: [STATUS_de.md](STATUS_de.md)
 
 Overview: [../STATUS.md](../STATUS.md)
 
-As of 2026-12-03. 68k: built with profile `AQQ` against the C library of Q9-QCC `main` (fe519a0) with the fix of Q9-QCC PR #43, checked in the Q9-Flux emulator (68030).
+As of 2026-12-03. 68k: built with profile `AQQ` against the C library of Q9-QCC `main` (a682602) with the fix of Q9-QCC PR #43, checked in the Q9-Flux emulator (68030).
 
 ## Legend
 
@@ -39,9 +39,9 @@ The causes 1 to 6 named in the notes are explained in [../STATUS.md](../STATUS.m
 | dcheck | 🟡 | ✗ | ✗ | read-only, no repair; works with `/dd@`, error 214 with `/dd` |
 | deiniz | 🟢 | ✗ | ✗ |  |
 | del | 🟢 | ✗ | 🟡 | `-z` with names from standard input checked |
-| deldir | 🔴 | ✗ | 🟡 | an empty directory just created: "unable to remove directory" – error 214 |
+| deldir | 🟢 | ✗ | 🟡 | removes an empty directory, refuses one that is not empty (fixed 2026-12-03: delete as a plain file after clearing the directory attribute) |
 | devs | 🟡 | ✗ | ✗ | no driver or descriptor names (cause 4) |
-| dir | 🟢 | ✗ | 🟡 | `dir`, `dir -e` |
+| dir | 🟢 | ✗ | 🟡 | `dir`, `dir -e`; the last line end on a terminal needs Q9-QCC PR #45 (putchar) |
 | dump | 🟢 | ✗ | 🟡 |  |
 | echo | 🟢 | ✗ | 🟡 | redirection and pipe checked (needs cause 1 fixed) |
 | events | 🔴 | ✗ | ✗ | not implemented: "requires the Q9 event-table query service" |
