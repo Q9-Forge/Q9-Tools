@@ -30,7 +30,7 @@ Für Q9/x86 ist noch kein Tool verfügbar: Im SDK fehlen die x86-Header und die 
 
 ARM64 (SYSTEM): wird im ARM64-Build von Q9-OS mit der Kleinlaufzeit aus ports/arm64 gebaut, hier nicht geprüft.
 
-Fehlende Befehle: Abgleich mit den Befehlssätzen beider Linien des Referenzsystems (68k und x86); Beispiele und Testprogramme der Referenz (ex1_rcv, ex1_snd, example3, spf_test, itemtest, looptest, mt_csl, mt_maui, prototst, pulsercv, pulsesnd, testime, testpci, ttest) sind nicht gezählt. Befehle, die es nur in Q9-Tools gibt, zählen nicht mit.
+Fehlende Befehle: Abgleich mit den Befehlssätzen beider Linien des Referenzsystems (68k und x86); die 14 Beispiel- und Testprogramme der Referenz sind nicht gezählt. Befehle, die es nur in Q9-Tools gibt, zählen nicht mit.
 
 ## Ursachen
 

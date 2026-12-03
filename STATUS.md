@@ -30,7 +30,7 @@ No Q9/x86 tool is available yet: the SDK has no x86 headers and no x86 C library
 
 ARM64 (SYSTEM): built by the ARM64 build of Q9-OS with the small runtime of ports/arm64, not checked here.
 
-Missing commands: compared with the command sets of both lines of the reference system (68k and x86); examples and test programs of the reference (ex1_rcv, ex1_snd, example3, spf_test, itemtest, looptest, mt_csl, mt_maui, prototst, pulsercv, pulsesnd, testime, testpci, ttest) are left out. Commands that exist only in Q9-Tools are not counted.
+Missing commands: compared with the command sets of both lines of the reference system (68k and x86); the 14 examples and test programs of the reference are left out. Commands that exist only in Q9-Tools are not counted.
 
 ## Common causes
 
