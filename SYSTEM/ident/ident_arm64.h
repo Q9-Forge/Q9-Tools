@@ -92,27 +92,22 @@ static int identify_resident(const char *path, const struct ident_options *optio
         if (attr_rev & 0x4000) fputs(", Sticky", stdout);
         if (attr_rev & 0x2000) fputs(", System state", stdout);
         putchar('\015');
+        putchar('\015');
     }
     return good_crc && good_parity ? 0 : 1;
 invalid:
     fprintf(stderr, "ident: incomplete or invalid module '%s'\015", path); return 1;
 }
 
+struct ident_file_source { FILE *file; unsigned long base; };
 static int ident_file_read(void *ctx, unsigned long offset, void *buffer, unsigned int count)
 {
-    FILE *file = ctx;
-    return fseek(file, (long)offset, SEEK_SET) || fread(buffer, 1, count, file) != count;
+    struct ident_file_source *source = ctx;
+    return fseek(source->file, (long)(source->base + offset), SEEK_SET) ||
+           fread(buffer, 1, count, source->file) != count;
 }
-static int identify_file(const char *path, const struct ident_options *options)
+static int ident_file_report(struct q9_ident_info parsed, const struct ident_options *options)
 {
-    FILE *file = fopen(path, "rb");
-    struct q9_ident_info parsed;
-    long extent;
-    if (!file) { fprintf(stderr, "ident: unable to open '%s'\015", path); return 1; }
-    int failed = fseek(file, 0, SEEK_END) || (extent = ftell(file)) < 0;
-    if (!failed) failed = q9_ident_parse(ident_file_read, file, (unsigned long)extent, &parsed);
-    if (fclose(file)) failed = 1;
-    if (failed) { fprintf(stderr, "ident: incomplete or invalid module '%s'\015", path); return 1; }
     if (options->silent && parsed.good_crc) return parsed.good_parity ? 0 : 1;
     if (options->quick || options->silent) {
         printf("%5u $%04X $%04X $%06lX %c %s\015", parsed.edition, parsed.type_lang, parsed.attr_rev,
@@ -133,8 +128,35 @@ static int identify_file(const char *path, const struct ident_options *options)
             ident_number("Data size:", parsed.data, options->hex);
             ident_number("Stack size:", parsed.stack, options->hex);
         }
+        putchar('\015');
     }
     return parsed.good_crc && parsed.good_parity ? 0 : 1;
+}
+
+static int identify_file(const char *path, const struct ident_options *options)
+{
+    FILE *file = fopen(path, "rb");
+    long extent;
+    int status = 0;
+    struct ident_file_source source = {file, 0};
+    if (!file) { fprintf(stderr, "ident: unable to open '%s'\015", path); return 1; }
+    if (fseek(file, 0, SEEK_END) || (extent = ftell(file)) <= 0) {
+        fprintf(stderr, "ident: empty or unreadable file '%s'\015", path);
+        status = 1;
+    } else while (source.base < (unsigned long)extent) {
+        struct q9_ident_info parsed;
+        unsigned long remaining = (unsigned long)extent - source.base;
+        if (q9_ident_parse(ident_file_read, &source, remaining, &parsed) ||
+            !parsed.size || parsed.size > remaining) {
+            fprintf(stderr, "ident: incomplete or invalid module '%s' at offset $%lX\015", path, source.base);
+            status = 1;
+            break;
+        }
+        status |= ident_file_report(parsed, options);
+        source.base += parsed.size;
+    }
+    if (fclose(file)) status = 1;
+    return status;
 }
 
 int main(int argc, char **argv)
