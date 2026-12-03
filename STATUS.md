@@ -2,7 +2,7 @@
 
 German version: [STATUS_de.md](STATUS_de.md)
 
-As of 2026-12-03. 68k: built with profile `AQQ` against the C library of Q9-QCC `main` (fe519a0) with the fix of Q9-QCC PR #43, checked in the Q9-Flux emulator (68030).
+As of 2026-12-03. 68k: built with profile `AQQ` against the C library of Q9-QCC `main` (a682602) with the fix of Q9-QCC PR #43, checked in the Q9-Flux emulator (68030).
 
 Status per group; the single tools with one column per architecture are in the STATUS file of each group directory.
 
@@ -21,11 +21,11 @@ Status per group; the single tools with one column per architecture are in the S
 
 | Group | Tools | 68k 🟢 | 68k 🟡 | 68k 🔴 | ⚪ host | x86 | ARM64 | missing vs. reference | Details |
 |---|--:|--:|--:|--:|--:|:-:|:-:|--:|---|
-| SYSTEM | 49 | 38 | 7 | 4 | 0 | ✗ | 🟡 15 | 80 | [SYSTEM/STATUS.md](SYSTEM/STATUS.md) |
-| NETWORK | 29 | 7 | 6 | 16 | 0 | ✗ | ✗ | 56 | [NETWORK/STATUS.md](NETWORK/STATUS.md) |
+| SYSTEM | 49 | 39 | 7 | 3 | 0 | ✗ | 🟡 15 | 80 | [SYSTEM/STATUS.md](SYSTEM/STATUS.md) |
+| NETWORK | 29 | 9 | 5 | 15 | 0 | ✗ | ✗ | 56 | [NETWORK/STATUS.md](NETWORK/STATUS.md) |
 | MEDIA | 4 | 0 | 4 | 0 | 0 | ✗ | ✗ | 2 | [MEDIA/STATUS.md](MEDIA/STATUS.md) |
 | DEVELOPMENT | 3 | 1 | 0 | 0 | 2 | ✗ | ✗ | 9 | [DEVELOPMENT/STATUS.md](DEVELOPMENT/STATUS.md) |
-| **Total** | **85** | **46** | **17** | **20** | **2** | ✗ | 🟡 15 | **147** | |
+| **Total** | **85** | **49** | **16** | **18** | **2** | ✗ | 🟡 15 | **147** | |
 
 No Q9/x86 tool is available yet: the SDK has no x86 headers and no x86 C library; so far only test builds of the objects exist (docs/X86_PORTING_STATUS.md).
 

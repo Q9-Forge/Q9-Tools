@@ -4,7 +4,7 @@ English version: [STATUS.md](STATUS.md)
 
 Übersicht: [../STATUS_de.md](../STATUS_de.md)
 
-Stand: 2026-12-03. 68k: gebaut mit Profil `AQQ` gegen die C-Bibliothek aus Q9-QCC `main` (fe519a0) mit der Korrektur aus Q9-QCC PR #43, geprüft im Emulator Q9-Flux (68030).
+Stand: 2026-12-03. 68k: gebaut mit Profil `AQQ` gegen die C-Bibliothek aus Q9-QCC `main` (a682602) mit der Korrektur aus Q9-QCC PR #43, geprüft im Emulator Q9-Flux (68030).
 
 ## Legende
 
@@ -39,9 +39,9 @@ Die in den Bemerkungen genannten Ursachen 1 bis 6 stehen in [../STATUS_de.md](..
 | dcheck | 🟡 | ✗ | ✗ | nur lesend, keine Reparatur; arbeitet mit `/dd@`, mit `/dd` Fehler 214 |
 | deiniz | 🟢 | ✗ | ✗ |  |
 | del | 🟢 | ✗ | 🟡 | `-z` mit Namen von der Standardeingabe geprüft |
-| deldir | 🔴 | ✗ | 🟡 | frisch angelegtes leeres Verzeichnis: „unable to remove directory“ – Fehler 214 |
+| deldir | 🟢 | ✗ | 🟡 | löscht ein leeres Verzeichnis, lehnt ein volles ab (behoben 2026-12-03: nach Entfernen des Verzeichnisattributs als Datei löschen) |
 | devs | 🟡 | ✗ | ✗ | keine Treiber- und Deskriptornamen (Ursache 4) |
-| dir | 🟢 | ✗ | 🟡 | `dir`, `dir -e` |
+| dir | 🟢 | ✗ | 🟡 | `dir`, `dir -e`; das letzte Zeilenende am Terminal braucht Q9-QCC PR #45 (putchar) |
 | dump | 🟢 | ✗ | 🟡 |  |
 | echo | 🟢 | ✗ | 🟡 | Umleitung und Pipe geprüft (braucht die Korrektur zu Ursache 1) |
 | events | 🔴 | ✗ | ✗ | nicht umgesetzt: „requires the Q9 event-table query service“ |
