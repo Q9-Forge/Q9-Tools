@@ -3,7 +3,7 @@
 //
 // Description: Join a UDP multicast group and print one received message.
 // Owner:       afoe / cla
-// Version:     0.11
+// Version:     0.12
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //
@@ -13,6 +13,7 @@
 //---------+-----+--------------------------------------------------------------------------+------
 // 26-08-10| 0.10| Initial version                                                          | cla
 // 26-11-25| 0.11| File and function headers, comments in English                           | cla
+// 26-12-03| 0.12| _os_getstat/_os_setstat bridges removed (now in qclib)                   | cla
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <stdio.h>
@@ -23,18 +24,6 @@
 #include <SPF/BSD/sys/socket.h>
 #include <SPF/BSD/netinet/in.h>
 #include <SPF/BSD/netdb.h>
-extern int getstat(int,int,void*); extern int setstat(int,int,void*);
-
-//-------------------------------------------------------------------------------------------------
-// Function:    _os_getstat, _os_setstat
-// Description: Provide _os_getstat and _os_setstat for the socket library by forwarding
-//              to the getstat and setstat C library functions (both on one line).
-// Parameter:   int p                                   path number
-//              unsigned long c                         status code
-//              void *b                                 status data buffer
-// Return:      int                                     0 on success, -1 on error
-//-------------------------------------------------------------------------------------------------
-int _os_getstat(int p,unsigned long c,void*b){return getstat(p,(int)c,b);} int _os_setstat(int p,unsigned long c,void*b){return setstat(p,(int)c,b);}
 
 //-------------------------------------------------------------------------------------------------
 // Function:    usage

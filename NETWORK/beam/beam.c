@@ -3,7 +3,7 @@
 //
 // Description: Send a series of numbered 1000-byte UDP test packets to a host and port.
 // Owner:       afoe / cla
-// Version:     0.12
+// Version:     0.13
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //
@@ -14,6 +14,7 @@
 // 26-08-10| 0.10| Initial version                                                          | cla
 // 26-11-25| 0.11| File and function headers, comments in English                           | cla
 // 26-11-26| 0.12| Reword usage and diagnostic messages                                     | gud
+// 26-12-03| 0.13| _os_getstat/_os_setstat bridges removed (now in qclib)                   | cla
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <stdio.h>
@@ -25,29 +26,6 @@
 #include <SPF/BSD/sys/socket.h>
 #include <SPF/BSD/netinet/in.h>
 #include <SPF/BSD/netdb.h>
-
-extern int getstat(int, int, void *);
-extern int setstat(int, int, void *);
-
-//-------------------------------------------------------------------------------------------------
-// Function:    _os_getstat
-// Description: Provide _os_getstat on top of the getstat library call.
-// Parameter:   int p                                   path number
-//              unsigned long c                         status code
-//              void *b                                 parameter block
-// Return:      int                                     result of getstat
-//-------------------------------------------------------------------------------------------------
-int _os_getstat(int p, unsigned long c, void *b) { return getstat(p, (int)c, b); }
-
-//-------------------------------------------------------------------------------------------------
-// Function:    _os_setstat
-// Description: Provide _os_setstat on top of the setstat library call.
-// Parameter:   int p                                   path number
-//              unsigned long c                         status code
-//              void *b                                 parameter block
-// Return:      int                                     result of setstat
-//-------------------------------------------------------------------------------------------------
-int _os_setstat(int p, unsigned long c, void *b) { return setstat(p, (int)c, b); }
 
 // packet size in bytes (12-byte header included) and default UDP port
 #define PACKET_SIZE 1000
