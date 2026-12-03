@@ -30,16 +30,16 @@ Die in den Bemerkungen genannten Ursachen 1 bis 6 stehen in [../STATUS_de.md](..
 
 ## Fehlend gegenüber dem Referenzsystem
 
-Befehle des Referenzsystems, die es in Q9-Tools noch nicht gibt (auf keiner Architektur verfügbar).
+Befehle des Referenzsystems, die es in Q9-Tools noch nicht gibt (auf keiner Architektur verfügbar). Die Spalte „Referenz“ sagt, in welcher Linie des Referenzsystems es den Befehl gibt: 68k, x86 oder beide.
 
-| Tool | 68k | x86 | ARM64 | Zweck |
-|---|:-:|:-:|:-:|---|
-| debug | ✗ | ✗ | ✗ | Debugger für Programme |
-| editmod | ✗ | ✗ | ✗ | Moduleditor |
-| make | ✗ | ✗ | ✗ | Bauwerkzeug auf dem Ziel (auf den Hosts: qmake) |
-| mkdatmod | ✗ | ✗ | ✗ | Datenmodul aus einer Datei |
-| moded | ✗ | ✗ | ✗ | Moduldeskriptor-Editor |
-| padrom | ✗ | ✗ | ✗ | ROM-Abbild auffüllen |
-| romsplit | ✗ | ✗ | ✗ | ROM-Abbild teilen |
-| rpcdbgen | ✗ | ✗ | ✗ | – |
-| rpcgen | ✗ | ✗ | ✗ | RPC-Codegenerator |
+| Tool | 68k | x86 | ARM64 | Referenz | Zweck |
+|---|:-:|:-:|:-:|:-:|---|
+| debug | ✗ | ✗ | ✗ | 68k | Debugger für Programme |
+| editmod | ✗ | ✗ | ✗ | 68k + x86 | Moduleditor |
+| make | ✗ | ✗ | ✗ | 68k + x86 | Bauwerkzeug auf dem Ziel (auf den Hosts: qmake) |
+| mkdatmod | ✗ | ✗ | ✗ | 68k + x86 | Datenmodul aus einer Datei |
+| moded | ✗ | ✗ | ✗ | 68k | Moduldeskriptor-Editor |
+| padrom | ✗ | ✗ | ✗ | 68k + x86 | ROM-Abbild auffüllen |
+| romsplit | ✗ | ✗ | ✗ | 68k + x86 | ROM-Abbild teilen |
+| rpcdbgen | ✗ | ✗ | ✗ | 68k + x86 | – |
+| rpcgen | ✗ | ✗ | ✗ | 68k | RPC-Codegenerator |

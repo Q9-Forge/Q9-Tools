@@ -20,17 +20,17 @@ Status per group; the single tools with one column per architecture are in the S
 
 | Group | Tools | 68k 🟢 | 68k 🟡 | 68k 🔴 | ⚪ host | x86 | ARM64 | missing vs. reference | Details |
 |---|--:|--:|--:|--:|--:|:-:|:-:|--:|---|
-| SYSTEM | 49 | 38 | 7 | 4 | 0 | ✗ | 🟡 15 | 48 | [SYSTEM/STATUS.md](SYSTEM/STATUS.md) |
-| NETWORK | 29 | 7 | 6 | 16 | 0 | ✗ | ✗ | 51 | [NETWORK/STATUS.md](NETWORK/STATUS.md) |
-| MEDIA | 4 | 0 | 4 | 0 | 0 | ✗ | ✗ | 1 | [MEDIA/STATUS.md](MEDIA/STATUS.md) |
+| SYSTEM | 49 | 38 | 7 | 4 | 0 | ✗ | 🟡 15 | 80 | [SYSTEM/STATUS.md](SYSTEM/STATUS.md) |
+| NETWORK | 29 | 7 | 6 | 16 | 0 | ✗ | ✗ | 56 | [NETWORK/STATUS.md](NETWORK/STATUS.md) |
+| MEDIA | 4 | 0 | 4 | 0 | 0 | ✗ | ✗ | 2 | [MEDIA/STATUS.md](MEDIA/STATUS.md) |
 | DEVELOPMENT | 3 | 1 | 0 | 0 | 2 | ✗ | ✗ | 9 | [DEVELOPMENT/STATUS.md](DEVELOPMENT/STATUS.md) |
-| **Total** | **85** | **46** | **17** | **20** | **2** | ✗ | 🟡 15 | **109** | |
+| **Total** | **85** | **46** | **17** | **20** | **2** | ✗ | 🟡 15 | **147** | |
 
 No Q9/x86 tool is available yet: the SDK has no x86 headers and no x86 C library; so far only test builds of the objects exist (docs/X86_PORTING_STATUS.md).
 
 ARM64 (SYSTEM): built by the ARM64 build of Q9-OS with the small runtime of ports/arm64, not checked here.
 
-Missing commands: compared with the command set of the reference system; examples and test programs of the reference (ex1_rcv, ex1_snd, example3, spf_test) are left out. Commands that exist only in Q9-Tools are not counted.
+Missing commands: compared with the command sets of both lines of the reference system (68k and x86); examples and test programs of the reference (ex1_rcv, ex1_snd, example3, spf_test, itemtest, looptest, mt_csl, mt_maui, prototst, pulsercv, pulsesnd, testime, testpci, ttest) are left out. Commands that exist only in Q9-Tools are not counted.
 
 ## Common causes
 

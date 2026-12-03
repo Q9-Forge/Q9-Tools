@@ -31,8 +31,9 @@ Die in den Bemerkungen genannten Ursachen 1 bis 6 stehen in [../STATUS_de.md](..
 
 ## Fehlend gegenüber dem Referenzsystem
 
-Befehle des Referenzsystems, die es in Q9-Tools noch nicht gibt (auf keiner Architektur verfügbar).
+Befehle des Referenzsystems, die es in Q9-Tools noch nicht gibt (auf keiner Architektur verfügbar). Die Spalte „Referenz“ sagt, in welcher Linie des Referenzsystems es den Befehl gibt: 68k, x86 oder beide.
 
-| Tool | 68k | x86 | ARM64 | Zweck |
-|---|:-:|:-:|:-:|---|
-| mmlib | ✗ | ✗ | ✗ | Grafik- und Multimedia-Bibliotheksmodul (Modul, kein Befehl; Referenzname nicht übernommen) |
+| Tool | 68k | x86 | ARM64 | Referenz | Zweck |
+|---|:-:|:-:|:-:|:-:|---|
+| cdplay | ✗ | ✗ | ✗ | x86 | Audio-CD abspielen |
+| mmlib | ✗ | ✗ | ✗ | 68k + x86 | Grafik- und Multimedia-Bibliotheksmodul (Modul, kein Befehl; Referenzname nicht übernommen) |

@@ -31,8 +31,9 @@ The causes 1 to 6 named in the notes are explained in [../STATUS.md](../STATUS.m
 
 ## Missing compared with the reference system
 
-Commands of the reference system that Q9-Tools does not have yet (not available on any architecture).
+Commands of the reference system that Q9-Tools does not have yet (not available on any architecture). The column "Reference" tells in which line of the reference system the command exists: 68k, x86 or both.
 
-| Tool | 68k | x86 | ARM64 | Purpose |
-|---|:-:|:-:|:-:|---|
-| mmlib | ✗ | ✗ | ✗ | graphics and multimedia library module (module, no command; reference name not used) |
+| Tool | 68k | x86 | ARM64 | Reference | Purpose |
+|---|:-:|:-:|:-:|:-:|---|
+| cdplay | ✗ | ✗ | ✗ | x86 | play an audio CD |
+| mmlib | ✗ | ✗ | ✗ | 68k + x86 | graphics and multimedia library module (module, no command; reference name not used) |

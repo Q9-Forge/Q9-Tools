@@ -20,17 +20,17 @@ Stand je Gruppe; die einzelnen Tools mit einer Spalte je Architektur stehen in d
 
 | Gruppe | Tools | 68k 🟢 | 68k 🟡 | 68k 🔴 | ⚪ Host | x86 | ARM64 | fehlend ggü. Referenz | Details |
 |---|--:|--:|--:|--:|--:|:-:|:-:|--:|---|
-| SYSTEM | 49 | 38 | 7 | 4 | 0 | ✗ | 🟡 15 | 48 | [SYSTEM/STATUS_de.md](SYSTEM/STATUS_de.md) |
-| NETWORK | 29 | 7 | 6 | 16 | 0 | ✗ | ✗ | 51 | [NETWORK/STATUS_de.md](NETWORK/STATUS_de.md) |
-| MEDIA | 4 | 0 | 4 | 0 | 0 | ✗ | ✗ | 1 | [MEDIA/STATUS_de.md](MEDIA/STATUS_de.md) |
+| SYSTEM | 49 | 38 | 7 | 4 | 0 | ✗ | 🟡 15 | 80 | [SYSTEM/STATUS_de.md](SYSTEM/STATUS_de.md) |
+| NETWORK | 29 | 7 | 6 | 16 | 0 | ✗ | ✗ | 56 | [NETWORK/STATUS_de.md](NETWORK/STATUS_de.md) |
+| MEDIA | 4 | 0 | 4 | 0 | 0 | ✗ | ✗ | 2 | [MEDIA/STATUS_de.md](MEDIA/STATUS_de.md) |
 | DEVELOPMENT | 3 | 1 | 0 | 0 | 2 | ✗ | ✗ | 9 | [DEVELOPMENT/STATUS_de.md](DEVELOPMENT/STATUS_de.md) |
-| **Summe** | **85** | **46** | **17** | **20** | **2** | ✗ | 🟡 15 | **109** | |
+| **Summe** | **85** | **46** | **17** | **20** | **2** | ✗ | 🟡 15 | **147** | |
 
 Für Q9/x86 ist noch kein Tool verfügbar: Im SDK fehlen die x86-Header und die x86-C-Bibliothek; bisher gibt es nur Probebauten der Objekte (docs/X86_PORTING_STATUS.md).
 
 ARM64 (SYSTEM): wird im ARM64-Build von Q9-OS mit der Kleinlaufzeit aus ports/arm64 gebaut, hier nicht geprüft.
 
-Fehlende Befehle: Abgleich mit dem Befehlssatz des Referenzsystems; Beispiele und Testprogramme der Referenz (ex1_rcv, ex1_snd, example3, spf_test) sind nicht gezählt. Befehle, die es nur in Q9-Tools gibt, zählen nicht mit.
+Fehlende Befehle: Abgleich mit den Befehlssätzen beider Linien des Referenzsystems (68k und x86); Beispiele und Testprogramme der Referenz (ex1_rcv, ex1_snd, example3, spf_test, itemtest, looptest, mt_csl, mt_maui, prototst, pulsercv, pulsesnd, testime, testpci, ttest) sind nicht gezählt. Befehle, die es nur in Q9-Tools gibt, zählen nicht mit.
 
 ## Ursachen
 

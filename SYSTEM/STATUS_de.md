@@ -78,55 +78,87 @@ Die in den Bemerkungen genannten Ursachen 1 bis 6 stehen in [../STATUS_de.md](..
 
 ## Fehlend gegenüber dem Referenzsystem
 
-Befehle des Referenzsystems, die es in Q9-Tools noch nicht gibt (auf keiner Architektur verfügbar).
+Befehle des Referenzsystems, die es in Q9-Tools noch nicht gibt (auf keiner Architektur verfügbar). Die Spalte „Referenz“ sagt, in welcher Linie des Referenzsystems es den Befehl gibt: 68k, x86 oder beide.
 
-| Tool | 68k | x86 | ARM64 | Zweck |
-|---|:-:|:-:|:-:|---|
-| backup | ✗ | ✗ | ✗ | Datenträgersicherung |
-| bfed | ✗ | ✗ | ✗ | – |
-| bootgen | ✗ | ✗ | ✗ | Bootdatei schreiben (Referenzname nicht übernommen) |
-| cfp | ✗ | ✗ | ✗ | Befehlsdatei-Prozessor |
-| cio | ✗ | ✗ | ✗ | C-E/A-Trapmodul (Modul, kein Befehl) |
-| code | ✗ | ✗ | ✗ | Tastencodes anzeigen |
-| com | ✗ | ✗ | ✗ | – |
-| compress | ✗ | ✗ | ✗ | Textdateien verdichten |
-| csl | ✗ | ✗ | ✗ | gemeinsames C-Bibliotheksmodul (Modul, kein Befehl) |
-| cudo | ✗ | ✗ | ✗ | – |
-| diskcache | ✗ | ✗ | ✗ | Plattencache steuern |
-| dpsplit | ✗ | ✗ | ✗ | – |
-| dsave | ✗ | ✗ | ✗ | Prozedurdatei zum Kopieren eines Verzeichnisbaums |
-| edt | ✗ | ✗ | ✗ | Zeileneditor |
-| exbin | ✗ | ✗ | ✗ | S-Records nach Binär |
-| expand | ✗ | ✗ | ✗ | verdichteten Text entpacken |
-| format | ✗ | ✗ | ✗ | Datenträger formatieren |
-| frestore | ✗ | ✗ | ✗ | Dateisystem-Sicherung zurückspielen |
-| fsave | ✗ | ✗ | ✗ | Dateisystem sichern |
-| irqs | ✗ | ✗ | ✗ | Interrupt-Polling-Tabelle anzeigen |
-| kermit | ✗ | ✗ | ✗ | serielle Dateiübertragung |
-| lmm | ✗ | ✗ | ✗ | – |
-| login | ✗ | ✗ | ✗ | Benutzeranmeldung |
-| maps | ✗ | ✗ | ✗ | Speicherkarten der Prozesse |
-| math | ✗ | ✗ | ✗ | Mathe-Trapmodul (Modul, kein Befehl) |
-| merge | ✗ | ✗ | ✗ | Dateien nacheinander nach stdout |
-| mount | ✗ | ✗ | ✗ | Dateisystem einhängen |
-| mshell | ✗ | ✗ | ✗ | – |
-| on | ✗ | ✗ | ✗ | – |
-| p2init | ✗ | ✗ | ✗ | Erweiterungsmodule initialisieren |
-| partdgen | ✗ | ✗ | ✗ | Partitionsdeskriptoren |
-| partition | ✗ | ✗ | ✗ | Platte partitionieren |
-| pcformat | ✗ | ✗ | ✗ | PC-Datenträger formatieren |
-| pwrstat | ✗ | ✗ | ✗ | Stromversorgungsstatus |
-| rldd | ✗ | ✗ | ✗ | – |
-| shell | ✗ | ✗ | ✗ | Befehls-Shell |
-| su | ✗ | ✗ | ✗ | Benutzer wechseln |
-| tape | ✗ | ✗ | ✗ | Bandsteuerung |
-| tapegen | ✗ | ✗ | ✗ | Boot-Band schreiben |
-| tapestart | ✗ | ✗ | ✗ | Start vom Band |
-| tar | ✗ | ✗ | ✗ | Bandarchiv |
-| target | ✗ | ✗ | ✗ | – |
-| tmode | ✗ | ✗ | ✗ | Terminal-Pfadoptionen (der ARM64-Build von Q9-OS erwartet SYSTEM/tmode) |
-| tsmon | ✗ | ✗ | ✗ | Timesharing-Monitor (Anmeldung an Terminals) |
-| umacs | ✗ | ✗ | ✗ | Bildschirmeditor |
-| undel | ✗ | ✗ | ✗ | gelöschte Dateien zurückholen |
-| unzip | ✗ | ✗ | ✗ | ZIP-Archive entpacken |
-| xmode | ✗ | ✗ | ✗ | Gerätedeskriptor-Optionen |
+| Tool | 68k | x86 | ARM64 | Referenz | Zweck |
+|---|:-:|:-:|:-:|:-:|---|
+| activ | ✗ | ✗ | ✗ | x86 | angehaltenen Prozess fortsetzen |
+| alias | ✗ | ✗ | ✗ | x86 | Pfadlisten-Aliase setzen |
+| backup | ✗ | ✗ | ✗ | 68k + x86 | Datenträgersicherung |
+| bfed | ✗ | ✗ | ✗ | 68k + x86 | – |
+| bootgen | ✗ | ✗ | ✗ | 68k + x86 | Bootstrap bzw. Bootdatei auf ein Gerät schreiben (68k: anderer Name) |
+| cachechk | ✗ | ✗ | ✗ | x86 | – |
+| cdeject | ✗ | ✗ | ✗ | x86 | CD auswerfen |
+| cfp | ✗ | ✗ | ✗ | 68k + x86 | Befehlsdatei-Prozessor |
+| cio | ✗ | ✗ | ✗ | 68k | C-E/A-Trapmodul (Modul, kein Befehl) |
+| cmdd | ✗ | ✗ | ✗ | x86 | – |
+| code | ✗ | ✗ | ✗ | 68k + x86 | Tastencodes anzeigen |
+| com | ✗ | ✗ | ✗ | 68k | – |
+| compress | ✗ | ✗ | ✗ | 68k + x86 | Textdateien verdichten |
+| csl | ✗ | ✗ | ✗ | 68k + x86 | gemeinsames C-Bibliotheksmodul (Modul, kein Befehl) |
+| cudo | ✗ | ✗ | ✗ | 68k + x86 | – |
+| delmdir | ✗ | ✗ | ✗ | x86 | Modulverzeichnis löschen |
+| demoncd | ✗ | ✗ | ✗ | x86 | – |
+| diskcache | ✗ | ✗ | ✗ | 68k + x86 | Plattencache steuern |
+| dmppci | ✗ | ✗ | ✗ | x86 | PCI-Konfiguration ausgeben (PC-Hardware) |
+| dosfile | ✗ | ✗ | ✗ | x86 | DOS-Datei umwandeln |
+| dpsplit | ✗ | ✗ | ✗ | 68k + x86 | – |
+| dsave | ✗ | ✗ | ✗ | 68k + x86 | Prozedurdatei zum Kopieren eines Verzeichnisbaums |
+| edt | ✗ | ✗ | ✗ | 68k + x86 | Zeileneditor |
+| exbin | ✗ | ✗ | ✗ | 68k + x86 | S-Records nach Binär |
+| expand | ✗ | ✗ | ✗ | 68k + x86 | verdichteten Text entpacken |
+| fcopy | ✗ | ✗ | ✗ | x86 | Dateien laut Skript auf eine Diskette kopieren |
+| fdisk | ✗ | ✗ | ✗ | x86 | Partitionstabelle einer PC-Platte anzeigen und ändern |
+| format | ✗ | ✗ | ✗ | 68k + x86 | Datenträger formatieren |
+| frestore | ✗ | ✗ | ✗ | 68k + x86 | Dateisystem-Sicherung zurückspielen |
+| fsave | ✗ | ✗ | ✗ | 68k + x86 | Dateisystem sichern |
+| gimmeio | ✗ | ✗ | ✗ | x86 | – |
+| int10h | ✗ | ✗ | ✗ | x86 | – (PC-BIOS) |
+| irqs | ✗ | ✗ | ✗ | 68k + x86 | Interrupt-Polling-Tabelle anzeigen |
+| kermit | ✗ | ✗ | ✗ | 68k + x86 | serielle Dateiübertragung |
+| lmm | ✗ | ✗ | ✗ | 68k + x86 | – |
+| ln | ✗ | ✗ | ✗ | x86 | Verweis auf eine Datei anlegen |
+| loggerd | ✗ | ✗ | ✗ | x86 | – |
+| login | ✗ | ✗ | ✗ | 68k + x86 | Benutzeranmeldung |
+| loop | ✗ | ✗ | ✗ | x86 | Programme wiederholt ausführen |
+| makmdir | ✗ | ✗ | ✗ | x86 | Modulverzeichnis anlegen |
+| maps | ✗ | ✗ | ✗ | 68k | Speicherkarten der Prozesse |
+| math | ✗ | ✗ | ✗ | 68k | Mathe-Trapmodul (Modul, kein Befehl) |
+| mdattr | ✗ | ✗ | ✗ | x86 | Zugriffsrechte eines Modulverzeichnisses |
+| merge | ✗ | ✗ | ✗ | 68k + x86 | Dateien nacheinander nach stdout |
+| mount | ✗ | ✗ | ✗ | 68k + x86 | Dateisystem einhängen |
+| mouse | ✗ | ✗ | ✗ | x86 | – |
+| mshell | ✗ | ✗ | ✗ | 68k + x86 | – |
+| on | ✗ | ✗ | ✗ | 68k | – |
+| p2init | ✗ | ✗ | ✗ | 68k + x86 | Erweiterungsmodule initialisieren |
+| park | ✗ | ✗ | ✗ | x86 | Festplattenköpfe parken |
+| partdgen | ✗ | ✗ | ✗ | 68k | Partitionsdeskriptoren |
+| partition | ✗ | ✗ | ✗ | 68k | Platte partitionieren |
+| pcformat | ✗ | ✗ | ✗ | 68k + x86 | PC-Datenträger formatieren |
+| pciv | ✗ | ✗ | ✗ | x86 | – (PC-Hardware) |
+| pcmcia | ✗ | ✗ | ✗ | x86 | PCMCIA-Sockel (PC) |
+| pinfo | ✗ | ✗ | ✗ | x86 | – |
+| pwrstat | ✗ | ✗ | ✗ | 68k + x86 | Stromversorgungsstatus |
+| rdtsc | ✗ | ✗ | ✗ | x86 | – (x86-CPU) |
+| rldd | ✗ | ✗ | ✗ | 68k | – |
+| setpci | ✗ | ✗ | ✗ | x86 | PCI-Register setzen (PC-Hardware) |
+| shell | ✗ | ✗ | ✗ | 68k + x86 | Befehls-Shell |
+| slm80386 | ✗ | ✗ | ✗ | x86 | – (x86-CPU) |
+| slmmmx | ✗ | ✗ | ✗ | x86 | – (x86-CPU) |
+| su | ✗ | ✗ | ✗ | 68k + x86 | Benutzer wechseln |
+| suspend | ✗ | ✗ | ✗ | x86 | Prozess anhalten |
+| symbios_info | ✗ | ✗ | ✗ | x86 | SCSI-Controller-Informationen |
+| sysgo | ✗ | ✗ | ✗ | x86 | Startmodul (Modul, kein Befehl) |
+| sysid | ✗ | ✗ | ✗ | x86 | Systemkennung anzeigen |
+| tape | ✗ | ✗ | ✗ | 68k + x86 | Bandsteuerung |
+| tapegen | ✗ | ✗ | ✗ | 68k + x86 | Boot-Band schreiben |
+| tapestart | ✗ | ✗ | ✗ | 68k | Start vom Band |
+| tar | ✗ | ✗ | ✗ | 68k + x86 | Bandarchiv |
+| target | ✗ | ✗ | ✗ | 68k + x86 | – |
+| tmode | ✗ | ✗ | ✗ | 68k + x86 | Terminal-Pfadoptionen (der ARM64-Build von Q9-OS erwartet SYSTEM/tmode) |
+| tsmon | ✗ | ✗ | ✗ | 68k + x86 | Timesharing-Monitor (Anmeldung an Terminals) |
+| umacs | ✗ | ✗ | ✗ | 68k + x86 | Bildschirmeditor |
+| undel | ✗ | ✗ | ✗ | 68k + x86 | gelöschte Dateien zurückholen |
+| unzip | ✗ | ✗ | ✗ | 68k | ZIP-Archive entpacken |
+| vidbios | ✗ | ✗ | ✗ | x86 | Video-BIOS-Aufrufe (PC) |
+| xmode | ✗ | ✗ | ✗ | 68k + x86 | Gerätedeskriptor-Optionen |

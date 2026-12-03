@@ -56,58 +56,63 @@ Die in den Bemerkungen genannten Ursachen 1 bis 6 stehen in [../STATUS_de.md](..
 
 ## Fehlend gegenüber dem Referenzsystem
 
-Befehle des Referenzsystems, die es in Q9-Tools noch nicht gibt (auf keiner Architektur verfügbar).
+Befehle des Referenzsystems, die es in Q9-Tools noch nicht gibt (auf keiner Architektur verfügbar). Die Spalte „Referenz“ sagt, in welcher Linie des Referenzsystems es den Befehl gibt: 68k, x86 oder beide.
 
-| Tool | 68k | x86 | ARM64 | Zweck |
-|---|:-:|:-:|:-:|---|
-| arp | ✗ | ✗ | ✗ | ARP-Tabelle |
-| bootpd | ✗ | ✗ | ✗ | BOOTP-Server |
-| chat | ✗ | ✗ | ✗ | Modemdialog für PPP |
-| dhcp | ✗ | ✗ | ✗ | DHCP-Client |
-| dird | ✗ | ✗ | ✗ | RPC-Verzeichnisserver (Gegenstück zu rdir) |
-| exportfs | ✗ | ✗ | ✗ | NFS-Freigaben |
-| ftp | ✗ | ✗ | ✗ | FTP-Client |
-| ftpd | ✗ | ✗ | ✗ | FTP-Server |
-| ftpdc | ✗ | ✗ | ✗ | FTP-Server je Verbindung |
-| idbdump | ✗ | ✗ | ✗ | Netzwerk-Datenmodul ausgeben (hängt an der /etc-Entscheidung) |
-| idbgen | ✗ | ✗ | ✗ | Netzwerk-Datenmodul erzeugen (hängt an der /etc-Entscheidung) |
-| ipstart | ✗ | ✗ | ✗ | IP-Stack starten |
-| mbdump | ✗ | ✗ | ✗ | Netzpuffer ausgeben |
-| mbinstall | ✗ | ✗ | ✗ | Netzpuffer einrichten |
-| mountd | ✗ | ✗ | ✗ | NFS-Mount-Server |
-| msgd | ✗ | ✗ | ✗ | RPC-Nachrichtenserver (Gegenstück zu rmsg) |
-| ndbmod | ✗ | ✗ | ✗ | Netzwerk-Datenmodul ändern (hängt an der /etc-Entscheidung) |
-| ndpio | ✗ | ✗ | ✗ | – |
-| nfsc | ✗ | ✗ | ✗ | NFS-Client |
-| nfsd | ✗ | ✗ | ✗ | NFS-Server |
-| nfsstat | ✗ | ✗ | ✗ | NFS-Statistik |
-| pcnfsd | ✗ | ✗ | ✗ | PC-NFS-Anmeldeserver |
-| portmap | ✗ | ✗ | ✗ | RPC-Portmapper |
-| pppauth | ✗ | ✗ | ✗ | PPP-Anmeldung |
-| pppd | ✗ | ✗ | ✗ | PPP-Dienst |
-| rcopy | ✗ | ✗ | ✗ | – |
-| rexd | ✗ | ✗ | ✗ | Server für entfernte Ausführung |
-| rexdc | ✗ | ✗ | ✗ | entfernte Ausführung je Verbindung |
-| rload | ✗ | ✗ | ✗ | – |
-| routed | ✗ | ✗ | ✗ | Routing-Dienst |
-| rpcdump | ✗ | ✗ | ✗ | – |
-| rpchost | ✗ | ✗ | ✗ | – |
-| rpr | ✗ | ✗ | ✗ | – |
-| rstatd | ✗ | ✗ | ✗ | RPC-Statistikserver |
-| rup | ✗ | ✗ | ✗ | Rechnerstatus |
-| rusers | ✗ | ✗ | ✗ | entfernte Benutzer |
-| rusersd | ✗ | ✗ | ✗ | Server für entfernte Benutzer |
-| showmount | ✗ | ✗ | ✗ | NFS-Einhängungen |
-| sortd | ✗ | ✗ | ✗ | RPC-Sortierserver (Gegenstück zu rsort) |
-| spfndpd | ✗ | ✗ | ✗ | – |
-| spfndpdc | ✗ | ✗ | ✗ | – |
-| spfnppd | ✗ | ✗ | ✗ | – |
-| spfnppdc | ✗ | ✗ | ✗ | – |
-| spray | ✗ | ✗ | ✗ | RPC-Lasttest |
-| sprayd | ✗ | ✗ | ✗ | RPC-Lasttest-Server |
-| telnetd | ✗ | ✗ | ✗ | Telnet-Server |
-| telnetdc | ✗ | ✗ | ✗ | Telnet-Server je Verbindung |
-| tftpd | ✗ | ✗ | ✗ | TFTP-Server |
-| tftpdc | ✗ | ✗ | ✗ | TFTP-Server je Verbindung |
-| undpd | ✗ | ✗ | ✗ | – |
-| undpdc | ✗ | ✗ | ✗ | – |
+| Tool | 68k | x86 | ARM64 | Referenz | Zweck |
+|---|:-:|:-:|:-:|:-:|---|
+| arp | ✗ | ✗ | ✗ | 68k + x86 | ARP-Tabelle |
+| bootpd | ✗ | ✗ | ✗ | 68k + x86 | BOOTP-Server |
+| chat | ✗ | ✗ | ✗ | 68k | Modemdialog für PPP |
+| dhcp | ✗ | ✗ | ✗ | 68k + x86 | DHCP-Client |
+| dird | ✗ | ✗ | ✗ | 68k | RPC-Verzeichnisserver (Gegenstück zu rdir) |
+| exportfs | ✗ | ✗ | ✗ | 68k + x86 | NFS-Freigaben |
+| ftp | ✗ | ✗ | ✗ | 68k + x86 | FTP-Client |
+| ftpd | ✗ | ✗ | ✗ | 68k + x86 | FTP-Server |
+| ftpdc | ✗ | ✗ | ✗ | 68k + x86 | FTP-Server je Verbindung |
+| hawkview | ✗ | ✗ | ✗ | x86 | – |
+| idbdump | ✗ | ✗ | ✗ | 68k + x86 | Netzwerk-Datenmodul ausgeben (hängt an der /etc-Entscheidung) |
+| idbgen | ✗ | ✗ | ✗ | 68k + x86 | Netzwerk-Datenmodul erzeugen (hängt an der /etc-Entscheidung) |
+| ipstart | ✗ | ✗ | ✗ | 68k + x86 | IP-Stack starten |
+| mbdump | ✗ | ✗ | ✗ | 68k + x86 | Netzpuffer ausgeben |
+| mbinstall | ✗ | ✗ | ✗ | 68k + x86 | Netzpuffer einrichten |
+| mbinstall_csl | ✗ | ✗ | ✗ | x86 | Netzpuffer einrichten (Variante) |
+| mbufsys | ✗ | ✗ | ✗ | x86 | – |
+| mbufusr | ✗ | ✗ | ✗ | x86 | – |
+| mountd | ✗ | ✗ | ✗ | 68k + x86 | NFS-Mount-Server |
+| msgd | ✗ | ✗ | ✗ | 68k + x86 | RPC-Nachrichtenserver (Gegenstück zu rmsg) |
+| ndbmod | ✗ | ✗ | ✗ | 68k + x86 | Netzwerk-Datenmodul ändern (hängt an der /etc-Entscheidung) |
+| ndpio | ✗ | ✗ | ✗ | 68k + x86 | – |
+| nfsc | ✗ | ✗ | ✗ | 68k + x86 | NFS-Client |
+| nfsd | ✗ | ✗ | ✗ | 68k + x86 | NFS-Server |
+| nfsstat | ✗ | ✗ | ✗ | 68k + x86 | NFS-Statistik |
+| pcnfsd | ✗ | ✗ | ✗ | 68k + x86 | PC-NFS-Anmeldeserver |
+| portmap | ✗ | ✗ | ✗ | 68k + x86 | RPC-Portmapper |
+| pppauth | ✗ | ✗ | ✗ | 68k + x86 | PPP-Anmeldung |
+| pppd | ✗ | ✗ | ✗ | 68k + x86 | PPP-Dienst |
+| rcopy | ✗ | ✗ | ✗ | 68k | – |
+| rexd | ✗ | ✗ | ✗ | 68k | Server für entfernte Ausführung |
+| rexdc | ✗ | ✗ | ✗ | 68k | entfernte Ausführung je Verbindung |
+| rload | ✗ | ✗ | ✗ | 68k | – |
+| routed | ✗ | ✗ | ✗ | 68k + x86 | Routing-Dienst |
+| router | ✗ | ✗ | ✗ | x86 | – |
+| rpcdump | ✗ | ✗ | ✗ | 68k + x86 | – |
+| rpchost | ✗ | ✗ | ✗ | 68k + x86 | – |
+| rpr | ✗ | ✗ | ✗ | 68k | – |
+| rstatd | ✗ | ✗ | ✗ | 68k + x86 | RPC-Statistikserver |
+| rup | ✗ | ✗ | ✗ | 68k + x86 | Rechnerstatus |
+| rusers | ✗ | ✗ | ✗ | 68k + x86 | entfernte Benutzer |
+| rusersd | ✗ | ✗ | ✗ | 68k + x86 | Server für entfernte Benutzer |
+| showmount | ✗ | ✗ | ✗ | 68k + x86 | NFS-Einhängungen |
+| sortd | ✗ | ✗ | ✗ | 68k | RPC-Sortierserver (Gegenstück zu rsort) |
+| spfndpd | ✗ | ✗ | ✗ | 68k + x86 | – |
+| spfndpdc | ✗ | ✗ | ✗ | 68k + x86 | – |
+| spfnppd | ✗ | ✗ | ✗ | 68k + x86 | – |
+| spfnppdc | ✗ | ✗ | ✗ | 68k + x86 | – |
+| spray | ✗ | ✗ | ✗ | 68k | RPC-Lasttest |
+| sprayd | ✗ | ✗ | ✗ | 68k | RPC-Lasttest-Server |
+| telnetd | ✗ | ✗ | ✗ | 68k + x86 | Telnet-Server |
+| telnetdc | ✗ | ✗ | ✗ | 68k + x86 | Telnet-Server je Verbindung |
+| tftpd | ✗ | ✗ | ✗ | 68k + x86 | TFTP-Server |
+| tftpdc | ✗ | ✗ | ✗ | 68k + x86 | TFTP-Server je Verbindung |
+| undpd | ✗ | ✗ | ✗ | 68k + x86 | – |
+| undpdc | ✗ | ✗ | ✗ | 68k + x86 | – |

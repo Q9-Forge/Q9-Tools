@@ -30,16 +30,16 @@ The causes 1 to 6 named in the notes are explained in [../STATUS.md](../STATUS.m
 
 ## Missing compared with the reference system
 
-Commands of the reference system that Q9-Tools does not have yet (not available on any architecture).
+Commands of the reference system that Q9-Tools does not have yet (not available on any architecture). The column "Reference" tells in which line of the reference system the command exists: 68k, x86 or both.
 
-| Tool | 68k | x86 | ARM64 | Purpose |
-|---|:-:|:-:|:-:|---|
-| debug | ✗ | ✗ | ✗ | user-state debugger |
-| editmod | ✗ | ✗ | ✗ | module editor |
-| make | ✗ | ✗ | ✗ | build tool on the target (on the hosts: qmake) |
-| mkdatmod | ✗ | ✗ | ✗ | data module from a file |
-| moded | ✗ | ✗ | ✗ | module descriptor editor |
-| padrom | ✗ | ✗ | ✗ | pad a ROM image |
-| romsplit | ✗ | ✗ | ✗ | split a ROM image |
-| rpcdbgen | ✗ | ✗ | ✗ | – |
-| rpcgen | ✗ | ✗ | ✗ | RPC code generator |
+| Tool | 68k | x86 | ARM64 | Reference | Purpose |
+|---|:-:|:-:|:-:|:-:|---|
+| debug | ✗ | ✗ | ✗ | 68k | user-state debugger |
+| editmod | ✗ | ✗ | ✗ | 68k + x86 | module editor |
+| make | ✗ | ✗ | ✗ | 68k + x86 | build tool on the target (on the hosts: qmake) |
+| mkdatmod | ✗ | ✗ | ✗ | 68k + x86 | data module from a file |
+| moded | ✗ | ✗ | ✗ | 68k | module descriptor editor |
+| padrom | ✗ | ✗ | ✗ | 68k + x86 | pad a ROM image |
+| romsplit | ✗ | ✗ | ✗ | 68k + x86 | split a ROM image |
+| rpcdbgen | ✗ | ✗ | ✗ | 68k + x86 | – |
+| rpcgen | ✗ | ✗ | ✗ | 68k | RPC code generator |
