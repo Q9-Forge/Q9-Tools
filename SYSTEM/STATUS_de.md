@@ -46,7 +46,7 @@ Die in den Bemerkungen genannten Ursachen 1 bis 6 stehen in [../STATUS_de.md](..
 | echo | 🟢 | ✗ | 🟡 | Umleitung und Pipe geprüft (braucht die Korrektur zu Ursache 1) |
 | events | 🔴 | ✗ | ✗ | nicht umgesetzt: „requires the Q9 event-table query service“ |
 | fixmod | 🟢 | ✗ | ✗ | `-u` geprüft |
-| free | 🔴 | ✗ | ✗ | Fehler 208: Der Dateimanager kennt den Statuscode $43 (freier Platz) nicht |
+| free | 🟢 | ✗ | ✗ | liest Sektor 0 und die Belegungstabelle des Rohgeräts; Ausgabe gleich zur Referenz |
 | grep | 🟢 | ✗ | ✗ | in einer Datei ist das Zeilenende LF statt CR (Ursache 5) |
 | help | 🟢 | ✗ | ✗ | gibt eine Hilfedatei aus (braucht die Korrektur zu Ursache 1) |
 | hostname | 🔴 | ✗ | ✗ | baut nicht: `sethostname` fehlt (müsste ins Datenmodul `inetdb` schreiben, oder später nach `/etc`) |
