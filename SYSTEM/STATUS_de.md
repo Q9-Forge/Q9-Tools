@@ -44,7 +44,7 @@ Die in den Bemerkungen genannten Ursachen 1 bis 6 stehen in [../STATUS_de.md](..
 | dir | 🟢 | ✗ | 🟡 | `dir`, `dir -e`; das letzte Zeilenende am Terminal braucht Q9-QCC PR #45 (putchar) |
 | dump | 🟢 | ✗ | 🟡 |  |
 | echo | 🟢 | ✗ | 🟡 | Umleitung und Pipe geprüft (braucht die Korrektur zu Ursache 1) |
-| events | 🔴 | ✗ | ✗ | nicht umgesetzt: „requires the Q9 event-table query service“ |
+| events | 🟢 | ✗ | ✗ | listet die Ereignistabelle wie die Referenz (braucht Q9-QCC PR #47, _os9_ev_info); W-/S-inc erweitert das Tool selbst mit Vorzeichen, bis KNOWN_BUGS 15 behoben ist |
 | fixmod | 🟢 | ✗ | ✗ | `-u` geprüft |
 | free | 🟢 | ✗ | ✗ | liest Sektor 0 und die Belegungstabelle des Rohgeräts; Ausgabe gleich zur Referenz |
 | grep | 🟢 | ✗ | ✗ | in einer Datei ist das Zeilenende LF statt CR (Ursache 5) |

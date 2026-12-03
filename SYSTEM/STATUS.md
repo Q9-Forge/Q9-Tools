@@ -44,7 +44,7 @@ The causes 1 to 6 named in the notes are explained in [../STATUS.md](../STATUS.m
 | dir | 🟢 | ✗ | 🟡 | `dir`, `dir -e`; the last line end on a terminal needs Q9-QCC PR #45 (putchar) |
 | dump | 🟢 | ✗ | 🟡 |  |
 | echo | 🟢 | ✗ | 🟡 | redirection and pipe checked (needs cause 1 fixed) |
-| events | 🔴 | ✗ | ✗ | not implemented: "requires the Q9 event-table query service" |
+| events | 🟢 | ✗ | ✗ | lists the event table like the reference (needs Q9-QCC PR #47, _os9_ev_info); W-/S-inc sign-extended by the tool until KNOWN_BUGS 15 is fixed |
 | fixmod | 🟢 | ✗ | ✗ | `-u` checked |
 | free | 🟢 | ✗ | ✗ | reads sector 0 and the allocation map of the raw device; output identical to the reference |
 | grep | 🟢 | ✗ | ✗ | in a file the line end is LF instead of CR (cause 5) |
