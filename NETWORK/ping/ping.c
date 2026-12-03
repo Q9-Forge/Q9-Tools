@@ -3,7 +3,7 @@
 //
 // Description: Send ICMP echo requests to a host and report the replies.
 // Owner:       afoe / cla
-// Version:     0.12
+// Version:     0.13
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //
@@ -14,6 +14,7 @@
 // 26-08-10| 0.10| Initial version                                                          | cla
 // 26-11-25| 0.11| File and function headers, comments in English                           | cla
 // 26-11-26| 0.12| Reword usage and diagnostic messages                                     | gud
+// 26-12-03| 0.13| _os_getstat/_os_setstat bridges removed (now in qclib)                   | cla
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <stdio.h>
@@ -25,32 +26,6 @@
 #include <SPF/BSD/sys/socket.h>
 #include <SPF/BSD/netinet/in.h>
 #include <SPF/BSD/netdb.h>
-
-/* The standalone 68000 socket library expects these legacy C entry points.
-   The base command link does not export the SPF aliases, so bridge them to
-   the getstat/setstat calls supplied by the Q9 system library. */
-extern int getstat(int, int, void *);
-extern int setstat(int, int, void *);
-
-//-------------------------------------------------------------------------------------------------
-// Function:    _os_getstat
-// Description: Socket library entry point, mapped to the classic getstat call.
-// Parameter:   int path                                path number
-//              unsigned long code                      getstat function code
-//              void *pb                                parameter block
-// Return:      int                                     result of getstat()
-//-------------------------------------------------------------------------------------------------
-int _os_getstat(int path, unsigned long code, void *pb) { return getstat(path, (int)code, pb); }
-
-//-------------------------------------------------------------------------------------------------
-// Function:    _os_setstat
-// Description: Socket library entry point, mapped to the classic setstat call.
-// Parameter:   int path                                path number
-//              unsigned long code                      setstat function code
-//              void *pb                                parameter block
-// Return:      int                                     result of setstat()
-//-------------------------------------------------------------------------------------------------
-int _os_setstat(int path, unsigned long code, void *pb) { return setstat(path, (int)code, pb); }
 
 struct icmp_echo {
     unsigned char type;
