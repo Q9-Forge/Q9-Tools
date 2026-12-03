@@ -21,11 +21,11 @@ Stand je Gruppe; die einzelnen Tools mit einer Spalte je Architektur stehen in d
 
 | Gruppe | Tools | 68k 🟢 | 68k 🟡 | 68k 🔴 | ⚪ Host | x86 | ARM64 | fehlend ggü. Referenz | Details |
 |---|--:|--:|--:|--:|--:|:-:|:-:|--:|---|
-| SYSTEM | 49 | 39 | 7 | 3 | 0 | ✗ | 🟡 15 | 80 | [SYSTEM/STATUS_de.md](SYSTEM/STATUS_de.md) |
+| SYSTEM | 49 | 40 | 7 | 2 | 0 | ✗ | 🟡 15 | 80 | [SYSTEM/STATUS_de.md](SYSTEM/STATUS_de.md) |
 | NETWORK | 29 | 9 | 5 | 15 | 0 | ✗ | ✗ | 56 | [NETWORK/STATUS_de.md](NETWORK/STATUS_de.md) |
 | MEDIA | 4 | 0 | 4 | 0 | 0 | ✗ | ✗ | 2 | [MEDIA/STATUS_de.md](MEDIA/STATUS_de.md) |
 | DEVELOPMENT | 3 | 1 | 0 | 0 | 2 | ✗ | ✗ | 9 | [DEVELOPMENT/STATUS_de.md](DEVELOPMENT/STATUS_de.md) |
-| **Summe** | **85** | **49** | **16** | **18** | **2** | ✗ | 🟡 15 | **147** | |
+| **Summe** | **85** | **50** | **16** | **17** | **2** | ✗ | 🟡 15 | **147** | |
 
 Für Q9/x86 ist noch kein Tool verfügbar: Im SDK fehlen die x86-Header und die x86-C-Bibliothek; bisher gibt es nur Probebauten der Objekte (docs/X86_PORTING_STATUS.md).
 

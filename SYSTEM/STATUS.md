@@ -46,7 +46,7 @@ The causes 1 to 6 named in the notes are explained in [../STATUS.md](../STATUS.m
 | echo | 🟢 | ✗ | 🟡 | redirection and pipe checked (needs cause 1 fixed) |
 | events | 🔴 | ✗ | ✗ | not implemented: "requires the Q9 event-table query service" |
 | fixmod | 🟢 | ✗ | ✗ | `-u` checked |
-| free | 🔴 | ✗ | ✗ | error 208: the file manager does not know status code $43 (free space) |
+| free | 🟢 | ✗ | ✗ | reads sector 0 and the allocation map of the raw device; output identical to the reference |
 | grep | 🟢 | ✗ | ✗ | in a file the line end is LF instead of CR (cause 5) |
 | help | 🟢 | ✗ | ✗ | prints a help file (needs cause 1 fixed) |
 | hostname | 🔴 | ✗ | ✗ | does not build: `sethostname` missing (would write into the data module `inetdb`, or later to `/etc`) |
