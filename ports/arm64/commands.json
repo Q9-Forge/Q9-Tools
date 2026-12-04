@@ -1,0 +1,192 @@
+{
+  "mfree": {
+    "source": "SYSTEM/mfree/mfree.c",
+    "extra": false,
+    "stack": 16384
+  },
+  "mdir": {
+    "source": "SYSTEM/mdir/mdir.c",
+    "extra": false,
+    "stack": 16384
+  },
+  "procs": {
+    "source": "SYSTEM/procs/procs.c",
+    "extra": false,
+    "stack": 16384
+  },
+  "echo": {
+    "source": "SYSTEM/echo/echo.c",
+    "extra": false,
+    "stack": 16384
+  },
+  "sleep": {
+    "source": "SYSTEM/sleep/sleep.c",
+    "extra": false,
+    "stack": 16384
+  },
+  "dump": {
+    "source": "SYSTEM/dump/dump.c",
+    "extra": false,
+    "stack": 16384
+  },
+  "ident": {
+    "source": "SYSTEM/ident/ident.c",
+    "extra": false,
+    "stack": 16384
+  },
+  "tmode": {
+    "source": "SYSTEM/tmode/tmode.c",
+    "extra": false,
+    "stack": 16384
+  },
+  "dir": {
+    "source": "SYSTEM/dir/dir.c",
+    "extra": false,
+    "stack": 16384
+  },
+  "pwd": {
+    "source": "SYSTEM/pwd/pwd.c",
+    "extra": false,
+    "stack": 16384
+  },
+  "del": {
+    "source": "SYSTEM/del/del.c",
+    "extra": false,
+    "stack": 16384
+  },
+  "load": {
+    "source": "SYSTEM/load/load.c",
+    "extra": false,
+    "stack": 16384
+  },
+  "link": {
+    "source": "SYSTEM/link/link.c",
+    "extra": false,
+    "stack": 16384
+  },
+  "unlink": {
+    "source": "SYSTEM/unlink/unlink.c",
+    "extra": false,
+    "stack": 16384
+  },
+  "makdir": {
+    "source": "SYSTEM/makdir/makdir.c",
+    "extra": false,
+    "stack": 16384
+  },
+  "deldir": {
+    "source": "SYSTEM/deldir/deldir.c",
+    "extra": false,
+    "stack": 65536
+  },
+  "date": {
+    "source": "SYSTEM/date/date.c",
+    "extra": false,
+    "stack": 16384
+  },
+  "binex": {
+    "source": "SYSTEM/binex/binex.c",
+    "extra": false,
+    "stack": 16384
+  },
+  "build": {
+    "source": "SYSTEM/build/build.c",
+    "extra": false,
+    "stack": 16384
+  },
+  "cmp": {
+    "source": "SYSTEM/cmp/cmp.c",
+    "extra": true,
+    "stack": 16384
+  },
+  "copy": {
+    "source": "SYSTEM/copy/copy.c",
+    "extra": true,
+    "stack": 16384
+  },
+  "count": {
+    "source": "SYSTEM/count/count.c",
+    "extra": false,
+    "stack": 16384
+  },
+  "fixmod": {
+    "source": "SYSTEM/fixmod/fixmod.c",
+    "extra": true,
+    "stack": 16384
+  },
+  "grep": {
+    "source": "SYSTEM/grep/grep.c",
+    "extra": true,
+    "stack": 16384
+  },
+  "help": {
+    "source": "SYSTEM/help/help.c",
+    "extra": false,
+    "stack": 16384
+  },
+  "list": {
+    "source": "SYSTEM/list/list.c",
+    "extra": false,
+    "stack": 16384
+  },
+  "mbr": {
+    "source": "SYSTEM/mbr/mbr.c",
+    "extra": false,
+    "stack": 16384
+  },
+  "mv": {
+    "source": "SYSTEM/mv/mv.c",
+    "extra": false,
+    "stack": 16384
+  },
+  "pr": {
+    "source": "SYSTEM/pr/pr.c",
+    "extra": false,
+    "stack": 16384
+  },
+  "qsort": {
+    "source": "SYSTEM/qsort/qsort.c",
+    "extra": true,
+    "stack": 65536
+  },
+  "rename": {
+    "source": "SYSTEM/rename/rename.c",
+    "extra": false,
+    "stack": 16384
+  },
+  "setime": {
+    "source": "SYSTEM/setime/setime.c",
+    "extra": false,
+    "stack": 16384
+  },
+  "tee": {
+    "source": "SYSTEM/tee/tee.c",
+    "extra": false,
+    "stack": 16384
+  },
+  "tr": {
+    "source": "SYSTEM/tr/tr.c",
+    "extra": false,
+    "stack": 16384
+  },
+  "what": {
+    "source": "SYSTEM/what/what.c",
+    "extra": false,
+    "stack": 16384
+  },
+  "iso2kr": {
+    "source": "DEVELOPMENT/iso2kr/iso2kr.c",
+    "extra": true,
+    "stack": 65536
+  },
+  "kr2iso": {
+    "source": "DEVELOPMENT/kr2iso/kr2iso.c",
+    "extra": true,
+    "stack": 65536
+  },
+  "save": {
+    "source": "SYSTEM/save/save.c",
+    "extra": false,
+    "stack": 16384
+  }
+}

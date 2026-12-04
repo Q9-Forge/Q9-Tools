@@ -46,6 +46,7 @@ static void usage(void)
 //              int rewrite                             1 to replace an existing file
 // Return:      int                                     0 on success, 1 on error
 //-------------------------------------------------------------------------------------------------
+#ifndef __Q9_ARM64__
 static int save_exec(const char *path, const void *image, u_int32 size,
                      int rewrite)
 {
@@ -82,6 +83,8 @@ static int save_exec(const char *path, const void *image, u_int32 size,
     return 0;
 }
 
+#endif
+
 //-------------------------------------------------------------------------------------------------
 // Function:    one
 // Description: Link a module by name and save its image to a file.
@@ -93,6 +96,30 @@ static int save_exec(const char *path, const void *image, u_int32 size,
 //-------------------------------------------------------------------------------------------------
 static int one(const char *name, const char *out, int rewrite, int execution)
 {
+#ifdef __Q9_ARM64__
+    uint64_t index,size;
+    unsigned char buffer[4096];
+    char path[512];
+    if(q9_module_open(name,&index,&size)) { fprintf(stderr,"can't find '%s'\015",name);return 1; }
+    const char *target=out?out:name;
+    if(execution && target[0]!='/') {
+        struct q9_directory_paths dirs;
+        if(q9_get_directories(&dirs) || strlen(dirs.execution)+strlen(target)+2>sizeof(path)) return 1;
+        sprintf(path,"%s/%s",dirs.execution,target);target=path;
+    }
+    FILE *file;
+    if(!rewrite && (file=fopen(target,"rb"))) { fclose(file);fprintf(stderr,"file exists '%s'\015",target);return 1; }
+    file=fopen(target,"wb");if(!file) return 1;
+    int status=0;
+    for(uint64_t offset=0;offset<size;) {
+        unsigned count=size-offset>sizeof(buffer)?sizeof(buffer):(unsigned)(size-offset);
+        if(q9_module_read(index,offset,buffer,count) || fwrite(buffer,1,count,file)!=count) { status=1;break; }
+        offset+=count;
+    }
+    if(fclose(file)) status=1;
+    if(!status) printf("saved %s\015",target);
+    return status;
+#else
     char *module_name;
     mh_com *header;
     void *data;
@@ -133,6 +160,7 @@ static int one(const char *name, const char *out, int rewrite, int execution)
     }
     printf("saved %s\015", path);
     return 0;
+#endif
 }
 
 //-------------------------------------------------------------------------------------------------

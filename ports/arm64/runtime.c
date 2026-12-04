@@ -134,7 +134,7 @@ error_code _os_gs_fdinf(u_int32 path, u_int32 id, unsigned char *fd)
     if (n < 0) return (error_code)-n;
     memcpy(fd, info.fd, sizeof(info.fd)); return 0;
 }
-static unsigned char file_error[32], file_eof[32];
+static unsigned char file_error[32], file_eof[32], file_skip_lf[32], file_binary[32];
 static int descriptor(FILE *file) { uintptr_t f = (uintptr_t)file; return f >= 1 && f <= 32 ? (int)f - 1 : -1; }
 size_t strlen(const char *s) { size_t n = 0; while (s[n]) n++; return n; }
 int strcmp(const char *a, const char *b)
@@ -146,25 +146,25 @@ void *memcpy(void *d, const void *s, size_t n)
 void *memset(void *d, int c, size_t n)
 { unsigned char *p=d; while (n--) *p++=(unsigned char)c; return d; }
 
-struct output { char data[128]; size_t used; int count, error; FILE *file; };
+struct output { char data[128]; size_t used; int count, error; FILE *file; char *target; size_t capacity, length; int memory; };
 static void flush(struct output *out)
 {
+    if(out->memory) return;
     if (out->used && service3(Q9A_I_WRITE, (uint64_t)descriptor(out->file), (uintptr_t)out->data, out->used).value < 0) out->error = 1;
     out->used = 0;
 }
 static void byte(struct output *out, char c)
 {
+    if(out->memory) { if(out->length+1<out->capacity) out->target[out->length]=c; out->length++; return; }
     if (out->used == sizeof(out->data)) flush(out);
     out->data[out->used++] = c;
 }
 static void emit(struct output *out, char c)
 {
-    byte(out, c); if (c == '\r') byte(out, '\n'); out->count++;
+    byte(out, c); if (!out->memory && !file_binary[descriptor(out->file)] && c == '\r') byte(out, '\n'); out->count++;
 }
-int vfprintf(FILE *file, const char *format, va_list args)
+static int render(struct output out, const char *format, va_list args)
 {
-    if (descriptor(file) < 0) return EOF;
-    struct output out = {.used=0, .count=0, .error=0, .file=file};
     while (*format) {
         if (*format != '%') { emit(&out, *format++); continue; }
         format++;
@@ -176,13 +176,21 @@ int vfprintf(FILE *file, const char *format, va_list args)
         }
         if (left) zero = 0;
         while (*format >= '0' && *format <= '9') { if (width < 100) width = width*10 + *format-'0'; format++; }
+        int precision=-1;
+        if(*format=='.') {
+            format++;precision=0;
+            if(*format=='*') { precision=va_arg(args,int);format++; }
+            else while(*format>='0' && *format<='9') { precision=precision*10+*format++-'0'; }
+        }
+        if(*format=='z') { wide=1;format++; }
         if (*format == 'l') { wide = 1; format++; if (*format == 'l') format++; }
         char kind = *format ? *format++ : 0;
         if (kind == 's') {
             const char *s = va_arg(args, const char *); if (!s) s = "(null)";
             int length = (int)strlen(s);
+            if(precision>=0 && length>precision) length=precision;
             if (!left) while (width-- > length) emit(&out, ' ');
-            while (*s) emit(&out, *s++);
+            for(int i=0;i<length;i++) emit(&out,s[i]);
             if (left) while (width-- > length) emit(&out, ' ');
         } else if (kind == 'c') emit(&out, (char)va_arg(args, int));
         else if (kind == 'd' || kind == 'i' || kind == 'u' || kind == 'x' || kind == 'X' || kind == 'p') {
@@ -205,8 +213,16 @@ int vfprintf(FILE *file, const char *format, va_list args)
             if (left) while (width-- > total) emit(&out, ' ');
         } else { emit(&out, '%'); if (kind) emit(&out, kind); }
     }
-    flush(&out); return out.error ? EOF : out.count;
+    flush(&out);
+    if(out.memory && out.capacity) out.target[out.length<out.capacity?out.length:out.capacity-1]=0;
+    return out.error ? EOF : out.count;
 }
+int vfprintf(FILE *file,const char *format,va_list args)
+{ if(descriptor(file)<0) return EOF; return render((struct output){.file=file},format,args); }
+int sprintf(char *buffer,const char *format,...)
+{ va_list ap;va_start(ap,format);int n=render((struct output){.target=buffer,.capacity=SIZE_MAX,.memory=1},format,ap);va_end(ap);return n; }
+int snprintf(char *buffer,size_t size,const char *format,...)
+{ va_list ap;va_start(ap,format);int n=render((struct output){.target=buffer,.capacity=size,.memory=1},format,ap);va_end(ap);return n; }
 int fprintf(FILE *f, const char *s, ...)
 { va_list ap; va_start(ap,s); int n=vfprintf(f,s,ap); va_end(ap); return n; }
 int printf(const char *s, ...)
@@ -217,9 +233,19 @@ int fputc(int c, FILE *f) { return fprintf(f,"%c",c) < 0 ? EOF : (unsigned char)
 int putchar(int c) { return fputc(c,stdout); }
 FILE *fopen(const char *path, const char *mode)
 {
-    if (!mode || mode[0] != 'r' || (mode[1] && (mode[1] != 'b' || mode[2]))) return NULL;
-    int64_t pathnum = service(Q9A_I_OPEN, (uintptr_t)path, 1).value;
+    if(!mode || !*mode) return NULL;
+    int plus=0;
+    for(unsigned i=1;mode[i];i++) { if(mode[i]=='+') { if(plus) return NULL; plus=1; } else if(mode[i]!='b') return NULL; }
+    uint32_t access=plus?3U:mode[0]=='r'?1U:2U;
+    int64_t pathnum;
+    if(mode[0]=='r') pathnum=service(Q9A_I_OPEN,(uintptr_t)path,access).value;
+    else if(mode[0]=='w') pathnum=service(Q9A_I_CREATE,(uintptr_t)path,access).value;
+    else if(mode[0]=='a') {
+        pathnum=service(Q9A_I_OPEN,(uintptr_t)path,access|Q9A_MODE_APPEND).value;
+        if(pathnum==-216) pathnum=service(Q9A_I_CREATE,(uintptr_t)path,access|Q9A_MODE_APPEND).value;
+    } else return NULL;
     if (pathnum < 0 || pathnum >= 32) return NULL;
+    file_skip_lf[pathnum]=0;file_binary[pathnum]=strchr(mode,'b')!=NULL;
     file_error[pathnum] = file_eof[pathnum] = 0;
     return (FILE *)(uintptr_t)(pathnum + 1);
 }
@@ -243,7 +269,17 @@ size_t fread(void *buffer, size_t size, size_t count, FILE *file)
     }
     return done / size;
 }
-int fgetc(FILE *file) { unsigned char c; return fread(&c, 1, 1, file) == 1 ? c : EOF; }
+int fgetc(FILE *file)
+{
+    int fd=descriptor(file);unsigned char c;
+    if(fd<0 || fread(&c,1,1,file)!=1) return EOF;
+    if(!file_binary[fd] && file_skip_lf[fd]) {
+        file_skip_lf[fd]=0;
+        if(c=='\n' && fread(&c,1,1,file)!=1) return EOF;
+    }
+    if(!file_binary[fd] && c=='\r') file_skip_lf[fd]=1;
+    return c;
+}
 int ferror(FILE *file) { int fd = descriptor(file); return fd < 0 ? 1 : file_error[fd]; }
 int feof(FILE *file) { int fd = descriptor(file); return fd < 0 ? 0 : file_eof[fd]; }
 long ftell(FILE *file)
@@ -258,7 +294,7 @@ int fseek(FILE *file, long offset, int whence)
     int64_t base = whence == SEEK_SET ? 0 : service(Q9A_I_GETSTT, (uint64_t)fd, whence == SEEK_CUR ? 5 : 2).value;
     if (base < 0 || offset < -base || offset > (int64_t)UINT32_MAX - base ||
         service(Q9A_I_SEEK, (uint64_t)fd, (uint64_t)(base + offset)).value < 0) { file_error[fd] = 1; return -1; }
-    file_eof[fd] = 0; return 0;
+    file_eof[fd] = file_skip_lf[fd] = 0; return 0;
 }
 char *fgets(char *s, int n, FILE *file)
 {
@@ -432,3 +468,63 @@ error_code q9_module_read(uint64_t index, uint64_t offset, void *buffer, uint64_
     struct q9a_module_read request = {index, offset, size, (uintptr_t)buffer};
     return service(Q9A_MODULE_READ, (uintptr_t)&request, 0).value ? 1 : 0;
 }
+
+size_t fwrite(const void *buffer,size_t size,size_t count,FILE *file)
+{
+    int fd=descriptor(file);if(fd<0 || !size || !count) return 0;
+    if(count>SIZE_MAX/size) { file_error[fd]=1;return 0; }
+    size_t total=size*count,done=0;
+    while(done<total) {
+        size_t chunk=total-done>4096?4096:total-done;
+        int64_t n=service3(Q9A_I_WRITE,fd,(uintptr_t)((const unsigned char *)buffer+done),chunk).value;
+        if(n<=0) { file_error[fd]=1;break; }done+=(size_t)n;
+    }
+    return done/size;
+}
+int fflush(FILE *file) { return file?ferror(file)?EOF:0:0; } /* writes are unbuffered */
+void rewind(FILE *file) { if(!fseek(file,0,SEEK_SET)) { int fd=descriptor(file);file_error[fd]=0; } }
+int puts(const char *s) { return fputs(s,stdout)<0?EOF:putchar('\r'); }
+int remove(const char *path) { return _os_delete(path,0)?-1:0; }
+/* Native rename is an operation on the common parent directory. A leaf target
+ * means that same directory, as in the canonical OS-9 rename command. */
+int rename(const char *old,const char *new)
+{
+    char parent[256],target_parent[256];
+    struct q9a_rename names;
+    const char *slash=strrchr(old,'/'),*leaf=slash?slash+1:old;
+    size_t n=slash?(size_t)(slash-old):0;
+    if(n>=sizeof(parent) || !*leaf || strlen(leaf)>=sizeof(names.old_name)) return -1;
+    if(slash && !n) strcpy(parent,"/");else if(n) { memcpy(parent,old,n);parent[n]=0; }else strcpy(parent,".");
+    slash=strrchr(new,'/');const char *dest=slash?slash+1:new;
+    if(!*dest || strlen(dest)>=sizeof(names.new_name)) return -1;
+    if(slash) {
+        n=(size_t)(slash-new);if(n>=sizeof(target_parent)) return -1;
+        if(!n) strcpy(target_parent,"/");else { memcpy(target_parent,new,n);target_parent[n]=0; }
+        if(strcmp(parent,target_parent)) return -1;
+    }
+    strcpy(names.old_name,leaf);strcpy(names.new_name,dest);
+    int64_t fd=service(Q9A_I_OPEN,(uintptr_t)parent,Q9A_MODE_DIR|3U).value;
+    if(fd<0) return -1;
+    int64_t result=service4(Q9A_I_SETSTT,fd,Q9A_SS_RENAME,(uintptr_t)&names,sizeof(names)).value;
+    int64_t closed=service(Q9A_I_CLOSE,fd,0).value;
+    return result<0 || closed<0?-1:0;
+}
+int _os_setime(time_t seconds) { return seconds<0 || seconds>UINT32_MAX || service4(Q9A_STIME,seconds,1,0,0).value<0?-1:0; }
+time_t mktime(struct tm *t)
+{
+    if(!t || t->tm_year<70 || t->tm_year>206 || t->tm_mon<0 || t->tm_mon>11 ||
+       t->tm_hour<0 || t->tm_hour>23 || t->tm_min<0 || t->tm_min>59 || t->tm_sec<0 || t->tm_sec>59) return -1;
+    static const unsigned days[]={31,28,31,30,31,30,31,31,30,31,30,31};
+    unsigned year=t->tm_year+1900,leap=!(year%4) && (year%100 || !(year%400));
+    if(t->tm_mday<1 || (unsigned)t->tm_mday>days[t->tm_mon]+(t->tm_mon==1?leap:0)) return -1;
+    uint64_t total=0;
+    for(unsigned y=1970;y<year;y++) total+=365+(!(y%4) && (y%100 || !(y%400)));
+    for(int m=0;m<t->tm_mon;m++) total+=days[m]+(m==1?leap:0);
+    total=(total+t->tm_mday-1)*86400+t->tm_hour*3600+t->tm_min*60+t->tm_sec;
+    if(total>UINT32_MAX) return -1;
+    time_t value=(time_t)total;struct tm *normalized=gmtime(&value);if(normalized) *t=*normalized;return (time_t)total;
+}
+
+char *strrchr(const char *s,int c) { const char *last=0;do { if(*s==(char)c) last=s; }while(*s++);return (char *)last; }
+
+long atol(const char *s) { return strtol(s,NULL,10); }

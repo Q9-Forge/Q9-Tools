@@ -60,9 +60,9 @@ int main(int argc, char **argv)
     if (count == 0) { fputs("you must specify output paths\015", stderr); return 1; }
     status = 0;
     while ((bytes = fread(buffer, 1, sizeof buffer, stdin)) > 0) {
-        if (fwrite(buffer, 1, bytes, stdout) != bytes) status = 1;
+        if (fwrite(buffer, 1, bytes, stdout) != (size_t)bytes) status = 1;
         for (index = 0; index < count; ++index)
-            if (fwrite(buffer, 1, bytes, outputs[index]) != bytes) status = 1;
+            if (fwrite(buffer, 1, bytes, outputs[index]) != (size_t)bytes) status = 1;
     }
     for (index = 0; index < count; ++index) fclose(outputs[index]);
     return status;

@@ -1,9 +1,11 @@
 # Q9-Tools ARM64 runtime adapters
 
 The Q9-OS ARM64 build compiles canonical `SYSTEM/` command sources with these
-freestanding headers, `start.c`, and `runtime.c`. Current commands include
-mfree, mdir, procs, echo, sleep, dump, ident, tmode, dir, pwd, del, load, link, unlink, makdir and deldir. The source
-is packaged into independent Q9 modules by Q9-OS's `tools_build_modules.py`.
+freestanding headers, `start.c`, and `runtime.c`. `commands.json` is the
+build/install manifest: 36 system utilities and two C source converters.
+Q9-OS builds them as independent modules and installs them in `/dd/CMDS`.
+`unsupported.json` records tools that need missing native services or another
+CPU architecture; these are not installed as placeholder commands.
 Set `Q9_TOOLS_ROOT` there to select this checkout.
 
 ## Startup and execution ABI
@@ -26,15 +28,21 @@ fixups. ELF data addresses are placeholders for the actual per-process base.
 ## Runtime services
 
 The adapters provide integer formatting, strings, memory primitives, console
-and read-only stdio file opens, module/memory/process snapshots, directory
+and read/write stdio file opens, module/memory/process snapshots, directory
 queries, SCF path options, sleep and file deletion. This is a small runtime
 for these tools, not a complete C library. Other targets' headers and runtimes
 are unaffected.
 
 `_os_open` accepts mode zero for metadata-only access and `FAM_SHARE` (0x40)
 for non-sharable RFM access. `FAM_EXEC` (0x04) checks host execute permission
-and selects the execution directory for relative names. `fopen` supports read
-modes; shell output redirection uses native create/write services. The runtime
+and selects the execution directory for relative names. `fopen` supports r/w/a, optional +, and binary modes. Block reads/writes preserve
+bytes; text fgetc/fgets treat CRLF as one line ending. Native rename uses the
+parent directory's SS.Rename service; moves across directories use the canonical
+copy/verify/delete fallback. Larger utilities link `extra.c`, providing a private
+256 KiB heap with reuse/coalescing, sorting and additional C helpers. Heap
+exhaustion returns NULL. qsort and the source converters receive a 64 KiB stack.
+The kernel's module snapshot API lets save write modules without exposing
+arbitrary kernel memory. File-size/position limits remain those of native IOMan. The runtime
 keeps `feof` separate from `ferror`, recognizing EOS_EOF (211); zero-length
 `_os_read` requests succeed. File positions and sizes are currently 32 bits.
 

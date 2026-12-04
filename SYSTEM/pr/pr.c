@@ -51,14 +51,12 @@ static int print_file(const char *path, const struct options *options)
 {
     FILE *input;
     char line[512];
-    long line_number = 0;
     int page_line = 0;
     int page = 1;
     input = fopen(path, "r");
     if (input == NULL) { fprintf(stderr, "unable to open '%s'\015", path); return 1; }
     if (!options->title) { printf("Page %d\015", page); if (options->heading) printf("%s\015", options->heading); }
     while (fgets(line, sizeof line, input) != NULL) {
-        ++line_number;
         if (options->page_lines > 0 && page_line >= options->page_lines) {
             if (!options->formfeed) putchar('\f');
             ++page; page_line = 0;
