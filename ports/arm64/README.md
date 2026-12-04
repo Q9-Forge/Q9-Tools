@@ -2,7 +2,7 @@
 
 The Q9-OS ARM64 build compiles canonical `SYSTEM/` command sources with these
 freestanding headers, `start.c`, and `runtime.c`. `commands.json` is the
-build/install manifest: 36 system utilities and two C source converters.
+build/install manifest: 37 system utilities and two C source converters.
 Q9-OS builds them as independent modules and installs them in `/dd/CMDS`.
 `unsupported.json` records tools that need missing native services or another
 CPU architecture; these are not installed as placeholder commands.
@@ -131,3 +131,7 @@ ARM64 `mdir` streams module entries with `q9_module_entry` and has no 256-entry
 snapshot limit. `_os_get_moddir` still supports caller-provided sized buffers.
 The kernel's module directory expands with available arena memory; module indexes
 and link/group ownership survive entry-table relocation.
+
+The ARM64 `debug` utility launches a stopped child and provides register/memory
+inspection, private-memory edits, hardware breakpoints and single-step. See
+[`SYSTEM/debug/README.md`](../../SYSTEM/debug/README.md) for commands and limits.

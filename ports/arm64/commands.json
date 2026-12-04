@@ -188,5 +188,10 @@
     "source": "SYSTEM/save/save.c",
     "extra": false,
     "stack": 16384
+  },
+  "debug": {
+    "source": "SYSTEM/debug/debug.c",
+    "extra": false,
+    "stack": 32768
   }
 }

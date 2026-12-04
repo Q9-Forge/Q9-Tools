@@ -528,3 +528,18 @@ time_t mktime(struct tm *t)
 char *strrchr(const char *s,int c) { const char *last=0;do { if(*s==(char)c) last=s; }while(*s++);return (char *)last; }
 
 long atol(const char *s) { return strtol(s,NULL,10); }
+
+/* Debug requests are validated in the kernel; no kernel pointers are exposed. */
+#include <debug.h>
+long q9_debug(struct q9a_debug_request *request)
+{ return (long)service(Q9A_DEBUG,(uintptr_t)request,sizeof(*request)).value; }
+long q9_debug_reap(unsigned int pid)
+{ return (long)service(Q9A_WAIT,pid,Q9A_WAIT_NOHANG).value; }
+
+long q9_debug_readline(char *line,unsigned long capacity)
+{
+    if(capacity<2 || capacity>4096) return -225;
+    int64_t n=service3(Q9A_I_READLN,0,(uintptr_t)line,capacity-1).value;
+    if(n>0) line[n]=0;else line[0]=0;
+    return (long)n;
+}

@@ -1,0 +1,215 @@
+/* Q9 ARM64 interactive user-process debugger. No shared-text patching. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <signal.h>
+#include <debug.h>
+
+static unsigned int target;
+static uint64_t entry;
+static struct q9a_debug_status state;
+static long request(unsigned int op,uint64_t address,void *buffer,uint64_t length,uint64_t value)
+{
+    struct q9a_debug_request r={op,target,address,(uintptr_t)buffer,length,value};
+    return q9_debug(&r);
+}
+static int snapshot(void)
+{ return request(Q9DBG_STATUS,0,&state,sizeof(state),0)<0; }
+static void failure(long status) { printf("debug: error %ld\015",-status); }
+static void usage(void)
+{
+    fputs("Usage: debug program [arguments]\015",stdout);
+    fputs("Launch an ARM64 user process stopped at entry.\015",stdout);
+    fputs("r [x0..x30|sp|pc [value]]  registers / set one register\015",stdout);
+    fputs("d [address [bytes]]       dump memory (default: pc, 64 bytes)\015",stdout);
+    fputs("e address byte [...]     edit private memory\015",stdout);
+    fputs("l [address [count]]       list ARM64 instructions\015",stdout);
+    fputs("b [address]              list / set hardware breakpoints\015",stdout);
+    fputs("c [address]              clear one / all breakpoints\015",stdout);
+    fputs("t [count]                single-step (default: 1)\015",stdout);
+    fputs("g [address]              continue; wait up to one second\015",stdout);
+    fputs("p                        pause the target\015",stdout);
+    fputs("w                        wait up to one second for a stop\015",stdout);
+    fputs("q                        terminate target and quit\015",stdout);
+    fputs("?                        this help\015",stdout);
+    fputs("Hex numbers; 0x/$ prefixes accepted. Addresses: pc, sp, entry, code, data, xN, with +/- offsets.\015",stdout);
+    fputs("No kernel debugging, symbols, watchpoints or attach-to-PID in this version.\015",stdout);
+}
+static int reg_number(const char *s)
+{
+    if(!strcmp(s,"sp")) return 31;
+    if(!strcmp(s,"pc")) return 32;
+    if(*s++!='x' || !*s) return -1;
+    char *end;unsigned long n=strtoul(s,&end,10);
+    return !*end && n<31?(int)n:-1;
+}
+static int number(const char *s,uint64_t *value)
+{
+    if(*s=='$') s++;
+    if(!*s || *s=='-' || *s=='+') return 0;
+    char *end;*value=strtoul(s,&end,16);return !*end;
+}
+static int address(const char *text,uint64_t *value)
+{
+    char atom[64];unsigned n=0;
+    while(text[n] && text[n]!='+' && text[n]!='-') { if(n==sizeof(atom)-1) return 0;atom[n]=text[n];n++; }
+    atom[n]=0;
+    int reg=reg_number(atom);
+    if(reg>=0) *value=reg==31?state.registers.sp:reg==32?state.registers.pc:state.registers.x[reg];
+    else if(!strcmp(atom,".")) *value=state.registers.pc;
+    else if(!strcmp(atom,"entry")) *value=entry;
+    else if(!strcmp(atom,"code")) *value=state.image;
+    else if(!strcmp(atom,"data")) *value=state.data;
+    else if(!number(atom,value)) return 0;
+    if(text[n]) {
+        uint64_t offset;
+        if(!number(text+n+1,&offset)) return 0;
+        if(text[n]=='+') { if(offset>UINT64_MAX-*value) return 0;*value+=offset; }
+        else { if(offset>*value) return 0;*value-=offset; }
+    }
+    return 1;
+}
+static void location(void)
+{
+    if(state.state==Q9A_ZOMBIE) { printf("Target exited status %u\015",state.status);return; }
+    if(!state.stopped) { fputs("Running (p pauses; w waits).\015",stdout);return; }
+    const char *reason=state.reason==Q9DBG_ENTRY?"Entry":state.reason==Q9DBG_BREAKPOINT?"Breakpoint":
+        state.reason==Q9DBG_STEPPED?"Step":state.reason==Q9DBG_FAULT?"Fault":"Paused";
+    printf("%s PC=$%016lX\015",reason,(unsigned long)state.registers.pc);
+    if(state.reason==Q9DBG_FAULT) printf("ESR=$%016lX FAR=$%016lX\015",(unsigned long)state.syndrome,(unsigned long)state.far);
+}
+static void registers(void)
+{
+    for(unsigned i=0;i<31;i++) printf("x%-2u=$%016lX%s",i,(unsigned long)state.registers.x[i],i%3==2 || i==30?"\015":" ");
+    printf("sp =$%016lX pc =$%016lX\015pstate=$%016lX\015",(unsigned long)state.registers.sp,
+        (unsigned long)state.registers.pc,(unsigned long)state.registers.pstate);
+}
+static int64_t signed_bits(uint32_t value,unsigned bits)
+{ uint64_t sign=UINT64_C(1)<<(bits-1);return (int64_t)(((uint64_t)value^sign)-sign); }
+static void instruction(uint64_t pc,uint32_t w)
+{
+    printf("$%016lX  %08X  ",(unsigned long)pc,w);
+    if(w==0xd503201f) fputs("nop",stdout);
+    else if((w&0xfffffc1f)==0xd65f0000) printf("ret x%u",(w>>5)&31);
+    else if((w&0xfffffc1f)==0xd61f0000) printf("br x%u",(w>>5)&31);
+    else if((w&0xfffffc1f)==0xd63f0000) printf("blr x%u",(w>>5)&31);
+    else if((w&0xffe0001f)==0xd4000001) printf("svc #$%X",(w>>5)&65535);
+    else if((w&0xffe0001f)==0xd4200000) printf("brk #$%X",(w>>5)&65535);
+    else if((w&0x7c000000)==0x14000000) printf("%s $%016lX",w&0x80000000?"bl":"b",(unsigned long)(pc+signed_bits(w&0x3ffffff,26)*4));
+    else if((w&0xff000010)==0x54000000) {
+        static const char names[16][3]={"eq","ne","cs","cc","mi","pl","vs","vc","hi","ls","ge","lt","gt","le","al","nv"};
+        printf("b.%s $%016lX",names[w&15],(unsigned long)(pc+signed_bits((w>>5)&0x7ffff,19)*4));
+    } else if((w&0x7e000000)==0x34000000) printf("%s %c%u, $%016lX",w&0x1000000?"cbnz":"cbz",w&0x80000000?'x':'w',w&31,(unsigned long)(pc+signed_bits((w>>5)&0x7ffff,19)*4));
+    else if((w&0x7f800000)==0x52800000 || (w&0x7f800000)==0x72800000 || (w&0x7f800000)==0x12800000)
+        printf("%s %c%u, #$%X, lsl #%u",(w&0x60000000)==0x60000000?"movk":(w&0x60000000)==0?"movn":"movz",w&0x80000000?'x':'w',w&31,(w>>5)&65535,((w>>21)&3)*16);
+    else if((w&0x7fe0ffe0)==0x2a0003e0) printf("mov %c%u, %c%u",w&0x80000000?'x':'w',w&31,w&0x80000000?'x':'w',(w>>16)&31);
+    else if((w&0x1f000000)==0x11000000) printf("%s%s %c%u, %c%u, #$%lX",w&0x40000000?"sub":"add",w&0x20000000?"s":"",w&0x80000000?'x':'w',w&31,w&0x80000000?'x':'w',(w>>5)&31,(unsigned long)(((w>>10)&4095)<<(w&0x400000?12:0)));
+    else if((w&0x9f000000)==0x90000000 || (w&0x9f000000)==0x10000000) {
+        int page=(w&0x80000000)!=0;int64_t imm=signed_bits(((w>>5)&0x7ffff)*4+((w>>29)&3),21);
+        printf("%s x%u, $%016lX",page?"adrp":"adr",w&31,(unsigned long)((page?(pc&~UINT64_C(4095)):pc)+imm*(page?4096:1)));
+    } else fputs(".word",stdout);
+    putchar('\015');
+}
+/* Return 1 when the target exited, 0 for a stop or bounded wait timeout. */
+static int wait_stop(void)
+{
+    for(unsigned i=0;i<100;i++) {
+        if(snapshot()) return 0;
+        if(state.stopped || state.state==Q9A_ZOMBIE) { location();return state.state==Q9A_ZOMBIE; }
+        u_int32 ticks=2;_os_sleep(&ticks);
+    }
+    if(!snapshot()) location();return 0;
+}
+static void terminate(void)
+{ (void)request(Q9DBG_KILL,0,0,0,0);(void)q9_debug_reap(target); }
+int main(int argc,char **argv)
+{
+    if(argc<2 || !strcmp(argv[1],"-?")) { usage();return argc<2?1:0; }
+    char parameters[4097];size_t used=0;
+    for(int i=2;i<argc;i++) {
+        if(used) parameters[used++]=' ';
+        if(used+2>=sizeof(parameters)) return 1;
+        parameters[used++]='"';
+        for(const char *p=argv[i];*p;p++) {
+            if(used+3>=sizeof(parameters)) return 1;
+            if(*p=='"' || *p=='\\') parameters[used++]='\\';
+            parameters[used++]=*p;
+        }
+        parameters[used++]='"';
+    }
+    parameters[used]=0;
+    struct q9a_debug_request launch={Q9DBG_SPAWN,0,(uintptr_t)argv[1],(uintptr_t)parameters,used,0};
+    long pid=q9_debug(&launch);
+    if(pid<=0) { failure(pid);return 1; }
+    target=(unsigned)pid;
+    if(snapshot()) { terminate();return 1; }
+    entry=state.registers.pc;
+    printf("Debugging %s, process %u\015",argv[1],target);location();
+    for(;;) {
+        char line[256],*words[20];unsigned n=0;
+        fputs("debug> ",stdout);
+        if(q9_debug_readline(line,sizeof(line))<=0) break;
+        char *p=line;
+        while(*p && n<20) {
+            while(*p==' ' || *p=='\t' || *p=='\r' || *p=='\n') p++;
+            if(!*p) break;words[n++]=p;
+            while(*p && *p!=' ' && *p!='\t' && *p!='\r' && *p!='\n') p++;
+            if(*p) *p++=0;
+        }
+        if(!n) continue;
+        if(!strcmp(words[0],"q")) break;
+        if(!strcmp(words[0],"?")) { usage();continue; }
+        if(snapshot()) { fputs("Target unavailable.\015",stderr);break; }
+        if(state.state==Q9A_ZOMBIE) { location();(void)q9_debug_reap(target);return 0; }
+        uint64_t at=state.registers.pc,count=64;
+        long result=0;
+        if(!strcmp(words[0],"r")) {
+            if(n==1) registers();
+            else {
+                int reg=reg_number(words[1]);uint64_t value;
+                if(reg<0 || (n>2 && !address(words[2],&value))) result=-225;
+                else if(n>2) result=request(Q9DBG_REGISTER,(unsigned)reg,0,0,value);
+                else printf("%s=$%016lX\015",words[1],(unsigned long)(reg==31?state.registers.sp:reg==32?state.registers.pc:state.registers.x[reg]));
+            }
+        } else if(!strcmp(words[0],"d") || !strcmp(words[0],"l")) {
+            int code=*words[0]=='l';unsigned char bytes[256];count=code?8:64;
+            if((n>1 && !address(words[1],&at)) || (n>2 && !number(words[2],&count)) || !count || count>(code?64:256) || (code && (at&3))) result=-225;
+            else {
+                if(code) count*=4;
+                result=request(Q9DBG_READ,at,bytes,count,0);
+                if(!result) for(unsigned i=0;i<count;) {
+                    if(code) { uint32_t w=(uint32_t)bytes[i]|(uint32_t)bytes[i+1]<<8|(uint32_t)bytes[i+2]<<16|(uint32_t)bytes[i+3]<<24;instruction(at+i,w);i+=4; }
+                    else {
+                        printf("$%016lX:",(unsigned long)(at+i));
+                        for(unsigned k=0;k<16 && i<count;k++,i++) printf(" %02X",bytes[i]);
+                        putchar('\015');
+                    }
+                }
+            }
+        } else if(!strcmp(words[0],"e")) {
+            unsigned char bytes[18];
+            if(n<3 || !address(words[1],&at)) result=-225;
+            else { for(unsigned i=2;i<n;i++) { uint64_t v;if(!number(words[i],&v) || v>255) { result=-225;break; }bytes[i-2]=(unsigned char)v; }
+                if(!result) result=request(Q9DBG_WRITE,at,bytes,n-2,0); }
+        } else if(!strcmp(words[0],"b") || !strcmp(words[0],"c")) {
+            if(n==1 && *words[0]=='b') { for(unsigned i=0;i<Q9A_DEBUG_BREAKPOINTS;i++) if(state.breakpoints[i]) printf("%u: $%016lX\015",i,(unsigned long)state.breakpoints[i]); }
+            else if(n>1 && !address(words[1],&at)) result=-225;
+            else result=request(*words[0]=='b'?Q9DBG_BREAK:Q9DBG_CLEAR,n>1?at:0,0,0,0);
+        } else if(!strcmp(words[0],"p")) {
+            result=request(Q9DBG_PAUSE,0,0,0,0);if(!result && !snapshot()) location();
+        } else if(!strcmp(words[0],"w")) { if(wait_stop()) { (void)q9_debug_reap(target);return 0; } }
+        else if(!strcmp(words[0],"g") || !strcmp(words[0],"t")) {
+            int step=*words[0]=='t';count=1;
+            if(step && n>1 && (!number(words[1],&count) || !count || count>1000)) result=-225;
+            else if(!step && n>1) { if(!address(words[1],&at)) result=-225;else result=request(Q9DBG_REGISTER,32,0,0,at); }
+            if(!result) for(uint64_t i=0;i<count;i++) {
+                result=request(step?Q9DBG_STEP:Q9DBG_CONTINUE,0,0,0,0);
+                if(result) break;
+                if(wait_stop()) { (void)q9_debug_reap(target);return 0; }
+                if(!state.stopped || state.reason==Q9DBG_FAULT) break;
+            }
+        } else fputs("Unknown command; ? lists commands.\015",stderr);
+        if(result<0) failure(result);
+    }
+    terminate();fputs("Target terminated.\015",stdout);return 0;
+}
