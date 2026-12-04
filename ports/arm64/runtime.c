@@ -389,6 +389,11 @@ error_code _os_sleep(u_int32 *ticks)
     *ticks=0; return 0;
 }
 
+error_code _os9_sleep(u_int32 *ticks)
+{
+    return _os_sleep(ticks);
+}
+
 int memcmp(const void *a, const void *b, size_t n)
 {
     const unsigned char *p = a, *q = b;
