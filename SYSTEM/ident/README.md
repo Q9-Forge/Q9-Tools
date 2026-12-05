@@ -18,7 +18,7 @@ vorkommen kann.
 
 Kompakte 8-Bit-Module haben ein eigenes 9-Byte-Kopfformat mit Syncwort
 `$87CD`; `ident` erkennt und prüft dessen Header-Checkbyte. Das
-Q9/68k- und Q9/x86-Kopfformat verwendet `$4AFC` (auf Little-Endian-Systemen
+Das Q9/68k- und Q9/x86-Kopfformat verwendet `$4AFC` (auf Little-Endian-Systemen
 als Bytes `FC 4A`) und hat eine längere Struktur. Diese Syncwörter
 unterscheiden die Headerfamilien. Für detailliertere ELF-/ROF- und
 Modulberichte mit typabhängigen Header-Erweiterungen steht `qid` zur Verfügung.
@@ -28,8 +28,7 @@ Die Erkennung ist von der geplanten libgen-Unterstützung in `ql68` getrennt.
 ## ARM64 resident modules
 
 The ARM64 build compiles this canonical source with a resident-reader adapter
-in `ident_arm64.h`. It follows the report order and labels in Microware's
-[Utilities Reference, ident, pp. 167–169](https://manualzz.com/doc/o/1f59qh/microware-utilities-reference-manual-chapter-1--utilities):
+in `ident_arm64.h`. It reports the common module fields in a stable order:
 name, size, owner, CRC and verification, header parity and verification,
 edition, type/language and attributes/revision, permissions, followed by
 execution/data/stack/initialization/reference offsets for executable modules.
@@ -55,16 +54,16 @@ header parity is checked separately. Reads use the kernel's bounded module
 snapshot service, without changing links or directly mapping kernel memory.
 The AArch64 object-code description comes from the current validated Q9 boot
 profile; the common header itself contains no verified ARM processor ID.
-The file parser is verified against public XiSys ARMv7, PowerPC and x86 `install` modules.
+The file parser is verified against representative ARMv7, PowerPC and x86 modules.
 Exact ARM-specific output beyond the shared Utilities Reference is not claimed.
 
-## Foreign OS-9 files on the host
+## Legacy module files on the host
 
 The read-only parser in `include/q9_module_ident.h` is shared by host file
 inspection and the ARM64 resident reader. It decodes bytes explicitly and
 checks bounds, module names, header parity and CRC-24 independently.
 
-Supported profiles are 6809 compact (9-byte header), 68k (48-byte common
+Supported profiles are Q9 6809 compact (9-byte header), 68k (48-byte common
 header), x86 revision 1 (80 bytes) and revision 2 (88 bytes), ARM revision 2
 (88 bytes), and big-endian PowerPC revision 2 (88 bytes). Unknown revisions
 are rejected rather than interpreted using a guessed layout. ARM is reported
@@ -84,12 +83,8 @@ The host reports the first module in a file. Concatenated module scanning is
 not implemented. Q9 supports both resident `-m` inspection and files through IOMan/RFM. Inspection never loads or
 executes foreign code. A CRC or parity failure produces a nonzero exit status.
 
-References: [OS-9 signatures](https://raw.githubusercontent.com/file/file/master/magic/Magdir/os9),
-[GNU OS-9000 i386 header](https://gnu.googlesource.com/binutils-gdb/+/refs/heads/gdb-csl-20060226-branch/include/os9k.h),
-and [XiSys evaluation modules](https://www.xisys.de/en/downloads/).
 The tests include synthetic profiles, independent parity/CRC failures,
 truncation and invalid name offsets, plus a published 6809 CRC codeword.
-Vendor reference binaries remain outside the source tree.
 
 Native ARM64 relative file names now resolve against the process's current data
 directory. With the default RFM share, `ident init.mod` works from `/dd`.

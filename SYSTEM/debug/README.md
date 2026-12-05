@@ -1,8 +1,8 @@
 # Q9 ARM64 user-process debugger
 
 `debug program [arguments]` launches a new child stopped before its first
-instruction. It is a Q9 implementation with an OS-9-style command interface;
-it is not Microware debugger code or an OS-9/68K binary interface.
+instruction. It is a Q9-System implementation with a native command interface
+and a native ARM64 service ABI.
 
 ```text
 debug version

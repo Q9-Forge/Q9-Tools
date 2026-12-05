@@ -1,19 +1,57 @@
-/* Resident-module source adapter and portable OS-9 ident report for ARM64.
- * Included by canonical ident.c; other target profiles keep their existing implementation. */
+//-------------------------------------------------------------------------------------------------
+// File:         ident_arm64.h
+//
+// Description:  ARM64 module reader and report helpers for the ident command.
+// Owner:        cla / afoe
+// Version:      0.11
+//
+// This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
+//
+// Edition History
+//---------+-----+--------------------------------------------------------------------------+------
+// Date    | Ver.| Description                                                              | By
+//---------+-----+--------------------------------------------------------------------------+------
+// 26-12-05| 0.11| Add coding-rule header and fixed-width module values                       | luc
+//---------+-----+--------------------------------------------------------------------------+------
+
+#include <stdint.h>
 struct ident_options { int memory, quick, silent, hex; };
 
 #include "../../include/q9_module_ident.h"
-static int ident_resident_read(void *ctx, unsigned long offset, void *buffer, unsigned int count)
+//-------------------------------------------------------------------------------------------------
+// Function:     ident_resident_read
+// Description:  Read bytes from a resident Q9-System module.
+// Parameter:    void *ctx                            pointer to the module index
+//               uint32_t offset                      module byte offset
+//               void *buffer                         destination buffer
+//               unsigned int count                   bytes to read
+// Return:       int                                   nonzero when the read fails
+//-------------------------------------------------------------------------------------------------
+static int ident_resident_read(void *ctx, uint32_t offset, void *buffer, unsigned int count)
 {
     return q9_module_read(*(uint64_t *)ctx, offset, buffer, count) != 0;
 }
 
-static void ident_number(const char *label, unsigned long value, int hex)
+//-------------------------------------------------------------------------------------------------
+// Function:     ident_number
+// Description:  Print one module value in hexadecimal and decimal form.
+// Parameter:    const char *label                    report label
+//               uint32_t value                       value to print
+//               int hex                              print hexadecimal only
+// Return:       void                                  no return
+//-------------------------------------------------------------------------------------------------
+static void ident_number(const char *label, uint32_t value, int hex)
 {
-    if (hex) printf("%-16s $%lX\015", label, value);
-    else printf("%-16s $%lX #%lu\015", label, value, value);
+    if (hex) printf("%-16s $%X\015", label, (unsigned int)value);
+    else printf("%-16s $%X #%u\015", label, (unsigned int)value, (unsigned int)value);
 }
 
+//-------------------------------------------------------------------------------------------------
+// Function:     ident_language
+// Description:  Return the display name for a module language code.
+// Parameter:    unsigned int language                language code
+// Return:       const char *                         language name
+//-------------------------------------------------------------------------------------------------
 static const char *ident_language(unsigned int language)
 {
     switch (language) {
@@ -28,6 +66,13 @@ static const char *ident_language(unsigned int language)
     }
 }
 
+//-------------------------------------------------------------------------------------------------
+// Function:     identify_resident
+// Description:  Read and report one resident Q9-System module.
+// Parameter:    const char *path                     module name
+//               const struct ident_options *options   report options
+// Return:       int                                   zero when validation succeeds
+//-------------------------------------------------------------------------------------------------
 static int identify_resident(const char *path, const struct ident_options *options)
 {
     uint64_t index, size;
@@ -40,9 +85,9 @@ static int identify_resident(const char *path, const struct ident_options *optio
     }
     if (size < sizeof(header) + 4 || size > UINT32_MAX ||
         q9_module_read(index, 0, header, sizeof(header))) goto invalid;
-    if (q9_ident_parse(ident_resident_read, &index, (unsigned long)size, &parsed)) goto invalid;
+    if (q9_ident_parse(ident_resident_read, &index, (uint32_t)size, &parsed)) goto invalid;
     if (header[0] != 0x79 || header[1] != 0xff || get32(header + 4, 1) != size) goto invalid;
-    unsigned long name_offset = get32(header + 12, 1);
+    uint32_t name_offset = get32(header + 12, 1);
     if (name_offset < sizeof(header) || name_offset >= size - 4) goto invalid;
     unsigned int length = 0;
     for (;;) {
@@ -55,19 +100,19 @@ static int identify_resident(const char *path, const struct ident_options *optio
     }
     int good_crc = parsed.good_crc;
     int good_parity = parsed.good_parity;
-    unsigned long stored_crc = parsed.crc;
+    uint32_t stored_crc = parsed.crc;
     unsigned int type_lang = get16(header + 18, 1), attr_rev = get16(header + 20, 1);
     unsigned int edition = get16(header + 22, 1), access = get16(header + 16, 1);
     if (options->silent && good_crc) return good_parity ? 0 : 1;
     if (options->quick || options->silent) {
-        printf("%5u $%04X $%04X $%06lX %c %s\015", edition, type_lang, attr_rev,
-               stored_crc, good_crc && good_parity ? '.' : '?', name);
+        printf("%5u $%04X $%04X $%06X %c %s\015", edition, type_lang, attr_rev,
+               (unsigned int)stored_crc, good_crc && good_parity ? '.' : '?', name);
     } else {
         printf("Header for:      %s\015", name);
-        ident_number("Module size:", (unsigned long)size, options->hex);
-        unsigned long owner = get32(header + 8, 1);
-        printf("Owner:           %lu.%lu\015", owner >> 16, owner & 65535UL);
-        printf("Module CRC:      $%06lX %s CRC\015", stored_crc, good_crc ? "Good" : "Bad");
+        ident_number("Module size:", (uint32_t)size, options->hex);
+        uint32_t owner = get32(header + 8, 1);
+        printf("Owner:           %u.%u\015", (unsigned int)(owner >> 16), (unsigned int)(owner & UINT32_C(65535)));
+        printf("Module CRC:      $%06X %s CRC\015", (unsigned int)stored_crc, good_crc ? "Good" : "Bad");
         printf("Header parity:   $%04X %s parity\015", get16(header + 86, 1), good_parity ? "Good" : "Bad");
         ident_number("Edition:", edition, options->hex);
         printf("Ty/La At/Rev:    $%04X $%04X\015", type_lang, attr_rev);
@@ -99,24 +144,40 @@ invalid:
     fprintf(stderr, "ident: incomplete or invalid module '%s'\015", path); return 1;
 }
 
-struct ident_file_source { FILE *file; unsigned long base; };
-static int ident_file_read(void *ctx, unsigned long offset, void *buffer, unsigned int count)
+struct ident_file_source { FILE *file; uint32_t base; };
+//-------------------------------------------------------------------------------------------------
+// Function:     ident_file_read
+// Description:  Read bytes from the current input file.
+// Parameter:    void *ctx                            pointer to the file source
+//               uint32_t offset                      file byte offset
+//               void *buffer                         destination buffer
+//               unsigned int count                   bytes to read
+// Return:       int                                   nonzero when the read fails
+//-------------------------------------------------------------------------------------------------
+static int ident_file_read(void *ctx, uint32_t offset, void *buffer, unsigned int count)
 {
     struct ident_file_source *source = ctx;
     return fseek(source->file, (long)(source->base + offset), SEEK_SET) ||
            fread(buffer, 1, count, source->file) != count;
 }
+//-------------------------------------------------------------------------------------------------
+// Function:     ident_file_report
+// Description:  Print parsed module fields from a file.
+// Parameter:    struct q9_ident_info parsed            parsed module data
+//               const struct ident_options *options   report options
+// Return:       int                                   zero when checks pass
+//-------------------------------------------------------------------------------------------------
 static int ident_file_report(struct q9_ident_info parsed, const struct ident_options *options)
 {
     if (options->silent && parsed.good_crc) return parsed.good_parity ? 0 : 1;
     if (options->quick || options->silent) {
-        printf("%5u $%04X $%04X $%06lX %c %s\015", parsed.edition, parsed.type_lang, parsed.attr_rev,
-               parsed.crc, parsed.good_crc && parsed.good_parity ? '.' : '?', parsed.name);
+        printf("%5u $%04X $%04X $%06X %c %s\015", parsed.edition, parsed.type_lang, parsed.attr_rev,
+               (unsigned int)parsed.crc, parsed.good_crc && parsed.good_parity ? '.' : '?', parsed.name);
     } else {
         printf("Format:          %s\015Header for:      %s\015", parsed.format, parsed.name);
         ident_number("Module size:", parsed.size, options->hex);
-        printf("Owner:           %lu.%lu\015", parsed.owner >> 16, parsed.owner & 65535UL);
-        printf("Module CRC:      $%06lX %s CRC\015", parsed.crc, parsed.good_crc ? "Good" : "Bad");
+        printf("Owner:           %u.%u\015", (unsigned int)(parsed.owner >> 16), (unsigned int)(parsed.owner & UINT32_C(65535)));
+        printf("Module CRC:      $%06X %s CRC\015", (unsigned int)parsed.crc, parsed.good_crc ? "Good" : "Bad");
         printf("Header parity:   %s parity\015", parsed.good_parity ? "Good" : "Bad");
         ident_number("Edition:", parsed.edition, options->hex);
         printf("Ty/La At/Rev:    $%04X $%04X\015", parsed.type_lang, parsed.attr_rev);
@@ -133,22 +194,30 @@ static int ident_file_report(struct q9_ident_info parsed, const struct ident_opt
     return parsed.good_crc && parsed.good_parity ? 0 : 1;
 }
 
+//-------------------------------------------------------------------------------------------------
+// Function:     identify_file
+// Description:  Scan and report all modules in one file.
+// Parameter:    const char *path                     input path
+//               const struct ident_options *options   report options
+// Return:       int                                   zero when every module passes checks
+//-------------------------------------------------------------------------------------------------
 static int identify_file(const char *path, const struct ident_options *options)
 {
     FILE *file = fopen(path, "rb");
-    long extent;
+    int64_t extent;
     int status = 0;
     struct ident_file_source source = {file, 0};
     if (!file) { fprintf(stderr, "ident: unable to open '%s'\015", path); return 1; }
-    if (fseek(file, 0, SEEK_END) || (extent = ftell(file)) <= 0) {
+    if (fseek(file, 0, SEEK_END) || (extent = (int64_t)ftell(file)) <= 0 || (uint64_t)extent > UINT32_MAX) {
         fprintf(stderr, "ident: empty or unreadable file '%s'\015", path);
         status = 1;
-    } else while (source.base < (unsigned long)extent) {
+    } else while (source.base < (uint32_t)extent) {
         struct q9_ident_info parsed;
-        unsigned long remaining = (unsigned long)extent - source.base;
+        uint32_t remaining = (uint32_t)extent - source.base;
         if (q9_ident_parse(ident_file_read, &source, remaining, &parsed) ||
             !parsed.size || parsed.size > remaining) {
-            fprintf(stderr, "ident: incomplete or invalid module '%s' at offset $%lX\015", path, source.base);
+            fprintf(stderr, "ident: incomplete or invalid module '%s' at offset $%X\015", path,
+                    (unsigned int)source.base);
             status = 1;
             break;
         }
@@ -163,7 +232,7 @@ int main(int argc, char **argv)
 {
     struct ident_options options = {0, 0, 0, 0};
     unsigned int names = 0;
-    /* Parse the complete option set first: OS-9 permits options after names. */
+    /* Parse all options first; Q9-System permits options after names. */
     for (int i = 1; i < argc; i++) {
         const char *option = argv[i];
         if (*option != '-') { names++; continue; }
