@@ -1,5 +1,19 @@
 #!/usr/bin/env python3
-"""Exercise the actual ARM64 ident command against a concatenated bootfile."""
+#--------------------------------------------------------------------------------------------------
+# File:         arm64_stream_test.py
+#
+# Description:  Exercise ARM64 ident against concatenated module streams.
+# Owner:        cla / afoe
+# Version:      0.11
+#
+# This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
+#
+# Edition History
+#---------+-----+--------------------------------------------------------------------------+------
+# Date    | Ver.| Description                                                              | By
+#---------+-----+--------------------------------------------------------------------------+------
+# 26-12-05| 0.11| Add coding-rule file and function headers                                   | luc
+#---------+-----+--------------------------------------------------------------------------+------
 from pathlib import Path
 import os, struct, subprocess, sys, tempfile
 root=Path(__file__).resolve().parents[3]
@@ -26,6 +40,13 @@ int q9_module_read(uint64_t i,uint64_t o,void *p,uint64_t s) {(void)i;(void)o;(v
     if sys.platform=='darwin':env['SDKROOT']=subprocess.check_output(['xcrun','--show-sdk-path'],text=True).strip()
     subprocess.run([cc,'-std=c11','-Wall','-Wextra','-Werror','-fsanitize=address,undefined',
         '-D__Q9_ARM64__','-I'+str(out),str(root/'SYSTEM/ident/ident.c'),str(out/'stub.c'),'-o',str(exe)],check=True,env=env)
+    #--------------------------------------------------------------------------------------------------
+    # Function:     run
+    # Description:  Run ident against the selected bytes and options.
+    # Parameter:    content                             file contents
+    #               *options                            command-line options
+    # Return:       subprocess.CompletedProcess         captured command result
+    #--------------------------------------------------------------------------------------------------
     def run(content,*options):
         sample.write_bytes(content)
         return subprocess.run([str(exe),*options,str(sample)],capture_output=True,text=True)

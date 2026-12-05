@@ -3,7 +3,7 @@
 //
 // Description: Display the free system memory and, with -e, the map of free memory segments.
 // Owner:       afoe / cla
-// Version:     0.12
+// Version:     0.13
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //
@@ -14,9 +14,11 @@
 // 26-08-04| 0.10| Initial version                                                          | cla
 // 26-11-25| 0.11| File and function headers, comments in English                           | cla
 // 26-11-26| 0.12| Reword usage and diagnostic messages                                     | gud
+// 26-12-05| 0.13| Use fixed-width memory counts and formatting                              | luc
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <stdio.h>
+#include <stdint.h>
 #include "../../include/q9_error.h"
 #include <string.h>
 #include <types.h>
@@ -52,20 +54,23 @@ static void print_memory_size(u_int32 bytes)
 {
     /* Binary units, matching the allocator's byte counts. Split the quotient
        and remainder to keep the whole and fractional parts explicit. */
-    unsigned long scale;
-    unsigned long hundredths;
+    uint64_t scale;
+    uint64_t hundredths;
+    uint32_t whole;
+    uint32_t fraction;
     const char *unit;
     if (bytes < 1024) {
-        printf("%lu B\015", (unsigned long)bytes);
+        printf("%u B\015", (unsigned int)bytes);
         return;
     }
-    if (bytes >= 1073741824UL) { scale = 1073741824UL; unit = "GB"; }
-    else if (bytes >= 1048576UL) { scale = 1048576UL; unit = "MB"; }
-    else { scale = 1024; unit = "KB"; }
-    /* ARM64 unsigned long is 64 bits, including the fractional product. */
-    hundredths = ((unsigned long)bytes / scale) * 100 +
-                 (((unsigned long)bytes % scale) * 100 + scale / 2) / scale;
-    printf("%lu.%02lu %s\015", hundredths / 100, hundredths % 100, unit);
+    if (bytes >= UINT32_C(1073741824)) { scale = UINT64_C(1073741824); unit = "GB"; }
+    else if (bytes >= UINT32_C(1048576)) { scale = UINT64_C(1048576); unit = "MB"; }
+    else { scale = UINT64_C(1024); unit = "KB"; }
+    hundredths = ((uint64_t)bytes / scale) * 100 +
+                 (((uint64_t)bytes % scale) * 100 + scale / 2) / scale;
+    whole = (uint32_t)(hundredths / 100);
+    fraction = (uint32_t)(hundredths % 100);
+    printf("%u.%02u %s\015", (unsigned int)whole, (unsigned int)fraction, unit);
 }
 #endif
 
@@ -127,20 +132,17 @@ int main(int argc, char **argv)
         printf("%-17s %s\015", "-----------------", "---------------------------------------");
         for (index = 0; index < map_info.fragments && index < 128; index++)
             if (block_map[index * 2 + 1]) {
-                printf("$%016lx $%016lx ", (unsigned long)block_map[index * 2],
-                       (unsigned long)block_map[index * 2 + 1]);
+                printf("$%08x%08x $%08x%08x ", 0U, (unsigned int)block_map[index * 2],
+                       0U, (unsigned int)block_map[index * 2 + 1]);
                 print_memory_size(block_map[index * 2 + 1]);
             }
         if (map_info.fragments > 128) fputs("(map truncated to the first 128 fragments)\015", stdout);
     }
 #else
     if (summary || !extended) {
-        printf("Current total free RAM:    $%08lx\015",
-               (unsigned long)map_info.total_free);
-        printf("Total RAM at startup:      $%08lx\015",
-               (unsigned long)map_info.total_ram);
-        printf("Minimum allocation size:   $%08lx\015",
-               (unsigned long)map_info.minimum_block);
+        printf("Current total free RAM:    $%08x\015", (unsigned int)map_info.total_free);
+        printf("Total RAM at startup:      $%08x\015", (unsigned int)map_info.total_ram);
+        printf("Minimum allocation size:   $%08x\015", (unsigned int)map_info.minimum_block);
     }
     if (extended) {
         fputs("Free memory segments:\015", stdout);
@@ -150,9 +152,8 @@ int main(int argc, char **argv)
               stdout);
         for (index = 0; index < map_info.fragments && index < 128; ++index)
             if (block_map[index * 2 + 1] != 0)
-                printf("    $%08lx        $%08lx                 system    --\015",
-                       (unsigned long)block_map[index * 2],
-                       (unsigned long)block_map[index * 2 + 1]);
+                printf("    $%08x        $%08x                 system    --\015",
+                       (unsigned int)block_map[index * 2], (unsigned int)block_map[index * 2 + 1]);
         if (map_info.fragments>128)
             fputs("    (map truncated to the first 128 fragments)\015",stdout);
     }
