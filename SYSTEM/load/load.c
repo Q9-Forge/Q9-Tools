@@ -127,8 +127,6 @@ static int load_one(const char *name, struct options *options)
     }
     if (options->print_path)
         printf("%s\015", path);
-    else
-        printf("loaded \"%s\"\015", path);
     return 0;
 }
 

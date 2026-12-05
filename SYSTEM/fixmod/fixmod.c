@@ -51,6 +51,7 @@ static void usage(void)
 //-------------------------------------------------------------------------------------------------
 static const char *value(const char *arg, const char *key, int *argc, char ***argv)
 {
+    (void)key;
     if (arg[3] == '=') return arg + 4;
     if (arg[3] != 0) return arg + 3;
     if (*argc > 0) { *argc = *argc - 1; *argv = *argv + 1; return **argv; }

@@ -131,7 +131,6 @@ static int extract_knr_decls(const char *text, int start_off, char **mapping_buf
                 if (start > 0) {
                     type = trim_dup(ln);
                     /* remove the name occurrence from end */
-                    int tlen2 = (int)strlen(type);
                     /* set trailing part to '\0' */
                     type[start] = '\0';
                     /* trim again */

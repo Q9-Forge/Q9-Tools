@@ -48,10 +48,24 @@ static void usage(void)
 }
 
 #ifdef __Q9_ARM64__
-static void print_kbytes(u_int32 bytes)
+static void print_memory_size(u_int32 bytes)
 {
-    unsigned long hundredths = ((unsigned long)bytes * 100 + 512) / 1024;
-    printf("%lu.%02lu K-bytes\015", hundredths / 100, hundredths % 100);
+    /* Binary units, matching the allocator's byte counts. Split the quotient
+       and remainder to keep the whole and fractional parts explicit. */
+    unsigned long scale;
+    unsigned long hundredths;
+    const char *unit;
+    if (bytes < 1024) {
+        printf("%lu B\015", (unsigned long)bytes);
+        return;
+    }
+    if (bytes >= 1073741824UL) { scale = 1073741824UL; unit = "GB"; }
+    else if (bytes >= 1048576UL) { scale = 1048576UL; unit = "MB"; }
+    else { scale = 1024; unit = "KB"; }
+    /* ARM64 unsigned long is 64 bits, including the fractional product. */
+    hundredths = ((unsigned long)bytes / scale) * 100 +
+                 (((unsigned long)bytes % scale) * 100 + scale / 2) / scale;
+    printf("%lu.%02lu %s\015", hundredths / 100, hundredths % 100, unit);
 }
 #endif
 
@@ -102,11 +116,11 @@ int main(int argc, char **argv)
     }
 #ifdef __Q9_ARM64__
     if (extended || summary) {
-        fputs("Minimum allocation size:    ", stdout); print_kbytes(map_info.minimum_block);
+        fputs("Minimum allocation size:    ", stdout); print_memory_size(map_info.minimum_block);
         printf("Number of memory segments: %u\015", map_info.fragments);
-        fputs("Total RAM at startup:       ", stdout); print_kbytes(map_info.total_ram);
+        fputs("Total RAM at startup:       ", stdout); print_memory_size(map_info.total_ram);
     }
-    fputs("Current total free RAM:     ", stdout); print_kbytes(map_info.total_free);
+    fputs("Current total free RAM:     ", stdout); print_memory_size(map_info.total_free);
     if (extended) {
         fputs("\015Free memory map:\015", stdout);
         printf("%-17s %s\015", "Segment Address", "Size of Segment");
@@ -115,7 +129,7 @@ int main(int argc, char **argv)
             if (block_map[index * 2 + 1]) {
                 printf("$%016lx $%016lx ", (unsigned long)block_map[index * 2],
                        (unsigned long)block_map[index * 2 + 1]);
-                print_kbytes(block_map[index * 2 + 1]);
+                print_memory_size(block_map[index * 2 + 1]);
             }
         if (map_info.fragments > 128) fputs("(map truncated to the first 128 fragments)\015", stdout);
     }
