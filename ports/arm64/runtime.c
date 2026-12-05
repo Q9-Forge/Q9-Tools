@@ -54,7 +54,7 @@ char *strchr(const char *in, int value)
 { do { if (*in==(char)value) return (char *)in; } while (*in++); return 0; }
 error_code q9_link_resident(const char *name)
 {
-    int64_t result=service(Q9A_LINK,(uintptr_t)name,Q9A_LINK_KEEP).value;
+    int64_t result=service(Q9A_LINK,(uintptr_t)name,0).value;
     return result<0?(error_code)-result:0;
 }
 error_code q9_unload_resident(const char *name)
@@ -64,7 +64,7 @@ error_code q9_unload_resident(const char *name)
 }
 error_code q9_load_resident(const char *name, u_int32 mode)
 {
-    int64_t result=service(Q9A_LOAD,(uintptr_t)name,mode|Q9A_LOAD_KEEP).value;
+    int64_t result=service(Q9A_LOAD,(uintptr_t)name,mode).value;
     return result<0?(error_code)-result:0;
 }
 error_code _os_gs_popt(u_int32 path, scf_path_opts *options)
