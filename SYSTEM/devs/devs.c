@@ -32,6 +32,8 @@
 #define GETSYS_LONG     4            // _getsys(): size of a long value
 #define TABLE_BYTES     4096         // buffer for the copy of the device table
 #define NAME_SIZE       32           // buffer for a module name (with NUL)
+#define NAME_END_BIT    0x80         // high bit set: last character of a module name
+#define NAME_CHAR_MASK  0x7f         // character bits of a module name byte
 #define SYSTEM_MEMORY   0            // owner process ID 0 makes Q$CpyMem read system memory
 
 // Fields of a device table entry, as byte offsets into the entry.
@@ -75,9 +77,36 @@ static uint32_t get_long(const unsigned char *p)
 }
 
 //-------------------------------------------------------------------------------------------------
+// Function:    terminate_name
+// Description: Terminate a module name copied from memory. The name ends with a NUL byte or with
+//              a character that has the high bit set (its low 7 bits are the last character),
+//              whichever comes first; without either the name is cut after length bytes.
+// Parameter:   char *name                              copied name bytes, NUL is written here
+//              u_int32 length                          number of copied bytes
+// Return:      void                                    no return
+//-------------------------------------------------------------------------------------------------
+static void terminate_name(char *name, u_int32 length)
+{
+    u_int32 index;
+    unsigned char byte;
+
+    for (index = 0; index < length; ++index) {
+        byte = (unsigned char)name[index];
+        if (byte == 0) return;
+        if (byte & NAME_END_BIT) {
+            name[index] = (char)(byte & NAME_CHAR_MASK);
+            name[index + 1] = 0;
+            return;
+        }
+    }
+    name[length] = 0;
+}
+
+//-------------------------------------------------------------------------------------------------
 // Function:    module_name
 // Description: Copy the name of a module in system memory: the header gives the offset of the
-//              name, which is read up to the end of the module at most.
+//              name, which is read up to the end of the module at most and terminated
+//              by terminate_name().
 // Parameter:   uint32_t address                        address of the module header (0 = none)
 //              char *name                              receives the name, "?" if unreadable
 // Return:      void                                    no return
@@ -97,7 +126,7 @@ static void module_name(uint32_t address, char *name)
         strcpy(name, "?");
         return;
     }
-    name[length] = 0;
+    terminate_name(name, length);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -128,7 +157,7 @@ static int list_devices(void)
         fputs("devs: can't get the system device table\015", stderr);
         return 1;
     }
-    if (count * entry_size > TABLE_BYTES) count = TABLE_BYTES / entry_size;
+    if (count > TABLE_BYTES / entry_size) count = TABLE_BYTES / entry_size;
     error = _devs_cpymem(SYSTEM_MEMORY, (u_int32)(count * entry_size), (void *)table_address,
                          table_copy);
     if (error != 0) {

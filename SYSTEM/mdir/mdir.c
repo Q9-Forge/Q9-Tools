@@ -40,6 +40,8 @@ struct options {
 #define DIR_ENTRIES     256     // module directory entries copied with Q$GModDr
 #define MAX_NAMES       16      // module names accepted on the command line
 #define NAME_SIZE       32      // buffer for a module name read from its header (with NUL)
+#define NAME_END_BIT    0x80    // high bit set: last character of a module name
+#define NAME_CHAR_MASK  0x7f    // character bits of a module name byte
 #define TYPE_COUNT      16      // number of module type codes (4 bits)
 #define SYSTEM_MEMORY   0       // owner process ID 0 makes Q$CpyMem read system memory
 #define NAME_WIDTH      12      // width of a name column in the short listing
@@ -195,10 +197,36 @@ static void print_module(struct mod_dir *entry, struct options *options)
 
 #ifndef __Q9_ARM64__
 //-------------------------------------------------------------------------------------------------
+// Function:    terminate_name
+// Description: Terminate a module name copied from memory. The name ends with a NUL byte or with
+//              a character that has the high bit set (its low 7 bits are the last character),
+//              whichever comes first; without either the name is cut after length bytes.
+// Parameter:   char *name                              copied name bytes, NUL is written here
+//              u_int32 length                          number of copied bytes
+// Return:      void                                    no return
+//-------------------------------------------------------------------------------------------------
+static void terminate_name(char *name, u_int32 length)
+{
+    u_int32 index;
+    unsigned char byte;
+
+    for (index = 0; index < length; ++index) {
+        byte = (unsigned char)name[index];
+        if (byte == 0) return;
+        if (byte & NAME_END_BIT) {
+            name[index] = (char)(byte & NAME_CHAR_MASK);
+            name[index + 1] = 0;
+            return;
+        }
+    }
+    name[length] = 0;
+}
+
+//-------------------------------------------------------------------------------------------------
 // Function:    read_module
 // Description: Fill a listing line from a module directory entry: the header and the name of
 //              the module are copied from system memory with Q$CpyMem. The name is read only up
-//              to the end of the module.
+//              to the end of the module and terminated by terminate_name().
 // Parameter:   const struct mod_dir *entry             module directory entry
 //              struct module_line *line                receives the fields
 // Return:      int                                     1 on success, 0 for an empty entry or a
@@ -225,7 +253,7 @@ static int read_module(const struct mod_dir *entry, struct module_line *line)
     if (length > NAME_SIZE - 1) length = NAME_SIZE - 1;
     if (_mdir_cpymem(SYSTEM_MEMORY, length, (char *)entry->md_mptr + header._mname, line->name) != 0)
         return 0;
-    line->name[length] = 0;
+    terminate_name(line->name, length);
     return 1;
 }
 
