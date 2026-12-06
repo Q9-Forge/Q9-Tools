@@ -21,11 +21,11 @@ Stand je Gruppe; die einzelnen Tools mit einer Spalte je Architektur stehen in d
 
 | Gruppe | Tools | 68k 🟢 | 68k 🟡 | 68k 🔴 | ⚪ Host | x86 | ARM64 | fehlend ggü. Referenz | Details |
 |---|--:|--:|--:|--:|--:|:-:|:-:|--:|---|
-| SYSTEM | 49 | 41 | 7 | 1 | 0 | ✗ | 🟡 15 | 80 | [SYSTEM/STATUS_de.md](SYSTEM/STATUS_de.md) |
+| SYSTEM | 49 | 44 | 4 | 1 | 0 | ✗ | 🟡 15 | 80 | [SYSTEM/STATUS_de.md](SYSTEM/STATUS_de.md) |
 | NETWORK | 29 | 9 | 5 | 15 | 0 | ✗ | ✗ | 56 | [NETWORK/STATUS_de.md](NETWORK/STATUS_de.md) |
 | MEDIA | 4 | 0 | 4 | 0 | 0 | ✗ | ✗ | 2 | [MEDIA/STATUS_de.md](MEDIA/STATUS_de.md) |
 | DEVELOPMENT | 3 | 1 | 0 | 0 | 2 | ✗ | ✗ | 9 | [DEVELOPMENT/STATUS_de.md](DEVELOPMENT/STATUS_de.md) |
-| **Summe** | **85** | **51** | **16** | **16** | **2** | ✗ | 🟡 15 | **147** | |
+| **Summe** | **85** | **54** | **13** | **16** | **2** | ✗ | 🟡 15 | **147** | |
 
 Für Q9/x86 ist noch kein Tool verfügbar: Im SDK fehlen die x86-Header und die x86-C-Bibliothek; bisher gibt es nur Probebauten der Objekte (docs/X86_PORTING_STATUS.md).
 
@@ -38,7 +38,7 @@ Fehlende Befehle: Abgleich mit den Befehlssätzen beider Linien des Referenzsyst
 1. `stdin`, `stdout` und `stderr` waren auf 68k nur Null-Platzhalter (`Q9-DEFS/include/stdio.h`): Text über `fputs`/`fprintf(stdout, …)` folgte keiner Umleitung und keiner Pipe, `fwrite`/`fread` auf diesen Streams übertrugen nichts. Behoben mit Q9-QCC PR #43; die Ampeln zeigen den Stand mit der Korrektur.
 2. Netzwerk-Konfigurationsdatenbank (Phase D) zurückgestellt: Routen, Interfaces, inetd und host.conf fehlen in der Bibliothek; ob die Konfiguration künftig als Dateien unter `/etc` liegt, ist offen.
 3. RPC-Client (Phase E) fehlt: `clnt_*` und `pmap_*` sind noch nicht in der Bibliothek.
-4. Kernelstrukturen: `mdir`, `devs` und `procs` brauchen eine Kopie aus dem Kernelspeicher (`Q$CpyMem`) für Namen und vollständige Felder.
+4. Kernelstrukturen: `mdir`, `devs` und `procs` brauchen eine Kopie aus dem Kernelspeicher (`Q$CpyMem`) für Namen und vollständige Felder. Auf 68k seit 2026-12-06 mit einem kleinen Wrapper je Tool gelöst (wie in `qid`); die C-Bibliothek hat noch keine Bindung für `Q$CpyMem`.
 5. Zeilenenden in Dateien: Die Bibliothek setzt `\n` nur am Terminal in CR um; schreibt ein Programm `\n` in eine Datei, bleibt dort LF stehen, während Q9-Textdateien ihre Zeilen mit CR beenden.
 6. Der Linker meldet nur das erste fehlende Symbol; einem nicht gebauten Tool kann also mehr fehlen.
 

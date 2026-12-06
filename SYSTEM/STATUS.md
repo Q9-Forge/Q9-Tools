@@ -6,6 +6,8 @@ Overview: [../STATUS.md](../STATUS.md)
 
 As of 2026-12-03. 68k: built with profile `AQQ` against the C library of Q9-QCC `main` (a682602) with the fix of Q9-QCC PR #43, checked in the Q9-Flux emulator (68030).
 
+Updated 2026-12-06 for devs, events, ident, mbr, mdir and procs and for the four MEDIA tools: built against Q9-QCC `main` (a66bb22) and, as a check of KNOWN_BUGS 15, against Q9-QCC PR #67 (6faadfd); checked in the Q9-Flux emulator (68030) against the commands of the reference system on the same boot.
+
 ## Legend
 
 | Mark | Meaning |
@@ -40,31 +42,31 @@ The causes 1 to 6 named in the notes are explained in [../STATUS.md](../STATUS.m
 | deiniz | 🟢 | ✗ | ✗ |  |
 | del | 🟢 | ✗ | 🟡 | `-z` with names from standard input checked |
 | deldir | 🟢 | ✗ | 🟡 | removes an empty directory, refuses one that is not empty (fixed 2026-12-03: delete as a plain file after clearing the directory attribute) |
-| devs | 🟡 | ✗ | ✗ | no driver or descriptor names (cause 4) |
+| devs | 🟢 | ✗ | ✗ | device, driver and file manager names, static storage and use count as the reference (Q$CpyMem) |
 | dir | 🟢 | ✗ | 🟡 | `dir`, `dir -e`; the last line end on a terminal needs Q9-QCC PR #45 (putchar) |
 | dump | 🟢 | ✗ | 🟡 |  |
 | echo | 🟢 | ✗ | 🟡 | redirection and pipe checked (needs cause 1 fixed) |
-| events | 🟢 | ✗ | ✗ | lists the event table like the reference (needs Q9-QCC PR #47, _os9_ev_info); W-/S-inc sign-extended by the tool until KNOWN_BUGS 15 is fixed |
+| events | 🟢 | ✗ | ✗ | lists the event table like the reference (needs Q9-QCC PR #47, _os9_ev_info); W-/S-inc sign-extended by the tool, correct with and without the fix of KNOWN_BUGS 15 (Q9-QCC PR #67) |
 | fixmod | 🟢 | ✗ | ✗ | `-u` checked |
 | free | 🟢 | ✗ | ✗ | reads sector 0 and the allocation map of the raw device; output identical to the reference |
 | grep | 🟢 | ✗ | ✗ | in a file the line end is LF instead of CR (cause 5) |
 | help | 🟢 | ✗ | ✗ | prints a help file (needs cause 1 fixed) |
 | hostname | 🔴 | ✗ | ✗ | does not build: `sethostname` missing (would write into the data module `inetdb`, or later to `/etc`) |
-| ident | 🟢 | ✗ | 🟡 | its format text still prints a foreign system name (naming rule) |
+| ident | 🟢 | ✗ | 🟡 | format texts without foreign names; did not build against the current qclib after edition 0.13 (no `UINT32_C`, `uint64_t`, `UINT32_MAX` in its stdint.h), fixed in ident.c |
 | iniz | 🟢 | ✗ | ✗ |  |
 | link | 🟢 | ✗ | 🟡 |  |
 | list | 🟢 | ✗ | ✗ | also into a redirection (needs cause 1 fixed) |
 | load | 🟢 | ✗ | 🟡 |  |
 | makdir | 🟢 | ✗ | 🟡 |  |
-| mbr | 🟡 | ✗ | ✗ | finds no format on `/dd@` although it is RBF; texts still in German |
-| mdir | 🟡 | ✗ | 🟡 | no module names, wrong sizes (cause 4) |
+| mbr | 🟢 | ✗ | ✗ | finds RBF on `/dd@` (the limit of 1024 sectors per track excluded hard disks); messages in English |
+| mdir | 🟢 | ✗ | 🟡 | `mdir`, `-e`, `-ea`, `-u`, `-t=`, names: output as the reference (header and name with Q$CpyMem) |
 | mfree | 🟢 | ✗ | 🟡 |  |
 | mv | 🟢 | ✗ | ✗ |  |
 | paths | 🟢 | ✗ | ✗ |  |
 | pd | 🟢 | ✗ | ✗ |  |
 | pr | 🟢 | ✗ | ✗ |  |
 | printenv | 🟢 | ✗ | ✗ |  |
-| procs | 🟡 | ✗ | 🟡 | columns shifted (priority/age), no module names (cause 4) |
+| procs | 🟡 | ✗ | 🟡 | columns, CPU time, age and module names as the reference; DatSiz (data area) instead of MemSiz, no I/O paths, no column Last |
 | qid | 🟢 | ✗ | ✗ |  |
 | qsort | 🟢 | ✗ | ✗ |  |
 | rename | 🟢 | ✗ | ✗ |  |
