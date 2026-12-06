@@ -1,9 +1,10 @@
 //-------------------------------------------------------------------------------------------------
 // File:        devs.c
 //
-// Description: Display information about the system device table.
+// Description: Display the system device table: device, driver and file manager names, static
+//              storage and use count of every entry.
 // Owner:       afoe / cla
-// Version:     0.12
+// Version:     0.20
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //
@@ -14,13 +15,39 @@
 // 26-08-04| 0.10| Initial version                                                          | cla
 // 26-11-25| 0.11| File and function headers, comments in English                           | cla
 // 26-11-26| 0.12| Reword usage and diagnostic messages                                     | gud
+// 26-12-06| 0.20| 68k: copy the device table with Q$CpyMem and list the names of the     | cla
+//         |     | descriptor, driver and file manager modules                              |
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <stdio.h>
 #include <string.h>
+#include <stdint.h>
+#include <module.h>
 #include <setsys.h>
+#include "../../include/q9_error.h"
 
-extern int _getsys(int, int);
+#ifndef __Q9_X86__
+#define GETSYS_READ     0x80000000U  // _getsys(): read (not set) the system global
+#define GETSYS_WORD     2            // _getsys(): size of a word value
+#define GETSYS_LONG     4            // _getsys(): size of a long value
+#define TABLE_BYTES     4096         // buffer for the copy of the device table
+#define NAME_SIZE       32           // buffer for a module name (with NUL)
+#define SYSTEM_MEMORY   0            // owner process ID 0 makes Q$CpyMem read system memory
+
+// Fields of a device table entry, as byte offsets into the entry.
+#define ENTRY_DRIVER    0            // address of the driver module
+#define ENTRY_STATIC    4            // address of the static storage of the driver
+#define ENTRY_DESC      8            // address of the device descriptor module
+#define ENTRY_FMGR      12           // address of the file manager module
+#define ENTRY_USERS     16           // use count (word)
+#define ENTRY_MIN_SIZE  18           // smallest entry that holds the fields above
+
+// Q$CpyMem: copy memory owned by another process (here: the system); wrapper in devs_cpymem.a.
+extern error_code _devs_cpymem(u_int16 owner_pid, u_int32 count, void *src, void *dst);
+
+// The device table is copied into this buffer.
+static unsigned char table_copy[TABLE_BYTES];
+#endif
 
 //-------------------------------------------------------------------------------------------------
 // Function:    usage
@@ -35,22 +62,107 @@ static void usage(void)
     fputs("Options:\015     -?  show this help message\015", stdout);
 }
 
+#ifndef __Q9_X86__
+//-------------------------------------------------------------------------------------------------
+// Function:    get_long
+// Description: Read a big-endian 32-bit value from the copied table.
+// Parameter:   const unsigned char *p                  first of the 4 bytes
+// Return:      uint32_t                                value
+//-------------------------------------------------------------------------------------------------
+static uint32_t get_long(const unsigned char *p)
+{
+    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
+}
+
+//-------------------------------------------------------------------------------------------------
+// Function:    module_name
+// Description: Copy the name of a module in system memory: the header gives the offset of the
+//              name, which is read up to the end of the module at most.
+// Parameter:   uint32_t address                        address of the module header (0 = none)
+//              char *name                              receives the name, "?" if unreadable
+// Return:      void                                    no return
+//-------------------------------------------------------------------------------------------------
+static void module_name(uint32_t address, char *name)
+{
+    mh_com header;
+    u_int32 length;
+
+    strcpy(name, "?");
+    if (address == 0) return;
+    if (_devs_cpymem(SYSTEM_MEMORY, sizeof header, (void *)address, &header) != 0) return;
+    if (header._msync != MODSYNC || header._mname >= header._msize) return;
+    length = header._msize - header._mname;
+    if (length > NAME_SIZE - 1) length = NAME_SIZE - 1;
+    if (_devs_cpymem(SYSTEM_MEMORY, length, (void *)(address + header._mname), name) != 0) {
+        strcpy(name, "?");
+        return;
+    }
+    name[length] = 0;
+}
+
+//-------------------------------------------------------------------------------------------------
+// Function:    list_devices
+// Description: Copy the device table from system memory and print one line per used entry
+//              (driver set, use count not 0): device (descriptor) name, driver name, file
+//              manager name, static storage address of the driver and use count.
+// Parameter:   void                                    no parameter
+// Return:      int                                     0 on success, 1 on error
+//-------------------------------------------------------------------------------------------------
+static int list_devices(void)
+{
+    int count;
+    int entry_size;
+    uint32_t table_address;
+    error_code error;
+    int index;
+    const unsigned char *entry;
+    unsigned int users;
+    char device[NAME_SIZE];
+    char driver[NAME_SIZE];
+    char manager[NAME_SIZE];
+
+    count = _getsys(D_DevCnt, (int)(GETSYS_READ | GETSYS_WORD));
+    entry_size = _getsys(D_DevSiz, (int)(GETSYS_READ | GETSYS_WORD));
+    table_address = (uint32_t)_getsys(D_DevTbl, (int)(GETSYS_READ | GETSYS_LONG));
+    if (count <= 0 || entry_size < ENTRY_MIN_SIZE || table_address == 0) {
+        fputs("devs: can't get the system device table\015", stderr);
+        return 1;
+    }
+    if (count * entry_size > TABLE_BYTES) count = TABLE_BYTES / entry_size;
+    error = _devs_cpymem(SYSTEM_MEMORY, (u_int32)(count * entry_size), (void *)table_address,
+                         table_copy);
+    if (error != 0) {
+        fprintf(stderr, "devs: can't copy the device table - Error #" Q9_ERROR_FORMAT "\015",
+                Q9_ERROR_ARGS(error));
+        return 1;
+    }
+    printf("Device table (%d devices max)\015", count);
+    fputs("  Device     Driver    File Mgr   Data Ptr  Links\015", stdout);
+    fputs("---------- ---------- ---------- --------- ------\015", stdout);
+    for (index = 0; index < count; ++index) {
+        entry = table_copy + index * entry_size;
+        users = ((unsigned int)entry[ENTRY_USERS] << 8) | entry[ENTRY_USERS + 1];
+        if (get_long(entry + ENTRY_DRIVER) == 0 || users == 0) continue;   // free entry
+        module_name(get_long(entry + ENTRY_DESC), device);
+        module_name(get_long(entry + ENTRY_DRIVER), driver);
+        module_name(get_long(entry + ENTRY_FMGR), manager);
+        printf("%-10s %-10s %-10s ", device, driver, manager);
+        printf("$%08x %6u\015", (unsigned int)get_long(entry + ENTRY_STATIC), users);
+    }
+    return 0;
+}
+#endif
+
 //-------------------------------------------------------------------------------------------------
 // Function:    main
-// Description: Print the address (Q9/x86) or the size and address of the device table
-//              read from the system globals (Q9/68k). The table entries are in kernel
-//              memory and are not copied.
+// Description: Print the address of the device list (Q9/x86) or the entries of the device
+//              table (Q9/68k).
 // Parameter:   int argc                                number of command line arguments
 //              char **argv                             command line arguments
 // Return:      int                                     0 on success, 1 on error
 //-------------------------------------------------------------------------------------------------
 int main(int argc, char **argv)
 {
-    int count;
-    int entry_size;
-    long table_address;
-    int index;
-
     while (--argc > 0) {
         ++argv;
         if (strcmp(*argv, "-?") == 0) {
@@ -58,35 +170,24 @@ int main(int argc, char **argv)
             return 0;
         }
         if (**argv == '-')
-            fprintf(stderr, "unrecognized option '%c'\015", (*argv)[1]);
+            fprintf(stderr, "devs: unrecognized option '%c'\015", (*argv)[1]);
         else
-            fprintf(stderr, "unexpected argument '%s'\015", *argv);
+            fprintf(stderr, "devs: unexpected argument '%s'\015", *argv);
         return 1;
     }
 #ifdef __Q9_X86__
     {
         u_int32 address;
-        error_code error=q9_x86_device_list(&address);
-        if (error) { fprintf(stderr,"can't get device list (error %d)\015",error); return 1; }
-        printf("Device list address: $%08lx\015",(unsigned long)address);
+        error_code error = q9_x86_device_list(&address);
+        if (error) {
+            fprintf(stderr, "devs: can't get device list - Error #" Q9_ERROR_FORMAT "\015",
+                    Q9_ERROR_ARGS(error));
+            return 1;
+        }
+        printf("Device list address: $%08x\015", (unsigned int)address);
         return 0;
     }
 #else
-    count = _getsys(D_DevCnt, 0x80000002);
-    entry_size = _getsys(D_DevSiz, 0x80000002);
-    table_address = _getsys(D_DevTbl, 0x80000004);
-    if (count < 0 || entry_size < 0 || table_address < 0) {
-        fputs("can't get system device table information\015", stderr);
-        return 1;
-    }
-    fputs("Device table is in kernel memory; showing safe table metadata.\015",
-          stdout);
-    printf("Entries: %d  Entry size: %d  Table: $%08lx\015", count,
-           entry_size, (unsigned long)table_address);
-    fputs(" Slot   Driver/descriptor names require a kernel-side copy\015",
-          stdout);
-    for (index = 0; index < count; ++index)
-        printf(" %3d    <kernel device entry>\015", index);
-    return 0;
+    return list_devices();
 #endif
 }
