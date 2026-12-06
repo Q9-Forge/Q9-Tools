@@ -67,9 +67,9 @@ Swift DriveWire server. See the ARM64 Q9-OS README for build prerequisites.
 
 
 The canonical `SYSTEM/load/load.c` uses `q9_load_resident` on ARM64. This
-requests a superuser system-retained Q$Load reference that survives utility
-exit and is released by Q$UnLoad (the standalone `unlink` command). Ordinary Q$Load references
-remain process-owned. The utility supports execution/data directory loading,
+uses ordinary Q$Load: every explicit reference survives utility exit and is
+released explicitly by Q$UnLoad or Q$UnLink. Module read permissions apply;
+KEEP flags and superuser privilege are not required for normal load/link. The utility supports execution/data directory loading,
 multiple and quoted filenames, list input, continued errors and path output.
 `load -s` requests effective sticky residency for loaded modules. They remain at
 zero links until an additional unlink or idle-group pressure reclaim; `mdir`
@@ -79,11 +79,14 @@ bounds-checks assembled paths before copying them.
 
 The canonical `link`/`unlink` sources use `q9_link_resident` and
 `q9_unload_resident`. `link` retains a resident reference after utility exit;
-`unlink` releases one retained reference without taking a temporary extra link.
+`unlink` releases one explicit reference without taking a temporary extra link,
+including a reference created by another process. Primary module references
+and kernel/device references remain protected.
 Both accept multiple names, stdin/file lists and help. Forced removal is
 unsupported, and a missing unlink list file reports an error. They are disk
-commands, with no q9sh built-ins. Normal Q$Link still records process-owned
-references and enforces its 16-bit type/language selector.
+commands, with no q9sh built-ins. Normal Q$Link enforces its 16-bit type/language selector and creates the same
+module-wide explicit reference. Faults, kills and Chain preserve explicit links
+as well. Legacy KEEP bits are accepted as no-ops by the updated kernel.
 
 
 Shared command diagnostics use `include/q9_error.h` for OS-9000 grouped
