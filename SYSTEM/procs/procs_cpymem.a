@@ -1,0 +1,66 @@
+*--------------------------------------------------------------------------------------------------
+* File:        procs_cpymem.a
+*
+* Description: C callable wrapper _procs_cpymem for the system call Q$CpyMem (copy external
+*              memory), used by procs.
+* Owner:       afoe / cla
+* Version:     0.10
+*
+* This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
+*
+* Edition History
+*---------+-----+--------------------------------------------------------------------------+------
+* Date    | Ver.| Description                                                              | By
+*---------+-----+--------------------------------------------------------------------------+------
+* 26-12-06| 0.10| Initial version (same wrapper as qid_cpymem.a)                           | cla
+*---------+-----+--------------------------------------------------------------------------+------
+
+* The C library has no binding for Q$CpyMem ($1B; module.h/modes.h declare none): its
+* register use, a0/a1 as source/destination pointers, fits none of the _os_xxx() shapes.
+*
+* Q$CpyMem (Q9_SVC_CPYMEM):
+*   in:  d0.w = process ID of the owner of the memory
+*        d1.l = number of bytes to copy
+*        a0   = address of the memory in the owner process
+*        a1   = destination buffer of the caller
+*   out: carry set on error, d1.w = error code
+*
+* 68K C calling convention: 1st integral argument in d0, 2nd in d1, further
+* arguments pushed right to left on the stack. Only d0/d1 (and a7) may be changed by a
+* called function; all other registers belong to the compiler, so a0/a1 are saved and
+* restored here.
+*
+* No xdef is needed: a label with a trailing colon inside a psect is global.
+
+Q9_SVC_CPYMEM	equ	$001B		service code of Q$CpyMem
+
+	psect procs_cpymem,0,0,0,0,0
+
+*--------------------------------------------------------------------------------------------------
+* Function:    _procs_cpymem
+* Description: Copy memory of another process into a buffer of the caller with Q$CpyMem.
+*              C prototype: error_code _procs_cpymem(u_int16 owner_pid, u_int32 count,
+*                                                  void *src, void *dst)
+* Parameter:   u_int16 owner_pid (d0.w)                process ID of the memory owner
+*              u_int32 count (d1.l)                    number of bytes to copy
+*              void *src (stack)                       address in the owner's memory
+*              void *dst (stack)                       destination buffer of the caller
+* Return:      error_code (d0)                         0 on success, else Q9 error code
+*--------------------------------------------------------------------------------------------------
+_procs_cpymem:
+	movem.l	a0-a1,-(sp)		save caller's a0/a1
+	move.l	12(sp),a0		src (3rd C argument)
+	move.l	16(sp),a1		dst (4th C argument)
+* d0.w = owner_pid, d1.l = count are already in place, untouched since entry
+	trap	#0
+	dc.w	Q9_SVC_CPYMEM
+	bcc.s	_procs_cpymem_ok
+	move.w	d1,d0			carry set: d1.w holds the Q9 error code
+	ext.l	d0
+	bra.s	_procs_cpymem_done
+_procs_cpymem_ok:
+	moveq.l	#0,d0			success -> error_code 0
+_procs_cpymem_done:
+	movem.l	(sp)+,a0-a1		restore caller's a0/a1
+	rts
+	ends

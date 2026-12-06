@@ -4,7 +4,7 @@
 * Description: MOD player: plays 4-channel MOD files through the GF1 sample chip driver /gus. The
 *              samples are loaded into GF1 memory; the 68k only runs the patterns on a timer tick.
 * Owner:       afoe / ada
-* Version:     3
+* Version:     4
 *
 * This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 *
@@ -18,6 +18,7 @@
 * 26-12-01|    3| Messages in English; own definitions file media_defs.d; file and         | ada
 *         |     | function headers; comments in English; sample upload errors now          |
 *         |     | end the program (the carry was lost)                                     |
+* 26-12-06|    4| -? shows the usage text on the standard output, exit status 0            | cla
 *---------+-----+--------------------------------------------------------------------------+------
 
 * modplay plays 4-channel MOD files (ProTracker/NoiseTracker, signature M.K., M!K!, FLT4 or 4CHN,
@@ -45,7 +46,7 @@
  nam modplay
  ttl Q9 MOD player for the GF1 (/gus)
 
-Edition equ 3 module edition
+Edition equ 4 module edition
 TYPE_LANG set (Q9_MT_PROGRAM<<8)+Q9_ML_OBJECT
 ATTR_REV set (Q9_MA_REENT<<8)+0
 
@@ -185,6 +186,8 @@ ERRNAME equ 60 longest name part in an error line
 CHR_SP equ $20 space; codes up to it end a name
 CHR_LAST equ $7E last printable character
 CHR_COLON equ $3A colon
+CHR_MINUS equ $2D minus sign, starts an option
+CHR_QUEST equ $3F question mark, option -? asks for the usage text
 CHR_ZERO equ $30 digit 0
 
 * Sample record in Samples (index 1..31)
@@ -267,7 +270,13 @@ Start:
  clr.b Ended(a6)
 
  bsr SkipSp
- tst.b (a5) no file name? (the parameters end with 0 or CR)
+ cmpi.b #CHR_MINUS,(a5) -? (followed by 0, CR or space): usage text, exit status 0
+ bne.s Start05
+ cmpi.b #CHR_QUEST,1(a5)
+ bne.s Start05
+ cmpi.b #CHR_SP,2(a5)
+ bls Usage
+Start05 tst.b (a5) no file name? (the parameters end with 0 or CR)
  beq Usage
  cmpi.b #Q9_CHR_CR,(a5)
  beq Usage
@@ -1454,7 +1463,7 @@ PosMsg dc.b " positions, ",0
 KbMsg dc.b " KB samples",0
 EndMsg dc.b "modplay: finished",Q9_CHR_CR
 StopMsg dc.b "modplay: aborted",Q9_CHR_CR
-UseMsg dc.b "Usage: modplay <file.mod>",Q9_CHR_CR
+UseMsg dc.b "Usage: modplay <file.mod>          stop with ^C",Q9_CHR_CR
 ModMsg dc.b "modplay: not a 4-channel MOD file",Q9_CHR_CR
 BigMsg dc.b "modplay: samples larger than 1 MB",Q9_CHR_CR
 ErrPre dc.b "modplay: ",0

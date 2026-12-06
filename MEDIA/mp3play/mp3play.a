@@ -3,7 +3,7 @@
 *
 * Description: Command mp3play: plays MP3, WAV and FLAC files through the VS1053b driver /mp3.
 * Owner:       afoe / ada
-* Version:     5
+* Version:     6
 *
 * This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 *
@@ -20,6 +20,7 @@
 *         |     | error path (before only the exit status)                                 |
 * 26-12-01|    5| Messages in English; own definitions file media_defs.d; file and         | ada
 *         |     | function headers; comments in English                                    |
+* 26-12-06|    6| -? shows the usage text on the standard output, exit status 0            | cla
 *---------+-----+--------------------------------------------------------------------------+------
 
 * Usage: mp3play <file>        stop with ^C
@@ -38,7 +39,7 @@
  nam mp3play
  ttl MP3/WAV/FLAC player for the VS1053b (/mp3)
 
-Edition equ 5
+Edition equ 6
 TYPE_LANG set (Q9_MT_PROGRAM<<8)+Q9_ML_OBJECT
 ATTR_REV set (Q9_MA_REENT<<8)+0
 
@@ -75,6 +76,8 @@ FADE_TICKS equ 25 ticks (250 ms) for the last frames before SM_CANCEL
 CHR_SPACE equ $20 space, ends a parameter
 CHR_ZERO equ $30 digit 0
 CHR_COLON equ $3A colon between error group and number
+CHR_MINUS equ $2D minus sign, starts an option
+CHR_QUEST equ $3F question mark, option -? asks for the usage text
 
 * Buffer lengths
 LINE_LEN equ 80 output line
@@ -110,7 +113,13 @@ Start:
  clr.w Blocks(a6)
 
  bsr SkipSp
- tst.b (a5) no file name? (parameters end with 0 or CR)
+ cmpi.b #CHR_MINUS,(a5) -? (followed by 0, CR or space): usage text, exit status 0
+ bne.s Start05
+ cmpi.b #CHR_QUEST,1(a5)
+ bne.s Start05
+ cmpi.b #CHR_SPACE,2(a5)
+ bls Usage
+Start05 tst.b (a5) no file name? (parameters end with 0 or CR)
  beq Usage
  cmpi.b #Q9_CHR_CR,(a5)
  beq Usage
@@ -202,7 +211,7 @@ Stopped moveq.l #SCI_MODE,d2
  moveq.l #0,d1
  Q9CALL Q9_SVC_EXIT
 
-* No file name: usage message on the standard output, then end the process
+* No file name or -?: usage message on the standard output, then end the process
 Usage lea.l UseMsg(pc),a0
  bsr Print
  moveq.l #0,d1

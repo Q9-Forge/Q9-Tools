@@ -1,29 +1,37 @@
 # Qident
 
-Q9-Befehl `ident` zur Anzeige von Modulheadern. Der Modulname ist `ident`,
-die erzeugte Ausgabedatei heißt `Qident`.
+German version: [README_de.md](README_de.md)
 
-Liest den Q9-Modulheader aus Dateien und zeigt Name, Größe, Edition,
-Typ/Sprache, Zugriff, Ausführungsoffset, Datengröße und Stackgröße an.
+Q9 command `ident` for showing module headers. The module name is `ident`;
+the generated output file is `Qident`.
 
-## Formaterkennung
+Reads the Q9 module header from files and shows name, size, edition,
+type/language, access, execution offset, data size and stack size.
 
-`ident` erkennt zusätzlich ELF, ROF-Objektdateien und das libgen-Syncwort
-`2D00D5BC`. Für libgen wird derzeit nur das Format identifiziert; Index,
-Version, Bibliotheksname und Modulanzahl werden noch nicht dekodiert. Eine
-Datei mit mehreren eingebetteten ROF-Syncwörtern wird als mögliche
-zusammengefügte ROF-Bibliothek markiert. Das ist ausdrücklich ein Hinweis,
-keine sichere Archivvalidierung, weil ein Syncwort auch in Nutzdaten
-vorkommen kann.
+## Format recognition
 
-Kompakte 8-Bit-Module haben ein eigenes 9-Byte-Kopfformat mit Syncwort
-`$87CD`; `ident` erkennt und prüft dessen Header-Checkbyte. Das
-Das Q9/68k- und Q9/x86-Kopfformat verwendet `$4AFC` (auf Little-Endian-Systemen
-als Bytes `FC 4A`) und hat eine längere Struktur. Diese Syncwörter
-unterscheiden die Headerfamilien. Für detailliertere ELF-/ROF- und
-Modulberichte mit typabhängigen Header-Erweiterungen steht `qid` zur Verfügung.
+`ident` also recognizes ELF, ROF object files and the library sync word
+`2D00D5BC`. For libraries only the format is identified so far; index,
+version, library name and module count are not decoded yet. A file with
+several embedded ROF sync words is marked as a possible concatenated ROF
+library. This is explicitly a hint, not a reliable archive check, because a
+sync word can also occur in data.
 
-Die Erkennung ist von der geplanten libgen-Unterstützung in `ql68` getrennt.
+Compact 8-bit modules have their own 9-byte header with sync word `$87CD`;
+`ident` recognizes it and checks its header check byte. The Q9/68k and Q9/x86
+header format uses `$4AFC` (on little-endian systems the bytes `FC 4A`) and
+has a longer structure. These sync words tell the header families apart. For
+more detailed ELF/ROF and module reports with type-dependent header
+extensions, use `qid`.
+
+Recognition is separate from the planned library support in `ql68`.
+
+## Q9/68k
+
+Built with `qmake -P AQQ all` against the Q9 C library. Its `stdint.h` has no
+`UINT32_C`, `uint64_t` and `UINT32_MAX` yet; `ident.c` defines a fallback for
+`UINT32_C` before it includes the shared parser and checks the file size
+without 64-bit types.
 
 ## ARM64 resident modules
 

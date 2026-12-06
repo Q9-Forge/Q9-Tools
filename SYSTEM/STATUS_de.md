@@ -6,6 +6,8 @@ English version: [STATUS.md](STATUS.md)
 
 Stand: 2026-12-03. 68k: gebaut mit Profil `AQQ` gegen die C-Bibliothek aus Q9-QCC `main` (a682602) mit der Korrektur aus Q9-QCC PR #43, geprüft im Emulator Q9-Flux (68030).
 
+Aktualisiert 2026-12-06 für devs, events, ident, mbr, mdir und procs sowie die vier MEDIA-Tools: gebaut gegen Q9-QCC `main` (a66bb22) und, als Prüfung von KNOWN_BUGS 15, gegen Q9-QCC PR #67 (6faadfd); geprüft im Emulator Q9-Flux (68030) gegen die Befehle des Referenzsystems im selben Boot.
+
 ## Legende
 
 | Zeichen | Bedeutung |
@@ -40,31 +42,31 @@ Die in den Bemerkungen genannten Ursachen 1 bis 6 stehen in [../STATUS_de.md](..
 | deiniz | 🟢 | ✗ | ✗ |  |
 | del | 🟢 | ✗ | 🟡 | `-z` mit Namen von der Standardeingabe geprüft |
 | deldir | 🟢 | ✗ | 🟡 | löscht ein leeres Verzeichnis, lehnt ein volles ab (behoben 2026-12-03: nach Entfernen des Verzeichnisattributs als Datei löschen) |
-| devs | 🟡 | ✗ | ✗ | keine Treiber- und Deskriptornamen (Ursache 4) |
+| devs | 🟢 | ✗ | ✗ | Geräte-, Treiber- und Dateimanagernamen, statischer Speicher und Benutzungszähler wie die Referenz (Q$CpyMem) |
 | dir | 🟢 | ✗ | 🟡 | `dir`, `dir -e`; das letzte Zeilenende am Terminal braucht Q9-QCC PR #45 (putchar) |
 | dump | 🟢 | ✗ | 🟡 |  |
 | echo | 🟢 | ✗ | 🟡 | Umleitung und Pipe geprüft (braucht die Korrektur zu Ursache 1) |
-| events | 🟢 | ✗ | ✗ | listet die Ereignistabelle wie die Referenz (braucht Q9-QCC PR #47, _os9_ev_info); W-/S-inc erweitert das Tool selbst mit Vorzeichen, bis KNOWN_BUGS 15 behoben ist |
+| events | 🟢 | ✗ | ✗ | listet die Ereignistabelle wie die Referenz (braucht Q9-QCC PR #47, _os9_ev_info); W-/S-inc erweitert das Tool selbst mit Vorzeichen, richtig mit und ohne die Korrektur von KNOWN_BUGS 15 (Q9-QCC PR #67) |
 | fixmod | 🟢 | ✗ | ✗ | `-u` geprüft |
 | free | 🟢 | ✗ | ✗ | liest Sektor 0 und die Belegungstabelle des Rohgeräts; Ausgabe gleich zur Referenz |
 | grep | 🟢 | ✗ | ✗ | in einer Datei ist das Zeilenende LF statt CR (Ursache 5) |
 | help | 🟢 | ✗ | ✗ | gibt eine Hilfedatei aus (braucht die Korrektur zu Ursache 1) |
 | hostname | 🔴 | ✗ | ✗ | baut nicht: `sethostname` fehlt (müsste ins Datenmodul `inetdb` schreiben, oder später nach `/etc`) |
-| ident | 🟢 | ✗ | 🟡 | gibt im Formattext noch einen fremden Systemnamen aus (Namensregel) |
+| ident | 🟢 | ✗ | 🟡 | Formattexte ohne fremde Namen; ließ sich seit Edition 0.13 nicht mehr gegen die aktuelle qclib bauen (kein `UINT32_C`, `uint64_t`, `UINT32_MAX` in deren stdint.h), in ident.c behoben |
 | iniz | 🟢 | ✗ | ✗ |  |
 | link | 🟢 | ✗ | 🟡 |  |
 | list | 🟢 | ✗ | ✗ | auch in eine Umleitung (braucht die Korrektur zu Ursache 1) |
 | load | 🟢 | ✗ | 🟡 |  |
 | makdir | 🟢 | ✗ | 🟡 |  |
-| mbr | 🟡 | ✗ | ✗ | erkennt auf `/dd@` kein Format, obwohl RBF; Texte noch deutsch |
-| mdir | 🟡 | ✗ | 🟡 | keine Modulnamen, Größen falsch (Ursache 4) |
+| mbr | 🟢 | ✗ | ✗ | erkennt RBF auf `/dd@` (die Grenze von 1024 Sektoren pro Spur schloss Festplatten aus); Meldungen englisch |
+| mdir | 🟢 | ✗ | 🟡 | `mdir`, `-e`, `-ea`, `-u`, `-t=`, Namen: Ausgabe wie die Referenz (Kopf und Name über Q$CpyMem) |
 | mfree | 🟢 | ✗ | 🟡 |  |
 | mv | 🟢 | ✗ | ✗ |  |
 | paths | 🟢 | ✗ | ✗ |  |
 | pd | 🟢 | ✗ | ✗ |  |
 | pr | 🟢 | ✗ | ✗ |  |
 | printenv | 🟢 | ✗ | ✗ |  |
-| procs | 🟡 | ✗ | 🟡 | Spalten verschoben (Priorität/Alter), keine Modulnamen (Ursache 4) |
+| procs | 🟡 | ✗ | 🟡 | Spalten, CPU-Zeit, Alter und Modulnamen wie die Referenz; DatSiz (Datenbereich) statt MemSiz, keine E/A-Pfade, keine Spalte Last |
 | qid | 🟢 | ✗ | ✗ |  |
 | qsort | 🟢 | ✗ | ✗ |  |
 | rename | 🟢 | ✗ | ✗ |  |

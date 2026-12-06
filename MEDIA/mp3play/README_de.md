@@ -9,6 +9,7 @@ Englische Fassung: [README.md](README.md)
 
 ```
 mp3play <file.mp3|file.wav|file.flac>
+mp3play -?    Aufruftext zeigen (Exit-Status 0)
 ```
 
 Abbruch mit ^C. Sobald die Abtastrate bekannt ist, meldet das Programm das

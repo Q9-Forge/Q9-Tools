@@ -1,4 +1,4 @@
-/* OS-9 regular/alternate tables over the ARM64 process snapshot adapter. */
+/* Regular/alternate tables of the reference system over the ARM64 process snapshot adapter. */
 #include "abi.h"
 static char *procs_digits(char *out, uint64_t value, unsigned int width)
 {
