@@ -3,7 +3,7 @@
 //
 // Description: Display the Q9 module directory.
 // Owner:       afoe / cla
-// Version:     0.14
+// Version:     0.15
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //
@@ -17,6 +17,7 @@
 // 26-11-30| 0.13| ARM64 snapshot adapter and native-width display                          | cod
 // 26-12-06| 0.14| 68k: module headers and names with Q$CpyMem, sizes from the header,       | cla
 //         |     | -e/-a/-u/-t=/name filters as on ARM64                                    |
+// 26-12-06| 0.15| Module names end at NUL or at a high-bit character (review)              | cla
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <stdio.h>

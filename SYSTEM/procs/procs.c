@@ -3,7 +3,7 @@
 //
 // Description: Display the process table: IDs, owner, priority, state and module of each process.
 // Owner:       afoe / cla
-// Version:     0.20
+// Version:     0.21
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //
@@ -17,6 +17,7 @@
 // 26-11-30| 0.13| ARM64 snapshot adapter and native-width display                          | cod
 // 26-12-06| 0.20| 68k: columns as the reference (state letter, signal, CPU time, age,     | cla
 //         |     | module name with Q$CpyMem, -a with call and byte counters)               |
+// 26-12-06| 0.21| Module names end at NUL or at a high-bit character (review)              | cla
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <stdio.h>

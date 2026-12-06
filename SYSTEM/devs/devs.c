@@ -4,7 +4,7 @@
 // Description: Display the system device table: device, driver and file manager names, static
 //              storage and use count of every entry.
 // Owner:       afoe / cla
-// Version:     0.20
+// Version:     0.21
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //
@@ -17,6 +17,8 @@
 // 26-11-26| 0.12| Reword usage and diagnostic messages                                     | gud
 // 26-12-06| 0.20| 68k: copy the device table with Q$CpyMem and list the names of the     | cla
 //         |     | descriptor, driver and file manager modules                              |
+// 26-12-06| 0.21| Module names end at NUL or at a high-bit character; bound the            | cla
+//         |     | table copy before multiplying (review)                                   |
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <stdio.h>
