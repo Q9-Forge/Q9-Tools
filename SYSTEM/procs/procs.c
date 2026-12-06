@@ -3,7 +3,7 @@
 //
 // Description: Display the process table: IDs, owner, priority, state and module of each process.
 // Owner:       afoe / cla
-// Version:     0.30
+// Version:     0.31
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //
@@ -22,6 +22,8 @@
 //         |     | column Last, -b as two lines per process, only own processes without     |
 //         |     | -e, listing from process 2 on, CPU time with minutes and hours, age      |
 //         |     | rounded to the minute, messages as the reference                         |
+// 26-12-06| 0.31| Bounds: reject a block table smaller than one entry, saturate MemSiz    | cla
+//         |     | instead of wrapping around (review)                                      |
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <stdio.h>
@@ -262,6 +264,7 @@ int main(int argc, char **argv)
 #define MEM_ENTRY_BYTES 8       // bytes of an entry
 #define MEM_ENTRY_SIZE  4       // offset of the size in an entry
 #define MEM_LIST_LIMIT  64      // blocks followed at most (protection against a broken chain)
+#define MEMORY_SATURATED 0xFFFFFFFFU // MemSiz shown when the sum exceeds 32 bits (broken list)
 
 // Names of the system calls for the column Last, indexed by the call code.
 #define SYSTEM_CALLS    0x61    // codes 0x00 ... 0x60 are system calls
@@ -413,6 +416,20 @@ static void read_clock(struct clock_now *now)
 }
 
 //-------------------------------------------------------------------------------------------------
+// Function:    add_memory
+// Description: Add a block size to a memory sum; saturate at MEMORY_SATURATED instead of
+//              wrapping around when inconsistent entries would exceed 32 bits.
+// Parameter:   uint32_t total                          sum so far
+//              uint32_t size                           block size to add
+// Return:      uint32_t                                new sum (MEMORY_SATURATED on overflow)
+//-------------------------------------------------------------------------------------------------
+static uint32_t add_memory(uint32_t total, uint32_t size)
+{
+    if (size > MEMORY_SATURATED - total) return MEMORY_SATURATED;
+    return total + size;
+}
+
+//-------------------------------------------------------------------------------------------------
 // Function:    memory_size
 // Description: Sum the memory of a process: the sizes of all entries in its memory block list,
 //              or, if the process has no list, the block size table of the descriptor.
@@ -429,7 +446,7 @@ static uint32_t memory_size(const unsigned char *desc)
 
     if (address == 0) {
         for (block = 0; block < MEM_BLOCKS; ++block)
-            total += get_long(desc + PD_BLOCK_SIZES + block * LONG_BYTES);
+            total = add_memory(total, get_long(desc + PD_BLOCK_SIZES + block * LONG_BYTES));
         return total;
     }
     for (block = 0; address != 0 && block < MEM_LIST_LIMIT; ++block) {
@@ -437,7 +454,8 @@ static uint32_t memory_size(const unsigned char *desc)
                           list) != 0)
             break;
         for (offset = MEM_LIST_FIRST; offset < MEM_LIST_BYTES; offset += MEM_ENTRY_BYTES)
-            if (get_long(list + offset) != 0) total += get_long(list + offset + MEM_ENTRY_SIZE);
+            if (get_long(list + offset) != 0)
+                total = add_memory(total, get_long(list + offset + MEM_ENTRY_SIZE));
         address = get_long(list + MEM_LIST_NEXT);
     }
     return total;
@@ -722,6 +740,10 @@ static int list_processes(struct options *options)
     if (error != 0) {
         fprintf(stderr, "procs: can't get process DBT - Error #" Q9_ERROR_FORMAT "\015",
                 Q9_ERROR_ARGS(error));
+        return 1;
+    }
+    if (size < DBT_ENTRY_BYTES || size > sizeof table) {
+        fputs("procs: process DBT has an invalid size\015", stderr);
         return 1;
     }
     count = get_word(table);
