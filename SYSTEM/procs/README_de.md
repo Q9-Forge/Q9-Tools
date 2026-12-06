@@ -6,32 +6,49 @@ Die erzeugte Datei heißt `Qprocs`, der Modulname im Kopf ist `procs`.
 ```
 procs [<opts>] [<pids>]
   -a    zweite Tabelle (Zähler)
-  -b    beide Tabellen
-  -e    auch den Systemprozess zeigen (Q9/68k); alle Prozesse (ARM64)
+  -b    beide Spaltengruppen (auf Q9/68k zwei Zeilen je Prozess)
+  -e    Prozesse aller Besitzer (Q9/68k); alle Prozesse (ARM64)
   -x    erweiterte Tick- und Verdrängungszähler (nur ARM64)
   -?    Aufruftext
 ```
 
-Prozessnummern auf der Kommandozeile filtern jede Tabelle; Optionen lassen
-sich zusammenfassen.
+Prozessnummern auf der Kommandozeile wählen die gezeigten Prozesse aus;
+Optionen lassen sich zusammenfassen.
 
 ## Q9/68k
 
-Jeder Prozessdeskriptor wird mit `Q$GPrDsc` kopiert; den Namen des
-Hauptmoduls holt `Q$CpyMem` aus dem Systemspeicher (`procs_cpymem.a`,
-derselbe Wrapper wie in `qid`). Tickrate, heutige Tagesnummer und Sekunde des
-Tages stammen aus den Systemglobalen.
+Die Prozessliste stammt aus der Blocktabelle der Prozessdeskriptoren
+(`Q$GPrDBT`), jeder Deskriptor wird mit `Q$GPrDsc` kopiert. Die Wrapper in
+`procs_cpymem.a` ergänzen die Dienste, für die die C-Bibliothek keine Bindung
+hat: `Q$CpyMem` (Modulname, Speicherblockliste), `IQ$SGetSt` mit `QSS_DevNam`
+(Gerätename eines Systempfads) und `Q$ID` (Besitzer des Aufrufers). Tickrate,
+heutige Tagesnummer und Sekunde des Tages stammen aus den Systemglobalen.
 
-- `procs`: Id, PId, Grp.Usr, Prior, DatSiz, Sig, S, CPU Time, Age, Module.
-- `procs -a`: Id, PId, Aging, `F$calls`, `I$calls`, Read, Written, Module.
+- `procs`: Id, PId, Grp.Usr, Prior, MemSiz, Sig, S, CPU Time, Age, Module & I/O.
+- `procs -a`: Id, PId, Aging, `F$calls`, `I$calls`, Last, Read, Written, Module & I/O.
+- `procs -b`: die normale Zeile, darunter eingerückt die Spalten von `-a`.
 
-Die Spalten entsprechen dem Referenzsystem mit diesen Unterschieden:
+Ausgabe und Meldungen entsprechen dem Referenzsystem:
 
-- `DatSiz` ist die Größe des Datenbereichs des Prozesses. Die Spalte MemSiz
-  der Referenz zählt weiteren Speicher des Prozesses mit, den der Deskriptor
-  nicht an einer Stelle hält; dafür wird kein Wert erfunden.
-- Die E/A-Pfade hinter dem Modulnamen und die Spalte Last (`-a`, Name des
-  letzten Systemaufrufs) fehlen noch.
+- Die Liste beginnt bei Prozess 2; den Systemprozess (1) zeigt `procs` nur,
+  wenn seine Nummer angegeben ist. Ohne `-e` erscheinen nur Prozesse mit
+  Gruppe und Benutzer des Aufrufers, auch bei angegebenen Nummern; diese
+  werden aufsteigend gezeigt.
+- MemSiz ist die Summe der Speicherblockliste des Prozesses (ohne Liste die
+  der Blockgrößentabelle im Deskriptor).
+- Module & I/O: der Modulname, danach die Standardpfade. Pfade auf demselben
+  Systempfad werden zusammengefasst: `<>>>term` (Eingabe, Ausgabe und
+  Fehlerausgabe auf einem Pfad), `<dd >>>term`, `<>>term >dd` (Ausgabe in eine
+  Datei umgeleitet).
+- Last ist der Name des letzten Systemaufrufs (`???` für einen Code ohne
+  Namen, `<none>`, solange der Prozess keinen Aufruf gemacht hat).
+- CPU Time wechselt ab einer Minute zu `m:ss.hh` und ab einer Stunde zu
+  `h:mm:ss.hh`; Age (Stunden:Minuten) wird auf die Minute gerundet, `???` bei
+  nicht gesetztem Starttag.
+- Unbekannte Optionen und Argumente geben den Aufruftext und eine Meldung aus
+  (Status 1); eine Nummer ohne Prozess gibt nur die Kopfzeile aus.
+
+Der Aufruftext (`-?`) folgt dem Stil der Q9-Werkzeuge.
 
 Bau: `qmake -P AQQ all` in diesem Verzeichnis.
 

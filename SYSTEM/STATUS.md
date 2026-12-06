@@ -66,7 +66,7 @@ The causes 1 to 6 named in the notes are explained in [../STATUS.md](../STATUS.m
 | pd | 🟢 | ✗ | ✗ |  |
 | pr | 🟢 | ✗ | ✗ |  |
 | printenv | 🟢 | ✗ | ✗ |  |
-| procs | 🟡 | ✗ | 🟡 | columns, CPU time, age and module names as the reference; DatSiz (data area) instead of MemSiz, no I/O paths, no column Last |
+| procs | 🟢 | ✗ | 🟡 | `procs`, `-a`, `-b`, `-e`, process IDs, redirected paths and error cases as the reference: MemSiz, Module & I/O, Last (2026-12-06) |
 | qid | 🟢 | ✗ | ✗ |  |
 | qsort | 🟢 | ✗ | ✗ |  |
 | rename | 🟢 | ✗ | ✗ |  |

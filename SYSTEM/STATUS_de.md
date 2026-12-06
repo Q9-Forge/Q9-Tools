@@ -66,7 +66,7 @@ Die in den Bemerkungen genannten Ursachen 1 bis 6 stehen in [../STATUS_de.md](..
 | pd | 🟢 | ✗ | ✗ |  |
 | pr | 🟢 | ✗ | ✗ |  |
 | printenv | 🟢 | ✗ | ✗ |  |
-| procs | 🟡 | ✗ | 🟡 | Spalten, CPU-Zeit, Alter und Modulnamen wie die Referenz; DatSiz (Datenbereich) statt MemSiz, keine E/A-Pfade, keine Spalte Last |
+| procs | 🟢 | ✗ | 🟡 | `procs`, `-a`, `-b`, `-e`, Prozessnummern, umgeleitete Pfade und Fehlerfälle wie die Referenz: MemSiz, Module & I/O, Last (2026-12-06) |
 | qid | 🟢 | ✗ | ✗ |  |
 | qsort | 🟢 | ✗ | ✗ |  |
 | rename | 🟢 | ✗ | ✗ |  |
