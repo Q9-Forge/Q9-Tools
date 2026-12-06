@@ -9,6 +9,7 @@ Englische Fassung: [README.md](README.md)
 ```
 mixer                     Einstellungen anzeigen
 mixer <wert>...           einstellen, danach anzeigen
+mixer -?                  Aufruftext zeigen (Exit-Status 0, /mix nicht nötig)
 ```
 
 | Wert           | Bedeutung                      | Bereich        |

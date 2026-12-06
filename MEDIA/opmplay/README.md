@@ -10,6 +10,7 @@ German version: [README_de.md](README_de.md)
 
 ```
 opmplay <file.vgm>
+opmplay -?    show the usage text (exit status 0)
 ```
 
 ^C stops playback. Unpack compressed `.vgz` files on the host first. The

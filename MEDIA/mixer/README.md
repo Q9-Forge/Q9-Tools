@@ -9,6 +9,7 @@ German version: [README_de.md](README_de.md)
 ```
 mixer                     show the settings
 mixer <value>...          change, then show the settings
+mixer -?                  show the usage text (exit status 0, /mix not needed)
 ```
 
 | Value          | Meaning                        | Range          |

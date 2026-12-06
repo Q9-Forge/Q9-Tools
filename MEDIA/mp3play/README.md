@@ -9,6 +9,7 @@ German version: [README_de.md](README_de.md)
 
 ```
 mp3play <file.mp3|file.wav|file.flac>
+mp3play -?    show the usage text (exit status 0)
 ```
 
 ^C stops playback. As soon as the sample rate is known, the program reports
