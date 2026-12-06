@@ -8,31 +8,47 @@ The generated output file is `Qprocs`; the module header name is `procs`.
 ```
 procs [<opts>] [<pids>]
   -a    alternate table
-  -b    regular and alternate table
-  -e    include the system process (Q9/68k); all processes (ARM64)
+  -b    regular and alternate columns (two lines per process on Q9/68k)
+  -e    processes of all owners (Q9/68k); all processes (ARM64)
   -x    extended tick and preemption counters (ARM64 only)
   -?    usage text
 ```
 
-Process IDs on the command line filter every table; options can be combined.
+Process IDs on the command line select the processes shown; options can be combined.
 
 ## Q9/68k
 
-Every process descriptor is copied with `Q$GPrDsc`; the name of the primary
-module is copied from system memory with `Q$CpyMem` (`procs_cpymem.a`, the
-same wrapper as in `qid`). Tick rate, today's day number and the second of
-the day come from the system globals.
+The process list comes from the process descriptor block table (`Q$GPrDBT`),
+every descriptor is copied with `Q$GPrDsc`. The wrappers in `procs_cpymem.a`
+add the services the C library has no binding for: `Q$CpyMem` (module name,
+memory block list), `IQ$SGetSt` with `QSS_DevNam` (device name of a system
+path) and `Q$ID` (owner of the caller). Tick rate, today's day number and the
+second of the day come from the system globals.
 
-- `procs`: Id, PId, Grp.Usr, Prior, DatSiz, Sig, S, CPU Time, Age, Module.
-- `procs -a`: Id, PId, Aging, `F$calls`, `I$calls`, Read, Written, Module.
+- `procs`: Id, PId, Grp.Usr, Prior, MemSiz, Sig, S, CPU Time, Age, Module & I/O.
+- `procs -a`: Id, PId, Aging, `F$calls`, `I$calls`, Last, Read, Written, Module & I/O.
+- `procs -b`: the regular line, then the alternate columns on an indented
+  second line.
 
-The columns match the reference system with these differences:
+Output and messages are the same as those of the reference system:
 
-- `DatSiz` is the size of the data area of the process. The reference column
-  MemSiz also counts further memory of the process, which the descriptor does
-  not hold in one place; no value is invented for it.
-- The I/O paths behind the module name and the column Last (`-a`, name of the
-  last system call) are not shown yet.
+- The listing starts at process 2; the system process (1) is shown only when
+  its ID is given. Without `-e` only processes of the caller's group and user
+  are shown, also when IDs are given; IDs are shown in ascending order.
+- MemSiz is the sum of the memory block list of the process (or, without a
+  list, of the block size table in the descriptor).
+- Module & I/O: the module name, then the standard paths. Paths that share one
+  system path are combined: `<>>>term` (input, output and error output on one
+  path), `<dd >>>term`, `<>>term >dd` (output redirected to a file).
+- Last is the name of the last system call (`???` for a code without a name,
+  `<none>` while the process has made no call).
+- CPU Time switches to `m:ss.hh` and `h:mm:ss.hh` from one minute and one
+  hour on; Age (hours:minutes) is rounded to the minute, `???` for an unset
+  start day.
+- Unknown options and arguments print the usage text and an error message
+  (exit status 1); an ID without a process prints only the header.
+
+The usage text (`-?`) follows the style of the Q9 tools.
 
 Build: `qmake -P AQQ all` in this directory.
 
