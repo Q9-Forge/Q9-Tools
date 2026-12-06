@@ -3,7 +3,7 @@
 //
 // Description: Display Q9-System module header information and recognize object formats.
 // Owner:       afoe / cla
-// Version:     0.13
+// Version:     0.14
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //
@@ -15,12 +15,18 @@
 // 26-11-25| 0.11| File and function headers, comments in English                           | cla
 // 26-11-26| 0.12| Reword usage and diagnostic messages                                     | gud
 // 26-12-05| 0.13| Use fixed-width module offsets and values                                 | luc
+// 26-12-06| 0.14| Build again with the Q9 C library: UINT32_C fallback, file size check     | cla
+//         |     | without 64-bit types                                                     |
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <stdio.h>
 #include <stdint.h>
 #include <string.h>
 #ifndef __Q9_ARM64__
+#ifndef UINT32_C
+// The stdint.h of the Q9 C library has no constant macros yet; the module parser needs this one.
+#define UINT32_C(value) ((uint32_t)(value##U))
+#endif
 #include "../../include/q9_module_ident.h"
 #else
 #include <module.h>
@@ -169,12 +175,13 @@ static int identify(const char *path, int quiet)
 {
     struct q9_ident_info m;
     FILE *input = fopen(path, "rb");
-    int64_t extent;
+    long extent;
     int result;
     if (!input) { fprintf(stderr, "unable to open file \"%s\"\015", path); return 1; }
     result = identify_other(input, path, quiet);
     if (result >= 0) { fclose(input); return result; }
-    if (fseek(input, 0, SEEK_END) || (extent = (int64_t)ftell(input)) < 0 || (uint64_t)extent > UINT32_MAX) { fclose(input); return 1; }
+    // ftell() returns a long; a file whose size does not fit into 32 bits is refused.
+    if (fseek(input, 0, SEEK_END) || (extent = ftell(input)) < 0 || (unsigned long)extent != (uint32_t)extent) { fclose(input); return 1; }
     result = q9_ident_parse(ident_file_read, input, (uint32_t)extent, &m);
     fclose(input);
     if (result) { fprintf(stderr, "ident: invalid, unsupported or truncated module '%s'\015", path); return 1; }
