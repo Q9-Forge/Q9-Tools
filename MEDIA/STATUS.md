@@ -4,7 +4,7 @@ German version: [STATUS_de.md](STATUS_de.md)
 
 Overview: [../STATUS.md](../STATUS.md)
 
-As of 2026-12-03. 68k: built with profile `AQQ` against the C library of Q9-QCC `main` (a682602) with the fix of Q9-QCC PR #43, checked in the Q9-Flux emulator (68030).
+As of 2026-12-07. Verified automatically via `tools/tests/run_tool_tests.sh --target 68k` against `Q9SDK/Q9/68K/CMDS_BY/AQQ` in `Q9-Flux-68k` (68030).
 
 Updated 2026-12-06 for devs, events, ident, mbr, mdir and procs and for the four MEDIA tools: built against Q9-QCC `main` (a66bb22) and, as a check of KNOWN_BUGS 15, against Q9-QCC PR #67 (6faadfd); checked in the Q9-Flux emulator (68030) against the commands of the reference system on the same boot.
 

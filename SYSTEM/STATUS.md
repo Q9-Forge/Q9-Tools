@@ -4,7 +4,7 @@ German version: [STATUS_de.md](STATUS_de.md)
 
 Overview: [../STATUS.md](../STATUS.md)
 
-As of 2026-12-03. 68k: built with profile `AQQ` against the C library of Q9-QCC `main` (a682602) with the fix of Q9-QCC PR #43, checked in the Q9-Flux emulator (68030).
+As of 2026-12-07. Verified automatically via `tools/tests/run_tool_tests.sh --target all` (68k in `Q9-Flux-68k` against `Q9SDK/Q9/68K/CMDS_BY/AQQ`, ARM64 in `flux-q9-arm64 --readonly` against `Q9SDK/DIST/ARM64/Pi400`).
 
 Updated 2026-12-06 for devs, events, ident, mbr, mdir and procs and for the four MEDIA tools: built against Q9-QCC `main` (a66bb22) and, as a check of KNOWN_BUGS 15, against Q9-QCC PR #67 (6faadfd); checked in the Q9-Flux emulator (68030) against the commands of the reference system on the same boot.
 
@@ -21,7 +21,7 @@ Updated 2026-12-06 for devs, events, ident, mbr, mdir and procs and for the four
 
 No Q9/x86 tool is available yet: the SDK has no x86 headers and no x86 C library; so far only test builds of the objects exist (docs/X86_PORTING_STATUS.md).
 
-ARM64 (🟡): built by the ARM64 build of Q9-OS with the small runtime of ports/arm64, not checked here.
+ARM64: 34 SYSTEM tools present in `Q9SDK/DIST/ARM64/Pi400/DD/CMDS`, live-checked in `flux-q9-arm64 --readonly` (14 🟢 functional PASS, 20 🟡 start `-?` OK).
 
 The causes 1 to 6 named in the notes are explained in [../STATUS.md](../STATUS.md#common-causes).
 
@@ -30,54 +30,54 @@ The causes 1 to 6 named in the notes are explained in [../STATUS.md](../STATUS.m
 | Tool | 68k | x86 | ARM64 | Cause / note |
 |---|:-:|:-:|:-:|---|
 | attr | 🟢 | ✗ | ✗ |  |
-| binex | 🟢 | ✗ | ✗ | S-records checked |
+| binex | 🟢 | ✗ | 🟡 | S-records checked on 68k; ARM64 `-?` OK |
 | break | 🟡 | ✗ | ✗ | only the start checked (calls the system debugger) |
-| build | 🟡 | ✗ | ✗ | creates the file, but with LF instead of CR as line end (cause 5) |
+| build | 🟡 | ✗ | 🟡 | creates the file, but with LF instead of CR as line end (cause 5); ARM64 `-?` OK |
 | chown | 🟢 | ✗ | ✗ |  |
-| cmp | 🟢 | ✗ | ✗ |  |
-| copy | 🟢 | ✗ | ✗ |  |
-| count | 🟢 | ✗ | ✗ |  |
-| date | 🟢 | ✗ | 🟡 |  |
+| cmp | 🟢 | ✗ | 🟢 |  |
+| copy | 🟢 | ✗ | 🟡 |  |
+| count | 🟢 | ✗ | 🟢 |  |
+| date | 🟢 | ✗ | 🟢 |  |
 | dcheck | 🟡 | ✗ | ✗ | read-only, no repair; works with `/dd@`, error 214 with `/dd` |
 | deiniz | 🟢 | ✗ | ✗ |  |
 | del | 🟢 | ✗ | 🟡 | `-z` with names from standard input checked |
 | deldir | 🟢 | ✗ | 🟡 | removes an empty directory, refuses one that is not empty (fixed 2026-12-03: delete as a plain file after clearing the directory attribute) |
 | devs | 🟢 | ✗ | ✗ | device, driver and file manager names, static storage and use count as the reference (Q$CpyMem) |
-| dir | 🟢 | ✗ | 🟡 | `dir`, `dir -e`; the last line end on a terminal needs Q9-QCC PR #45 (putchar) |
-| dump | 🟢 | ✗ | 🟡 |  |
-| echo | 🟢 | ✗ | 🟡 | redirection and pipe checked (needs cause 1 fixed) |
-| events | 🟢 | ✗ | ✗ | lists the event table like the reference (needs Q9-QCC PR #47, _os9_ev_info); W-/S-inc sign-extended by the tool, correct with and without the fix of KNOWN_BUGS 15 (Q9-QCC PR #67) |
-| fixmod | 🟢 | ✗ | ✗ | `-u` checked |
+| dir | 🟢 | ✗ | 🟢 | `dir`, `dir -e`; the last line end on a terminal needs Q9-QCC PR #45 (putchar) |
+| dump | 🟢 | ✗ | 🟢 |  |
+| echo | 🟢 | ✗ | 🟢 | redirection and pipe checked (needs cause 1 fixed) |
+| events | 🟢 | ✗ | ✗ | lists the event table like the reference (needs Q9-QCC PR #47); W-/S-inc sign-extended by the tool |
+| fixmod | 🟢 | ✗ | 🟡 | `-u` checked on 68k; ARM64 `-?` OK |
 | free | 🟢 | ✗ | ✗ | reads sector 0 and the allocation map of the raw device; output identical to the reference |
-| grep | 🟢 | ✗ | ✗ | in a file the line end is LF instead of CR (cause 5) |
-| help | 🟢 | ✗ | ✗ | prints a help file (needs cause 1 fixed) |
-| hostname | 🔴 | ✗ | ✗ | does not build: `sethostname` missing (would write into the data module `inetdb`, or later to `/etc`) |
-| ident | 🟢 | ✗ | 🟡 | format texts without foreign names; did not build against the current qclib after edition 0.13 (no `UINT32_C`, `uint64_t`, `UINT32_MAX` in its stdint.h), fixed in ident.c |
+| grep | 🟢 | ✗ | 🟡 | in a file the line end is LF instead of CR (cause 5); ARM64 `-?` OK |
+| help | 🟢 | ✗ | 🟡 | prints a help file (needs cause 1 fixed); ARM64 `-?` OK |
+| hostname | 🟡 | ✗ | ✗ | builds on 68k and `-?` starts cleanly; setting host name awaits network config storage |
+| ident | 🟢 | ✗ | 🟢 | format texts without foreign names; header + CRC checked on 68k & ARM64 |
 | iniz | 🟢 | ✗ | ✗ |  |
-| link | 🟢 | ✗ | 🟡 |  |
-| list | 🟢 | ✗ | ✗ | also into a redirection (needs cause 1 fixed) |
+| link | 🟢 | ✗ | 🟢 |  |
+| list | 🟢 | ✗ | 🟡 | also into a redirection (needs cause 1 fixed); ARM64 `-?` OK |
 | load | 🟢 | ✗ | 🟡 |  |
 | makdir | 🟢 | ✗ | 🟡 |  |
-| mbr | 🟢 | ✗ | ✗ | finds RBF on `/dd@` (the limit of 1024 sectors per track excluded hard disks); messages in English |
-| mdir | 🟢 | ✗ | 🟡 | `mdir`, `-e`, `-ea`, `-u`, `-t=`, names: output as the reference (header and name with Q$CpyMem) |
-| mfree | 🟢 | ✗ | 🟡 |  |
-| mv | 🟢 | ✗ | ✗ |  |
+| mbr | 🟢 | ✗ | 🟡 | finds RBF on `/dd@`; ARM64 `-?` OK |
+| mdir | 🟢 | ✗ | 🟢 | `mdir`, `-e`, `-ea`, `-u`, `-t=`, names: output as the reference (header and name with Q$CpyMem) |
+| mfree | 🟢 | ✗ | 🟢 |  |
+| mv | 🟢 | ✗ | 🟡 |  |
 | paths | 🟢 | ✗ | ✗ |  |
 | pd | 🟢 | ✗ | ✗ |  |
-| pr | 🟢 | ✗ | ✗ |  |
+| pr | 🟢 | ✗ | 🟡 |  |
 | printenv | 🟢 | ✗ | ✗ |  |
-| procs | 🟢 | ✗ | 🟡 | `procs`, `-a`, `-b`, `-e`, process IDs, redirected paths and error cases as the reference: MemSiz, Module & I/O, Last (2026-12-06) |
+| procs | 🟢 | ✗ | 🟢 | `procs`, `-a`, `-b`, `-e`, process IDs, redirected paths and error cases as the reference: MemSiz, Module & I/O, Last (2026-12-06) |
 | qid | 🟢 | ✗ | ✗ |  |
-| qsort | 🟢 | ✗ | ✗ |  |
-| rename | 🟢 | ✗ | ✗ |  |
-| save | 🟢 | ✗ | ✗ | the saved module equals the file |
-| setime | 🟢 | ✗ | ✗ |  |
-| sleep | 🟢 | ✗ | 🟡 |  |
-| tee | 🟢 | ✗ | ✗ | file and standard output checked (needs cause 1 fixed) |
+| qsort | 🟢 | ✗ | 🟡 |  |
+| rename | 🟢 | ✗ | 🟡 |  |
+| save | 🟢 | ✗ | 🟡 | the saved module equals the file on 68k; ARM64 `-?` OK |
+| setime | 🟢 | ✗ | 🟡 |  |
+| sleep | 🟢 | ✗ | 🟢 |  |
+| tee | 🟢 | ✗ | 🟡 | file and standard output checked (needs cause 1 fixed); ARM64 `-?` OK |
 | touch | 🟢 | ✗ | ✗ |  |
-| tr | 🟢 | ✗ | ✗ |  |
-| unlink | 🟢 | ✗ | 🟡 |  |
-| what | 🟢 | ✗ | ✗ |  |
+| tr | 🟢 | ✗ | 🟡 |  |
+| unlink | 🟢 | ✗ | 🟢 |  |
+| what | 🟢 | ✗ | 🟢 |  |
 
 ## Missing compared with the reference system
 
