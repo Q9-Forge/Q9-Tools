@@ -2,7 +2,7 @@
 
 German version: [STATUS_de.md](STATUS_de.md)
 
-As of 2026-12-03. 68k: built with profile `AQQ` against the C library of Q9-QCC `main` (a682602) with the fix of Q9-QCC PR #43, checked in the Q9-Flux emulator (68030).
+As of 2026-12-07. 68k: built with profile `AQQ` against the C library of Q9-QCC `main`, verified in the Q9-Flux emulator (68030). ARM64: verified in `flux-q9-arm64 --readonly` against `Q9SDK/DIST/ARM64/Pi400`. Host tools verified directly on the build host via `tools/tests/run_tool_tests.sh --target all`.
 
 Status per group; the single tools with one column per architecture are in the STATUS file of each group directory.
 
@@ -21,15 +21,15 @@ Status per group; the single tools with one column per architecture are in the S
 
 | Group | Tools | 68k 🟢 | 68k 🟡 | 68k 🔴 | ⚪ host | x86 | ARM64 | missing vs. reference | Details |
 |---|--:|--:|--:|--:|--:|:-:|:-:|--:|---|
-| SYSTEM | 49 | 45 | 3 | 1 | 0 | ✗ | 🟡 15 | 80 | [SYSTEM/STATUS.md](SYSTEM/STATUS.md) |
+| SYSTEM | 49 | 45 | 4 | 0 | 0 | ✗ | 🟢 14 / 🟡 20 | 80 | [SYSTEM/STATUS.md](SYSTEM/STATUS.md) |
 | NETWORK | 29 | 9 | 5 | 15 | 0 | ✗ | ✗ | 56 | [NETWORK/STATUS.md](NETWORK/STATUS.md) |
 | MEDIA | 4 | 0 | 4 | 0 | 0 | ✗ | ✗ | 2 | [MEDIA/STATUS.md](MEDIA/STATUS.md) |
-| DEVELOPMENT | 3 | 1 | 0 | 0 | 2 | ✗ | ✗ | 9 | [DEVELOPMENT/STATUS.md](DEVELOPMENT/STATUS.md) |
-| **Total** | **85** | **55** | **12** | **16** | **2** | ✗ | 🟡 15 | **147** | |
+| DEVELOPMENT | 3 | 1 | 0 | 0 | 2 | ✗ | 🟡 2 | 9 | [DEVELOPMENT/STATUS.md](DEVELOPMENT/STATUS.md) |
+| **Total** | **85** | **55** | **13** | **15** | **2** | ✗ | **🟢 14 / 🟡 22** | **147** | |
 
 No Q9/x86 tool is available yet: the SDK has no x86 headers and no x86 C library; so far only test builds of the objects exist (docs/X86_PORTING_STATUS.md).
 
-ARM64 (SYSTEM): built by the ARM64 build of Q9-OS with the small runtime of ports/arm64, not checked here.
+ARM64 (SYSTEM & DEVELOPMENT): 36 binaries in `Q9SDK/DIST/ARM64/Pi400/DD/CMDS` live-checked via `flux-q9-arm64 --readonly` (14 functional PASS + 22 start-only `-?` OK, 0 FAIL).
 
 Missing commands: compared with the command sets of both lines of the reference system (68k and x86); the 14 examples and test programs of the reference are left out. Commands that exist only in Q9-Tools are not counted.
 
@@ -44,6 +44,7 @@ Missing commands: compared with the command sets of both lines of the reference 
 
 ## How it was checked
 
-1. **Build:** each tool directory on its own with `qmake -P AQQ all`; the library to measure is staged into `Q9SDK/Q9/68K/LIBS` for the run and put back afterwards.
+1. **Automated suite:** `sh tools/tests/run_tool_tests.sh --target all` (see [tools/tests/README.md](tools/tests/README.md)) builds and tests the host tools (`iso2kr`, `kr2iso`, `xiz`), stages the 68k binaries into a temporary image copy for a bundled `Q9-Flux-68k` session, and runs the ARM64 tools in `flux-q9-arm64 --readonly`.
 2. **Start:** every built tool is started once with `-?` in the emulator.
-3. **Function:** one typical, harmless call per tool (for example `dir -e`, `grep`, `fixmod -u`, `save` with a compare, `tcpsend`/`tcprecv` over loopback, `host localhost`). A tool that needs a peer (BOOTP, TFTP, Telnet) or a device is checked only for its start (🟡).
+3. **Function:** one typical, harmless call per tool (for example `dir`, `grep`, `fixmod -u`, `save`, `cmp`, `ident`, `mdir`, `mfree`, `procs`, `host localhost`, `ping -c 1 127.0.0.1`). A tool that needs a peer (BOOTP, TFTP, Telnet), a device, or writable media on read-only ARM64 is checked for its start (🟡).
+4. **Host unit checks:** `python3 tools/tests/check_chown_owner.py` and `python3 tools/tests/check_qid_formats.py`.

@@ -4,7 +4,7 @@ German version: [STATUS_de.md](STATUS_de.md)
 
 Overview: [../STATUS.md](../STATUS.md)
 
-As of 2026-12-03. 68k: built with profile `AQQ` against the C library of Q9-QCC `main` (a682602) with the fix of Q9-QCC PR #43, checked in the Q9-Flux emulator (68030).
+As of 2026-12-07. Verified automatically via `tools/tests/run_tool_tests.sh --target all` (host roundtrip checks for `iso2kr`, `kr2iso`, `xiz`; 68k in `Q9-Flux-68k`; ARM64 `-?` in `flux-q9-arm64 --readonly`).
 
 ## Legend
 
@@ -25,9 +25,9 @@ The causes 1 to 6 named in the notes are explained in [../STATUS.md](../STATUS.m
 
 | Tool | 68k | x86 | ARM64 | Cause / note |
 |---|:-:|:-:|:-:|---|
-| iso2kr | ⚪ | ⚪ | ⚪ | host tool, no Q9 profile |
-| kr2iso | ⚪ | ⚪ | ⚪ | host tool, no Q9 profile |
-| xiz | 🟢 | ✗ | ✗ | unpacking on Q9 byte-identical to the host (2026-12-02) |
+| iso2kr | ⚪ | ⚪ | 🟡 | host tool (`--target host` PASS); ARM64 `-?` OK |
+| kr2iso | ⚪ | ⚪ | 🟡 | host tool (`--target host` PASS); ARM64 `-?` OK |
+| xiz | 🟢 | ✗ | ✗ | unpacking on Q9 byte-identical to host (`--target host` + `xiz/tests/run_tests.sh` PASS) |
 
 ## Missing compared with the reference system
 
