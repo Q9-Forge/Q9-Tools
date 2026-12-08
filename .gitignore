@@ -11,6 +11,7 @@
 !SYSTEM/procs/procs_cpymem.a
 !MEDIA/*/*.a
 !DEVELOPMENT/*/*.a
+!UNIX/common/unix_svc.a
 *.r
 *.mod
 *.tmp

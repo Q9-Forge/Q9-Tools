@@ -47,6 +47,10 @@ TOOL_GROUPS: Dict[str, List[str]] = {
         "qsort", "rename", "save", "setime", "sleep", "tee", "touch", "tr",
         "unlink", "what",
     ],
+    "UNIX": [
+        "banner", "calendar", "cat", "chmod", "df", "du", "ls", "man", "ps", "rm",
+        "tree", "uniq", "uptime", "version", "wc", "whereis", "who",
+    ],
     "NETWORK": [
         "beam", "bootptest", "bootpwait", "host", "hostconf", "ifconfig",
         "inetd", "intent", "mrecv", "msend", "netstat", "ping", "proto",
@@ -114,6 +118,24 @@ FUNC_TESTS_68K: Dict[str, Tuple[str, str]] = {
     "service":  ("{cmd} telnet tcp", r"\b23\b"),
     "ifconfig": ("{cmd} lo0", r"(127\.0\.0\.1|lo0|LOOPBACK)"),
     "ping":     ("{cmd} -c 1 127.0.0.1", r"(127\.0\.0\.1|bytes from|received)"),
+    # UNIX group
+    "banner":   ("{cmd} -c @ Q9", r"@   @"),     # '#' at a line end would look like the prompt
+    "calendar": ("{cmd} -f a.txt", r""),
+    "cat":      ("{cmd} -n a.txt", r"2\s+beta"),
+    "chmod":    ("{cmd} -v 644 b.txt", r"mode of 'b\.txt'"),
+    "df":       ("{cmd}", r"Filesystem.*Mounted on"),
+    "du":       ("{cmd} -s .", r"^\d+\s+\.$"),
+    "ls":       ("{cmd} -l", r"-rw.*a\.txt"),
+    "man":      ("{cmd} -w no_such_page", r"No manual entry for no_such_page"),
+    "ps":       ("{cmd} -ef", r"PID\s+PPID.*CMD"),
+    "rm":       ("{cmd} -v u1.txt", r"removed 'u1\.txt'"),
+    "tree":     ("{cmd} .", r"\d+ director(y|ies), \d+ files?"),
+    "uniq":     ("{cmd} -c a.txt", r"1 alpha"),
+    "uptime":   ("{cmd}", r"up .*user"),
+    "version":  ("{cmd} -s", r"^Q9$"),
+    "wc":       ("{cmd} -l a.txt", r"\b3 a\.txt"),
+    "whereis":  ("{cmd} -b {cmd}", r"/CMDS/"),
+    "who":      ("{cmd} -H", r"NAME\s+LINE\s+TIME"),
 }
 
 # Functional test definitions for ARM64 (read-only /dd via flux-q9-arm64 --readonly).
@@ -498,6 +520,7 @@ def run_68k_tests(selected: Sequence[Tuple[str, str]], args: argparse.Namespace,
         sess.run_cmd("copy a.txt r1.txt", prompt_re, args.timeout)
         sess.run_cmd("copy a.txt m1.txt", prompt_re, args.timeout)
         sess.run_cmd("copy a.txt d1.txt", prompt_re, args.timeout)
+        sess.run_cmd("copy a.txt u1.txt", prompt_re, args.timeout)
         sess.run_cmd("copy /dd/CMDS/Qecho fmod_copy", prompt_re, args.timeout)
 
         for grp, tool, cmd_name in staged:
@@ -694,7 +717,7 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     ap.add_argument("--target", choices=["host", "68k", "arm64", "all"], default="all",
                     help="Target architecture(s) to test (default: all)")
     ap.add_argument("--group", action="append", default=[],
-                    choices=["SYSTEM", "NETWORK", "MEDIA", "DEVELOPMENT"],
+                    choices=["SYSTEM", "UNIX", "NETWORK", "MEDIA", "DEVELOPMENT"],
                     help="Limit to one or more tool groups")
     ap.add_argument("--tool", action="append", default=[],
                     help="Limit to one or more specific tool names")

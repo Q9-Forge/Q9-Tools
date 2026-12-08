@@ -6,7 +6,7 @@ help:
 	echo "\nqmake: Q9-Tools - host utilities and Q9 system/network tools"
 	echo "  Host tools (DEVELOPMENT: iso2kr, kr2iso, xiz):"
 	echo "    ACA / ACI / LGL / WCW"
-	echo "  Q9/68k target tools (SYSTEM, NETWORK, DEVELOPMENT):"
+	echo "  Q9/68k target tools (SYSTEM, UNIX, NETWORK, DEVELOPMENT):"
 	echo "    AQQ / LQQ / WQQ    (cross-build with QCC on macOS, Linux, Windows)"
 	echo "    QQQ                (native build on Q9/68k with QCC)"
 	echo "    QMQ                (native build on Q9/68k with CC)"
@@ -43,28 +43,28 @@ clean:
 [AQQ]
 TARGET_OUTPUT_DIR = $(Q9SDK)/Q9/68K/CMDS_BY/AQQ
 EXPORT = TARGET_OUTPUT_DIR
-SUBDIRS = SYSTEM NETWORK MEDIA DEVELOPMENT
+SUBDIRS = SYSTEM UNIX NETWORK MEDIA DEVELOPMENT
 all:
 clean:
 
 [LQQ]
 TARGET_OUTPUT_DIR = $(Q9SDK)/Q9/68K/CMDS_BY/LQQ
 EXPORT = TARGET_OUTPUT_DIR
-SUBDIRS = SYSTEM NETWORK DEVELOPMENT
+SUBDIRS = SYSTEM UNIX NETWORK DEVELOPMENT
 all:
 clean:
 
 [WQQ]
 TARGET_OUTPUT_DIR = $(Q9SDK)/Q9/68K/CMDS_BY/WQQ
 EXPORT = TARGET_OUTPUT_DIR
-SUBDIRS = SYSTEM NETWORK DEVELOPMENT
+SUBDIRS = SYSTEM UNIX NETWORK DEVELOPMENT
 all:
 clean:
 
 [QQQ]
 TARGET_OUTPUT_DIR = /dd/CMDS_QCC
 EXPORT = TARGET_OUTPUT_DIR
-SUBDIRS = SYSTEM NETWORK DEVELOPMENT
+SUBDIRS = SYSTEM UNIX NETWORK DEVELOPMENT
 all:
 clean:
 

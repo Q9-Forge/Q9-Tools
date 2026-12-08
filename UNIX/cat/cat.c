@@ -1,0 +1,192 @@
+//-------------------------------------------------------------------------------------------------
+// File:        cat.c
+//
+// Description: Concatenate files to standard output (UNIX cat) with the usual options for line
+//              numbers, squeezing empty lines and making control characters visible.
+// Owner:       afoe / ada
+// Version:     0.10
+//
+// This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
+//
+// Edition History
+//---------+-----+--------------------------------------------------------------------------+------
+// Date    | Ver.| Description                                                              | By
+//---------+-----+--------------------------------------------------------------------------+------
+// 26-12-08| 0.10| Initial version                                                          | ada
+//---------+-----+--------------------------------------------------------------------------+------
+
+#include "../common/unix.h"
+
+// Command line options.
+struct options {
+    int number;                 // -n: number all lines
+    int number_nonblank;        // -b: number non-empty lines
+    int squeeze;                // -s: squeeze runs of empty lines
+    int show_ends;              // -E: '$' at the end of each line
+    int show_tabs;              // -T: tabs as ^I
+    int show_nonprinting;       // -v: other control characters as ^X and M-
+};
+
+// State that continues across files, as in UNIX cat.
+static int32_t line_number;     // number of the last numbered line
+static int at_line_start = 1;   // the next character starts a line
+static int empty_lines;         // empty lines seen in a row
+
+//-------------------------------------------------------------------------------------------------
+// Function:    usage
+// Description: Print the usage text to standard output.
+// Parameter:   void                                    no parameter
+// Return:      void                                    no return
+//-------------------------------------------------------------------------------------------------
+static void usage(void)
+{
+    fputs("Usage:    cat [-AbeEnstTuv] [file ...]" U_NL, stdout);
+    fputs("Purpose:  concatenate files to standard output ('-' or no file: standard input)" U_NL,
+          stdout);
+    fputs("     -A   same as -vET" U_NL, stdout);
+    fputs("     -b   number non-empty output lines" U_NL, stdout);
+    fputs("     -e   same as -vE" U_NL, stdout);
+    fputs("     -E   display $ at the end of each line" U_NL, stdout);
+    fputs("     -n   number all output lines" U_NL, stdout);
+    fputs("     -s   squeeze repeated empty lines" U_NL, stdout);
+    fputs("     -t   same as -vT" U_NL, stdout);
+    fputs("     -T   display tab characters as ^I" U_NL, stdout);
+    fputs("     -u   ignored (output is unbuffered enough)" U_NL, stdout);
+    fputs("     -v   display control characters with ^ and M- notation" U_NL, stdout);
+}
+
+//-------------------------------------------------------------------------------------------------
+// Function:    put_visible
+// Description: Write one character in the notation of -v/-T.
+// Parameter:   int value                               character
+//              const struct options *options           command line options
+// Return:      void                                    no return
+//-------------------------------------------------------------------------------------------------
+static void put_visible(int value, const struct options *options)
+{
+    if (value == '\t') {
+        if (options->show_tabs) fputs("^I", stdout);
+        else putchar(value);
+        return;
+    }
+    if (!options->show_nonprinting) {
+        putchar(value);
+        return;
+    }
+    if (value >= 128) {
+        fputs("M-", stdout);
+        value -= 128;
+    }
+    if (value < 32) {
+        putchar('^');
+        putchar(value + 64);
+    } else if (value == 127) {
+        fputs("^?", stdout);
+    } else {
+        putchar(value);
+    }
+}
+
+//-------------------------------------------------------------------------------------------------
+// Function:    cat_stream
+// Description: Copy one input stream to standard output, applying the options. A line ends
+//              with CR (Q9) or LF; the end character is written unchanged.
+// Parameter:   FILE *input                             open input
+//              const struct options *options           command line options
+// Return:      void                                    no return
+//-------------------------------------------------------------------------------------------------
+static void cat_stream(FILE *input, const struct options *options)
+{
+    char buffer[512];
+    size_t count;
+    int value;
+    int plain;
+
+    plain = !options->number && !options->number_nonblank && !options->squeeze &&
+            !options->show_ends && !options->show_tabs && !options->show_nonprinting;
+    if (plain) {
+        while ((count = fread(buffer, 1, sizeof buffer, input)) > 0) fwrite(buffer, 1, count, stdout);
+        return;
+    }
+    while ((value = fgetc(input)) != EOF) {
+        if (value == '\015' || value == '\012') {
+            if (at_line_start) {
+                if (options->squeeze && ++empty_lines > 1) continue;
+                if (options->number && !options->number_nonblank) printf("%6d\t", (int)++line_number);
+            }
+            if (options->show_ends) putchar('$');
+            putchar(value);
+            at_line_start = 1;
+            continue;
+        }
+        if (at_line_start) {
+            empty_lines = 0;
+            if (options->number || options->number_nonblank) printf("%6d\t", (int)++line_number);
+            at_line_start = 0;
+        }
+        put_visible(value, options);
+    }
+}
+
+//-------------------------------------------------------------------------------------------------
+// Function:    main
+// Description: Parse the options and copy every file (or standard input) to standard output.
+// Parameter:   int argc                                number of command line arguments
+//              char **argv                             command line arguments
+// Return:      int                                     0 on success, 1 if a file failed
+//-------------------------------------------------------------------------------------------------
+int main(int argc, char **argv)
+{
+    struct options options;
+    FILE *input;
+    const char *text;
+    int arg;
+    int files = 0;
+    int status = 0;
+    int options_done = 0;
+
+    memset(&options, 0, sizeof options);
+    for (arg = 1; arg < argc; ++arg) {
+        text = argv[arg];
+        if (options_done || text[0] != '-' || text[1] == 0) continue;
+        if (strcmp(text, "--") == 0) { options_done = 1; continue; }
+        while (*++text) {
+            switch (*text) {
+            case '?': usage(); return 0;
+            case 'A': options.show_nonprinting = 1; options.show_ends = 1; options.show_tabs = 1; break;
+            case 'b': options.number_nonblank = 1; break;
+            case 'e': options.show_nonprinting = 1; options.show_ends = 1; break;
+            case 'E': options.show_ends = 1; break;
+            case 'n': options.number = 1; break;
+            case 's': options.squeeze = 1; break;
+            case 't': options.show_nonprinting = 1; options.show_tabs = 1; break;
+            case 'T': options.show_tabs = 1; break;
+            case 'u': break;
+            case 'v': options.show_nonprinting = 1; break;
+            default: return u_bad_option("cat", *text);
+            }
+        }
+    }
+    options_done = 0;
+    for (arg = 1; arg < argc; ++arg) {
+        text = argv[arg];
+        if (!options_done && strcmp(text, "--") == 0) { options_done = 1; continue; }
+        if (!options_done && text[0] == '-' && text[1] != 0) continue;
+        ++files;
+        if (strcmp(text, "-") == 0) {
+            cat_stream(stdin, &options);
+            continue;
+        }
+        input = fopen(text, "r");
+        if (input == NULL) {
+            u_fail("cat", "cannot open", text, 0);
+            status = 1;
+            continue;
+        }
+        cat_stream(input, &options);
+        fclose(input);
+    }
+    if (files == 0) cat_stream(stdin, &options);
+    fflush(stdout);
+    return status;
+}

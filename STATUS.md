@@ -22,10 +22,11 @@ Status per group; the single tools with one column per architecture are in the S
 | Group | Tools | 68k 🟢 | 68k 🟡 | 68k 🔴 | ⚪ host | x86 | ARM64 | missing vs. reference | Details |
 |---|--:|--:|--:|--:|--:|:-:|:-:|--:|---|
 | SYSTEM | 49 | 45 | 4 | 0 | 0 | ✗ | 🟢 14 / 🟡 20 | 80 | [SYSTEM/STATUS.md](SYSTEM/STATUS.md) |
+| UNIX | 17 | 17 | 0 | 0 | 0 | ✗ | ✗ | — | [UNIX/STATUS.md](UNIX/STATUS.md) |
 | NETWORK | 29 | 9 | 5 | 15 | 0 | ✗ | ✗ | 56 | [NETWORK/STATUS.md](NETWORK/STATUS.md) |
 | MEDIA | 4 | 0 | 4 | 0 | 0 | ✗ | ✗ | 2 | [MEDIA/STATUS.md](MEDIA/STATUS.md) |
 | DEVELOPMENT | 3 | 1 | 0 | 0 | 2 | ✗ | 🟡 2 | 9 | [DEVELOPMENT/STATUS.md](DEVELOPMENT/STATUS.md) |
-| **Total** | **85** | **55** | **13** | **15** | **2** | ✗ | **🟢 14 / 🟡 22** | **147** | |
+| **Total** | **102** | **72** | **13** | **15** | **2** | ✗ | **🟢 14 / 🟡 22** | **147** |  |
 
 No Q9/x86 tool is available yet: the SDK has no x86 headers and no x86 C library; so far only test builds of the objects exist (docs/X86_PORTING_STATUS.md).
 

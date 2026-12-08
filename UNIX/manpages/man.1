@@ -1,0 +1,23 @@
+NAME
+     man - display manual pages
+
+SYNOPSIS
+     man [-M path] [-w] [section] name ...
+     man -k keyword ...    (apropos)
+     man -f name ...       (whatis)
+
+DESCRIPTION
+     Display manual pages. A page is a text file name.section, name or
+     name.txt. The pages of the UNIX tools are in UNIX/manpages/ and belong
+     in /dd/SYS/MAN.
+
+OPTIONS
+     -f       show the one-line description of each name
+     -k       search the one-line descriptions for the keywords
+     -M path  manual directories, separated by ':' (default: MANPATH
+              or /dd/SYS/MAN)
+     -w       print the location of the page instead of displaying it
+     -?   print a short description and the options
+
+SEE ALSO
+     Q9-Tools UNIX/man/README.md

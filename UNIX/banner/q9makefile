@@ -1,0 +1,49 @@
+# Build Qbanner (UNIX banner) for Q9/68k.
+[global]
+TOOLCHAIN_FILE = ../../../Q9-QCC/Q9-Make/toolchains/qmake.conf
+APP = Qbanner
+MODULE = banner
+SOURCE = banner.c
+STACK = 16K
+
+[AQQ]
+all: $(TARGET_OUTPUT_DIR)/$(APP)
+$(TARGET_OUTPUT_DIR)/$(APP): $(SOURCE) ../common/unix.h $(TARGET_CC) $(DEFS)/stdio.h $(LIBS)/qclib.l $(LIBS)/q9_start.r
+	mkdir -p "$(TARGET_OUTPUT_DIR)" && PATH="$(HOST_OUTPUT_DIR):$PATH" $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) --stack $(STACK) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" $(SOURCE)
+clean:
+	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
+
+[IQQ]
+all: $(TARGET_OUTPUT_DIR)/$(APP)
+$(TARGET_OUTPUT_DIR)/$(APP): $(SOURCE) ../common/unix.h $(TARGET_CC) $(DEFS)/stdio.h $(LIBS)/qclib.l $(LIBS)/q9_start.r
+	mkdir -p "$(TARGET_OUTPUT_DIR)" && PATH="$(HOST_OUTPUT_DIR):$PATH" $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) --stack $(STACK) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" $(SOURCE)
+clean:
+	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
+
+[LQQ]
+all: $(TARGET_OUTPUT_DIR)/$(APP)
+$(TARGET_OUTPUT_DIR)/$(APP): $(SOURCE) ../common/unix.h $(TARGET_CC) $(DEFS)/stdio.h $(LIBS)/qclib.l $(LIBS)/q9_start.r
+	mkdir -p "$(TARGET_OUTPUT_DIR)" && PATH="$(HOST_OUTPUT_DIR):$PATH" $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) --stack $(STACK) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" $(SOURCE)
+clean:
+	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
+
+[RQQ]
+all: $(TARGET_OUTPUT_DIR)/$(APP)
+$(TARGET_OUTPUT_DIR)/$(APP): $(SOURCE) ../common/unix.h $(TARGET_CC) $(DEFS)/stdio.h $(LIBS)/qclib.l $(LIBS)/q9_start.r
+	mkdir -p "$(TARGET_OUTPUT_DIR)" && PATH="$(HOST_OUTPUT_DIR):$PATH" $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) --stack $(STACK) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" $(SOURCE)
+clean:
+	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
+
+[WQQ]
+all: $(TARGET_OUTPUT_DIR)/$(APP)
+$(TARGET_OUTPUT_DIR)/$(APP): $(SOURCE) ../common/unix.h
+	$(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) --stack $(STACK) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" $(SOURCE)
+clean:
+	del "$(TARGET_OUTPUT_DIR)/$(APP)"
+
+[QQQ]
+all: $(TARGET_OUTPUT_DIR)/$(APP)
+$(TARGET_OUTPUT_DIR)/$(APP): $(SOURCE)
+	$(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) --stack $(STACK) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" $(SOURCE)
+clean:
+	del "$(TARGET_OUTPUT_DIR)/$(APP)"

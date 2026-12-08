@@ -6,6 +6,7 @@ Q9-System.
 The tools are grouped by purpose:
 
 - `SYSTEM/` — system and file commands (`dir`, `copy`, `procs`, ...)
+- `UNIX/` — UNIX style commands without a Q9 counterpart of the same name (`ls`, `ps`, `rm`, ...)
 - `NETWORK/` — network utilities and services (`ping`, `telnet`, `rpcinfo`, ...)
 - `MEDIA/` — sound, image and video tools (`mp3play`, `modplay`, `opmplay`,
   `mixer`); see [`docs/MEDIA_TOOLS.md`](docs/MEDIA_TOOLS.md)
