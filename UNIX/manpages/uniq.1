@@ -1,0 +1,22 @@
+NAME
+     uniq - filter adjacent matching lines ('-' or no input: standard input)
+
+SYNOPSIS
+     uniq [-c|-d|-u] [-i] [-f N] [-s N] [-w N] [input [output]]
+
+DESCRIPTION
+     Filter adjacent matching lines ('-' or no input: standard input). Call
+     uniq [options] [input [output]]; - or no input is standard input.
+
+OPTIONS
+     -c     prefix lines by the number of occurrences
+     -d     only print duplicate lines, one for each group
+     -u     only print unique lines
+     -i     ignore differences in case when comparing
+     -f N   avoid comparing the first N fields
+     -s N   avoid comparing the first N characters
+     -w N   compare no more than N characters in lines
+     -?   print a short description and the options
+
+SEE ALSO
+     Q9-Tools UNIX/uniq/README.md

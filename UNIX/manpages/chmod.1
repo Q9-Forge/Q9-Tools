@@ -1,0 +1,22 @@
+NAME
+     chmod - change the permissions of files
+
+SYNOPSIS
+     chmod [-cfRv] mode file ...
+
+DESCRIPTION
+     Change the permissions of files. Mode: octal (e.g. 755) or
+     [ugoa][+-=][rwxX],... (e.g. u+x,go-w). u = owner, o = public, a =
+     both. On 68k Q9 has no group permissions: the owner permissions apply
+     to the whole group, so g and the middle octal digit have no effect. On
+     targets with group bits (x86) g changes those.
+
+OPTIONS
+     -c   like verbose but report only when a change is made
+     -f   suppress most error messages
+     -R   change files and directories recursively
+     -v   output a diagnostic for every file processed
+     -?   print a short description and the options
+
+SEE ALSO
+     Q9-Tools UNIX/chmod/README.md

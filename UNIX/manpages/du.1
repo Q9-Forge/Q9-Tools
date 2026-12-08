@@ -1,0 +1,23 @@
+NAME
+     du - summarize disk usage of each file, recursively for directories
+
+SYNOPSIS
+     du [-abchks] [-d N] [file ...]
+
+DESCRIPTION
+     Summarize disk usage of each file, recursively for directories. Usage
+     is the file length rounded up to 256-byte sectors.
+
+OPTIONS
+     -a     write counts for all files, not just directories
+     -b     apparent size in bytes (file lengths, not sectors)
+     -c     produce a grand total
+     -d N   print the total for a directory only if it is N or fewer levels
+            below the command line argument
+     -h     print sizes in human readable format (e.g., 1K 234M 2G)
+     -k     sizes in KiB (default)
+     -s     display only a total for each argument
+     -?   print a short description and the options
+
+SEE ALSO
+     Q9-Tools UNIX/du/README.md

@@ -1,0 +1,33 @@
+# UNIX style utilities without a Q9 counterpart of the same name (68k).
+[global]
+TOOLCHAIN_FILE = ../../Q9-QCC/Q9-Make/toolchains/qmake.conf
+
+[AQQ]
+SUBDIRS = banner calendar cat chmod df du ls man ps rm tree uniq uptime version wc whereis who
+all:
+clean:
+
+[IQQ]
+SUBDIRS = banner calendar cat chmod df du ls man ps rm tree uniq uptime version wc whereis who
+all:
+clean:
+
+[LQQ]
+SUBDIRS = banner calendar cat chmod df du ls man ps rm tree uniq uptime version wc whereis who
+all:
+clean:
+
+[RQQ]
+SUBDIRS = banner calendar cat chmod df du ls man ps rm tree uniq uptime version wc whereis who
+all:
+clean:
+
+[WQQ]
+SUBDIRS = banner calendar cat chmod df du ls man ps rm tree uniq uptime version wc whereis who
+all:
+clean:
+
+[QQQ]
+SUBDIRS = banner calendar cat chmod df du ls man ps rm tree uniq uptime version wc whereis who
+all:
+clean:

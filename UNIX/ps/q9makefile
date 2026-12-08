@@ -1,0 +1,52 @@
+# Build Qps (UNIX ps) for Q9/68k (C part compiled with -c, ../common/unix_svc.a assembled with qr68k, both linked with ql68k).
+[global]
+TOOLCHAIN_FILE = ../../../Q9-QCC/Q9-Make/toolchains/qmake.conf
+APP = Qps
+MODULE = ps
+CSOURCE = ps.c
+ASM = ../common/unix_svc.a
+STACK = 16K
+
+[AQQ]
+all: $(TARGET_OUTPUT_DIR)/$(APP)
+$(TARGET_OUTPUT_DIR)/$(APP): $(CSOURCE) $(ASM) ../common/unix.h $(TARGET_CC) $(DEFS)/stdio.h $(LIBS)/qclib.l $(LIBS)/q9_start.r
+	mkdir -p build "$(TARGET_OUTPUT_DIR)" && PATH="$(HOST_OUTPUT_DIR):$PATH" $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -c -o build/$(MODULE).r $(CSOURCE) && "$(HOST_OUTPUT_DIR)/qr68k" -o=build/$(MODULE)_a.r $(ASM) && "$(HOST_OUTPUT_DIR)/ql68k" $(LIBS)/q9_start.r build/$(MODULE).r build/$(MODULE)_a.r -l=$(LIBS)/qclib.l -a -M=$(STACK) -O="$(TARGET_OUTPUT_DIR)/$(APP)"
+clean:
+	rm -f build/$(MODULE).r build/$(MODULE)_a.r "$(TARGET_OUTPUT_DIR)/$(APP)"
+
+[IQQ]
+all: $(TARGET_OUTPUT_DIR)/$(APP)
+$(TARGET_OUTPUT_DIR)/$(APP): $(CSOURCE) $(ASM) ../common/unix.h $(TARGET_CC) $(DEFS)/stdio.h $(LIBS)/qclib.l $(LIBS)/q9_start.r
+	mkdir -p build "$(TARGET_OUTPUT_DIR)" && PATH="$(HOST_OUTPUT_DIR):$PATH" $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -c -o build/$(MODULE).r $(CSOURCE) && "$(HOST_OUTPUT_DIR)/qr68k" -o=build/$(MODULE)_a.r $(ASM) && "$(HOST_OUTPUT_DIR)/ql68k" $(LIBS)/q9_start.r build/$(MODULE).r build/$(MODULE)_a.r -l=$(LIBS)/qclib.l -a -M=$(STACK) -O="$(TARGET_OUTPUT_DIR)/$(APP)"
+clean:
+	rm -f build/$(MODULE).r build/$(MODULE)_a.r "$(TARGET_OUTPUT_DIR)/$(APP)"
+
+[LQQ]
+all: $(TARGET_OUTPUT_DIR)/$(APP)
+$(TARGET_OUTPUT_DIR)/$(APP): $(CSOURCE) $(ASM) ../common/unix.h $(TARGET_CC) $(DEFS)/stdio.h $(LIBS)/qclib.l $(LIBS)/q9_start.r
+	mkdir -p build "$(TARGET_OUTPUT_DIR)" && PATH="$(HOST_OUTPUT_DIR):$PATH" $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -c -o build/$(MODULE).r $(CSOURCE) && "$(HOST_OUTPUT_DIR)/qr68k" -o=build/$(MODULE)_a.r $(ASM) && "$(HOST_OUTPUT_DIR)/ql68k" $(LIBS)/q9_start.r build/$(MODULE).r build/$(MODULE)_a.r -l=$(LIBS)/qclib.l -a -M=$(STACK) -O="$(TARGET_OUTPUT_DIR)/$(APP)"
+clean:
+	rm -f build/$(MODULE).r build/$(MODULE)_a.r "$(TARGET_OUTPUT_DIR)/$(APP)"
+
+[RQQ]
+all: $(TARGET_OUTPUT_DIR)/$(APP)
+$(TARGET_OUTPUT_DIR)/$(APP): $(CSOURCE) $(ASM) ../common/unix.h $(TARGET_CC) $(DEFS)/stdio.h $(LIBS)/qclib.l $(LIBS)/q9_start.r
+	mkdir -p build "$(TARGET_OUTPUT_DIR)" && PATH="$(HOST_OUTPUT_DIR):$PATH" $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -c -o build/$(MODULE).r $(CSOURCE) && "$(HOST_OUTPUT_DIR)/qr68k" -o=build/$(MODULE)_a.r $(ASM) && "$(HOST_OUTPUT_DIR)/ql68k" $(LIBS)/q9_start.r build/$(MODULE).r build/$(MODULE)_a.r -l=$(LIBS)/qclib.l -a -M=$(STACK) -O="$(TARGET_OUTPUT_DIR)/$(APP)"
+clean:
+	rm -f build/$(MODULE).r build/$(MODULE)_a.r "$(TARGET_OUTPUT_DIR)/$(APP)"
+
+[WQQ]
+all: $(TARGET_OUTPUT_DIR)/$(APP)
+$(TARGET_OUTPUT_DIR)/$(APP): $(CSOURCE) $(ASM) ../common/unix.h
+	if not exist build mkdir build && $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -c -o build/$(MODULE).r $(CSOURCE) && qr68k -o=build/$(MODULE)_a.r $(ASM) && ql68k $(LIBS)/q9_start.r build/$(MODULE).r build/$(MODULE)_a.r -l=$(LIBS)/qclib.l -a -M=$(STACK) -O="$(TARGET_OUTPUT_DIR)/$(APP)"
+clean:
+	del build/$(MODULE).r build/$(MODULE)_a.r "$(TARGET_OUTPUT_DIR)/$(APP)"
+
+[QQQ]
+all: $(TARGET_OUTPUT_DIR)/$(APP)
+$(TARGET_OUTPUT_DIR)/$(APP): $(CSOURCE) $(ASM)
+	$(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -c -o $(MODULE).r $(CSOURCE)
+	qr68k -o=$(MODULE)_a.r $(ASM)
+	ql68k $(LIBS)/q9_start.r $(MODULE).r $(MODULE)_a.r -l=$(LIBS)/qclib.l -a -M=$(STACK) -O=$(TARGET_OUTPUT_DIR)/$(APP)
+clean:
+	del $(MODULE).r $(MODULE)_a.r $(TARGET_OUTPUT_DIR)/$(APP)
