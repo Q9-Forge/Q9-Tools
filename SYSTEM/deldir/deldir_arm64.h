@@ -2,7 +2,12 @@
 #include <sg_codes.h>
 #include "../../include/q9_error.h"
 #define DELDIR_DEPTH 24U
+#if defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+extern void *q9e_tool_storage(void);
+#define deldir_quit (*(int *)q9e_tool_storage())
+#else
 static int deldir_quit;
+#endif
 static int deldir_error(const char *name, error_code error)
 {
     fprintf(stderr,"unable to remove '%s' - Error #" Q9_ERROR_FORMAT "\015",name,Q9_ERROR_ARGS(error));

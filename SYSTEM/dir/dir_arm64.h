@@ -5,7 +5,7 @@
 #include <sg_codes.h>
 #define DIR_CAPACITY 512U
 struct native_entry { char name[30]; u_int32 id; };
-#ifdef __Q9_XTENSA__
+#if defined(__Q9_XTENSA__) || defined(__Q9_X86__)
 /* ESP32 modules keep writable storage private to each invocation. */
 extern void *q9e_tool_storage(void);
 #define entries ((struct native_entry *)q9e_tool_storage())
@@ -125,7 +125,7 @@ int main(int argc,char **argv)
         }
     }
     if(!operands) {
-#ifdef __Q9_XTENSA__
+#if defined(__Q9_XTENSA__) || defined(__Q9_X86__)
         return native_list(".",&options);
 #else
         struct q9_directory_paths paths;

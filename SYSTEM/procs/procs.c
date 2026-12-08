@@ -23,7 +23,7 @@
 #include <string.h>
 #include <process.h>
 
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__)
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
 typedef struct q9_arm64_process q9_process_info;
 #elif defined(__Q9_X86__)
 typedef struct q9_x86_process q9_process_info;
@@ -51,15 +51,15 @@ static void usage(void)
     fputs("     -a    show alternate process information\015", stdout);
     fputs("     -e    include all active processes\015", stdout);
     fputs("     -b    show regular and alternate information\015", stdout);
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__)
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
     fputs("     -x    show extended tick/preemption accounting\015", stdout);
 #endif
 }
 
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__)
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
 #include "procs_arm64.h"
 #else
-#if defined(__Q9_X86__) || defined(__Q9_ARM64__) || defined(__Q9_XTENSA__)
+#if defined(__Q9_X86__) || defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
 
 //-------------------------------------------------------------------------------------------------
 // Function:    print_process
@@ -70,7 +70,7 @@ static void usage(void)
 //-------------------------------------------------------------------------------------------------
 static void print_process(q9_process_info *process, struct options *options)
 {
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__)
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
     const char *state = "unknown";
     if (process->p_state == 1) state = "ready";
     else if (process->p_state == 2) state = "running";
@@ -152,7 +152,7 @@ static int selected_pid(struct options *options, process_id pid)
 int main(int argc, char **argv)
 {
     struct options options;
-#if defined(__Q9_X86__) || defined(__Q9_ARM64__) || defined(__Q9_XTENSA__)
+#if defined(__Q9_X86__) || defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
     q9_process_info process;
     unsigned int limit;
     unsigned char table_copy[4096];
@@ -190,7 +190,7 @@ int main(int argc, char **argv)
                 return 1;
             }
             index = (unsigned int)atoi(*argv);
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__)
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
             if (index == 0) {
 #else
             if (index == 0 || index > 255) {
@@ -213,8 +213,8 @@ int main(int argc, char **argv)
                 Q9_ERROR_ARGS(error));
         return 1;
     }
-#if defined(__Q9_X86__) || defined(__Q9_ARM64__) || defined(__Q9_XTENSA__)
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__)
+#if defined(__Q9_X86__) || defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
     printf("%5s %5s %10s %-7s %s\015", "PID", "PPID", "MemBytes", "State", "Module");
 #else
     fputs("  PID  PPID Group.User Prior MemBytes State Module\015",stdout);
@@ -222,13 +222,13 @@ int main(int argc, char **argv)
 #else
     fputs(" PID  PPID Grp.Usr Prior  MemSiz Sig S Module\015", stdout);
 #endif
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__)
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
     printf("%5s %5s %10s %-7s %s\015", "-----", "-----", "----------", "-------", "-------------------------------");
 #else
     fputs("---- ---- ------- ----- ------ --- - ------------\015", stdout);
 #endif
     shown = 0;
-#if defined(__Q9_X86__) || defined(__Q9_ARM64__) || defined(__Q9_XTENSA__)
+#if defined(__Q9_X86__) || defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
     if (table_size < 4) return 1;
     limit=*(u_int32 *)table_copy;
     if (limit > (table_size-4)/4) { fputs("process table exceeds buffer capacity\015",stderr); return 1; }
@@ -236,7 +236,7 @@ int main(int argc, char **argv)
 #else
     for (index = 1; index < 256; ++index) {
 #endif
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__)
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
         pid = ((const u_int32 *)table_copy)[index];
 #else
         pid = (process_id)index;
@@ -244,7 +244,7 @@ int main(int argc, char **argv)
         table_size = sizeof process;
         error = _os_gprdsc(pid, &process, &table_size);
         if (error != 0 || table_size < 16 ||
-#if defined(__Q9_X86__) || defined(__Q9_ARM64__) || defined(__Q9_XTENSA__)
+#if defined(__Q9_X86__) || defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
             process.p_id == 0 ||
 #else
             process._id == 0 ||

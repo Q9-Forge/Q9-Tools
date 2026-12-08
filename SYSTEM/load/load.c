@@ -20,7 +20,7 @@
 #include "../../include/q9_error.h"
 #include <string.h>
 #include <module.h>
-#ifdef __Q9_ARM64__
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
 #include <modes.h>
 #else
 #include <errno.h>
@@ -49,7 +49,7 @@ static void usage(void)
     fputs("     -s            mark loaded module as sticky\015", stdout);
     fputs("     -l            show path of each loaded file\015", stdout);
     fputs("     -d            read module file from the default data directory\015", stdout);
-#ifndef __Q9_ARM64__
+#if !defined(__Q9_ARM64__) && !defined(__Q9_XTENSA__) && !defined(__Q9_X86__)
     fputs("     -c=<color>    request a specific memory color\015", stdout);
 #endif
     fputs("     -z=<file>     read module file names from <file>\015", stdout);
@@ -64,7 +64,7 @@ static void usage(void)
 // Parameter:   const char *name                        color name (PATH, SYSRAM, VIDEO1, VIDEO2)
 // Return:      u_int32                                 memory type, (u_int32)-1 if unknown
 //-------------------------------------------------------------------------------------------------
-#ifndef __Q9_ARM64__
+#if !defined(__Q9_ARM64__) && !defined(__Q9_XTENSA__) && !defined(__Q9_X86__)
 static u_int32 color_value(const char *name)
 {
     if (strcmp(name, "PATH") == 0)
@@ -89,7 +89,7 @@ static u_int32 color_value(const char *name)
 static int load_one(const char *name, struct options *options)
 {
     char path[256];
-#ifndef __Q9_ARM64__
+#if !defined(__Q9_ARM64__) && !defined(__Q9_XTENSA__) && !defined(__Q9_X86__)
     mh_com *header;
     void *data;
     u_int16 type_lang;
@@ -110,7 +110,7 @@ static int load_one(const char *name, struct options *options)
         path[prefix++] = '/';
     }
     memcpy(path+prefix, name, length+1);
-#ifdef __Q9_ARM64__
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
     error = q9_load_resident(path, (options->data_dir ? FAM_READ : FAM_EXEC) |
                              (options->sticky ? Q9_LOAD_STICKY : 0));
 #else
@@ -149,7 +149,7 @@ int main(int argc, char **argv)
     options.print_path = 0;
     options.data_dir = 0;
     options.ignore = 0;
-#ifdef __Q9_ARM64__
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
     options.color = 0;
 #else
     options.color = MEM_ANY;
@@ -169,7 +169,7 @@ int main(int argc, char **argv)
             options.print_path = 1;
         } else if (strcmp(*argv, "-d") == 0) {
             options.data_dir = 1;
-#ifndef __Q9_ARM64__
+#if !defined(__Q9_ARM64__) && !defined(__Q9_XTENSA__) && !defined(__Q9_X86__)
             options.data_path = "/dd/CMDS/BOOTOBJS";
 #endif
         } else if (strcmp(*argv, "-i") == 0) {
@@ -183,7 +183,7 @@ int main(int argc, char **argv)
                 return 1;
             }
         } else if (strncmp(*argv, "-c=", 3) == 0) {
-#ifdef __Q9_ARM64__
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
             fputs("memory colors are not supported on ARM64\015", stderr);
             return 1;
 #else

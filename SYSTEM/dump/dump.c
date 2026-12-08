@@ -110,7 +110,7 @@ int main(int argc, char **argv)
     }
     if (sector_mode) offset *= 256;
     if (resident) {
-#ifdef __Q9_ARM64__
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
         uint64_t index, size;
         if (q9_module_open(path, &index, &size)) {
             fprintf(stderr, "dump: module '%s' not found\015", path); return 1;

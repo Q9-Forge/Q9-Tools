@@ -18,7 +18,9 @@ static const char *ident_language(unsigned int language)
 {
     switch (language) {
     case 0: return "Unspecified";
-#ifdef __Q9_XTENSA__
+#ifdef __Q9_X86__
+    case 1: return "x86 obj";
+#elif defined(__Q9_XTENSA__)
     case 1: return "Xtensa obj";
 #else
     case 1: return "AArch64 obj"; /* all resident code was validated for the Q9 boot ABI */
@@ -45,7 +47,9 @@ static int identify_resident(const char *path, const struct ident_options *optio
     if (size < sizeof(header) + 4 || size > UINT32_MAX ||
         q9_module_read(index, 0, header, sizeof(header))) goto invalid;
     if (q9_ident_parse(ident_resident_read, &index, (unsigned long)size, &parsed)) goto invalid;
-#ifdef __Q9_XTENSA__
+#ifdef __Q9_X86__
+    if (header[0] != 0xfc || header[1] != 0x4a || get32(header + 4, 1) != size) goto invalid;
+#elif defined(__Q9_XTENSA__)
     if (header[0] != 0x54 || header[1] != 0x58 || get32(header + 4, 1) != size) goto invalid;
 #else
     if (header[0] != 0x79 || header[1] != 0xff || get32(header + 4, 1) != size) goto invalid;

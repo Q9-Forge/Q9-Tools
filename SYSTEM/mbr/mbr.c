@@ -27,7 +27,12 @@
 #define MODULE_MAX        256
 #define CRC_SIZE          3
 
+#if defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+extern void *q9e_tool_storage(void);
+#define module ((unsigned char *)q9e_tool_storage())
+#else
 static unsigned char module[MODULE_MAX];
+#endif
 
 //-------------------------------------------------------------------------------------------------
 // Function:    u16le

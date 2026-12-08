@@ -19,7 +19,7 @@
 #include <stdio.h>
 #include "../../include/q9_error.h"
 #include <string.h>
-#ifndef __Q9_ARM64__
+#if !defined(__Q9_ARM64__) && !defined(__Q9_XTENSA__) && !defined(__Q9_X86__)
 #include <errno.h>
 #endif
 #include <module.h>
@@ -46,7 +46,7 @@ static void usage(void)
 //-------------------------------------------------------------------------------------------------
 static int link_one(const char *text)
 {
-#ifndef __Q9_ARM64__
+#if !defined(__Q9_ARM64__) && !defined(__Q9_XTENSA__) && !defined(__Q9_X86__)
     char *name;
     mh_com *header;
     void *data;
@@ -57,7 +57,7 @@ static int link_one(const char *text)
 
     /* _os_link moves the name pointer past the name, so it gets a copy of the pointer.
        Type/language 0 accepts a module of any type. */
-#ifdef __Q9_ARM64__
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
     error = q9_link_resident(text);
 #else
     name = (char *)text;

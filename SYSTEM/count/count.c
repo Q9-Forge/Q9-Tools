@@ -34,6 +34,7 @@ static void usage(void)
 {
     fputs("Usage:    count [<opt>] {<path> [<opts>]}\015", stdout);
     fputs("Purpose:  count lines, words or bytes in files\015", stdout);
+    fputs("          no paths: read standard input\015", stdout);
     fputs("     -l        report line count (default)\015", stdout);
     fputs("     -w        report word count\015", stdout);
     fputs("     -c        report character count\015", stdout);
@@ -56,19 +57,28 @@ static int count_one(const char *path, const struct options *options)
     FILE *input;
     long lines, words, chars;
     int value, in_word;
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+    int previous_cr = 0;
+#endif
 
-    input = fopen(path, "r");
+    input = path ? fopen(path, "r") : stdin;
+    if (path == NULL) path = "stdin";
     if (input == NULL) { fprintf(stderr, "unable to open '%s'\015", path); return 1; }
     lines = 0; words = 0; chars = 0;
     in_word = 0;
     while ((value = fgetc(input)) != EOF) {
         ++chars;
         /* Q9 lines end with CR (\015); LF is counted as well for foreign files. */
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+        if (value == '\015' || (value == '\012' && !previous_cr)) ++lines;
+        previous_cr = value == '\015';
+#else
         if (value == '\015' || value == '\012') ++lines;
+#endif
         if (value == ' ' || value == '\t' || value == '\015' || value == '\012') in_word = 0;
         else if (!in_word) { ++words; in_word = 1; }
     }
-    fclose(input);
+    if (input != stdin) fclose(input);
     if (options->breakdown)
         printf("\"%s\": %ld lines, %ld words, %ld characters\015", path, lines, words, chars);
     else if (options->words)
@@ -138,7 +148,7 @@ int main(int argc, char **argv)
         else { ++names; if (count_one(*argv, &options) != 0) status = 1; }
     }
     if (list != NULL) status |= count_list(list, &options);
-    if (list == NULL && names == 0) { fputs("missing input file names or -z list\015", stderr); return 1; }
+    if (list == NULL && names == 0) return count_one(NULL, &options);
     if (list != NULL && list != stdin) fclose(list);
     return status;
 }

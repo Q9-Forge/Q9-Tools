@@ -22,7 +22,7 @@
 #include <string.h>
 #include <time.h>
 #include <module.h>
-#ifdef __Q9_XTENSA__
+#if defined(__Q9_XTENSA__) || defined(__Q9_X86__)
 #define MD_ADDR_DIGITS "08"
 #define MD_ADDR_COLUMN "-8"
 #define MD_ADDR_RULE "--------"
@@ -35,12 +35,12 @@
 // Command line options: -u, -a, -e (1 = set) and the type of -t= (-1 = all types).
 struct options {
     int unformatted, language, extended, type;
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__)
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
     int name_count;
     const char *names[16];
 #endif
 };
-#if !defined(__Q9_ARM64__) && !defined(__Q9_XTENSA__)
+#if !defined(__Q9_ARM64__) && !defined(__Q9_XTENSA__) && !defined(__Q9_X86__)
 // Legacy ports copy the module directory into this buffer.
 static struct mod_dir directory_buffer[256];
 #endif
@@ -53,7 +53,7 @@ static struct mod_dir directory_buffer[256];
 //-------------------------------------------------------------------------------------------------
 static const char *type_word(unsigned int type)
 {
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__)
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
     switch (type) {
     case 1: return "Prog";
     case 2: return "Subr";
@@ -96,7 +96,7 @@ static const char *type_word(unsigned int type)
 //-------------------------------------------------------------------------------------------------
 static const char *language_word(unsigned int language)
 {
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__)
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
     switch (language) {
     case 1: return "Obj";
     case 2: return "Bas";
@@ -130,7 +130,7 @@ static const char *language_word(unsigned int language)
 static void usage(void)
 {
     fputs("Usage:   mdir [<opts>] [<mod names>] [<opts>]\015Purpose: list entries of the resident module directory\015", stdout);
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__)
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
     fputs("     -u        unformatted module names, one per line\015     -a        show language instead of type in an extended listing\015     -e        show address, size, owner, permissions and revisions\015     -t=<type> filter entries by module type <type>\015", stdout);
 #else
     fputs("     -u        plain single-column address output\015     -a        show module language in place of type\015     -e        detailed listing with group and check fields\015     -t=<type> filter entries by module type <type>\015", stdout);
@@ -145,7 +145,7 @@ static void usage(void)
 //              struct options *options                 command line options
 // Return:      void                                    no return
 //-------------------------------------------------------------------------------------------------
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__)
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
 static int same_name(const char *a, const char *b)
 {
     while (*a && *b) {
@@ -169,7 +169,7 @@ static int selected(const struct mod_dir *entry, const struct options *options)
 static void print_module(struct mod_dir *entry, struct options *options)
 {
     if (entry->md_mptr == NULL) return;
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__)
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
     char owner[12], reverse[6];
     unsigned int values[2], n, k, used = 0;
     if (!selected(entry, options)) return;
@@ -204,7 +204,7 @@ static void print_module(struct mod_dir *entry, struct options *options)
 // Return:      int                                     0 on success, 1 on error
 //-------------------------------------------------------------------------------------------------
 
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__)
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
 /* OS-9 display: names by default; -e shows header metadata, name last. */
 static int arm64_main(int argc, char **argv)
 {
@@ -267,7 +267,7 @@ static int arm64_main(int argc, char **argv)
 
 int main(int argc, char **argv)
 {
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__)
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
     return arm64_main(argc, argv);
 #else
 

@@ -113,7 +113,7 @@ void *memcpy(void *d, const void *s, size_t n)
 void *memset(void *d, int c, size_t n)
 { unsigned char *p=d; while (n--) *p++=(unsigned char)c; return d; }
 
-struct output { char data[128]; size_t used; int count, error; FILE *file; char *destination; };
+struct output { char data[128]; size_t used; int count, error; FILE *file; char *destination; size_t capacity, length; int memory; };
 static void flush(struct output *out)
 {
     size_t sent=0;
@@ -126,18 +126,18 @@ static void flush(struct output *out)
 }
 static void byte(struct output *out, char c)
 {
-    if (out->destination) { *out->destination++=c; return; }
+    if (out->memory) { if(out->length+1<out->capacity)out->destination[out->length]=c;out->length++;return; }
     if (out->used == sizeof(out->data)) flush(out);
     out->data[out->used++] = c;
 }
 static void emit(struct output *out, char c)
 {
-    byte(out, c); if (c == '\r' && !out->destination) byte(out, '\n'); out->count++;
+    byte(out, c); if (c == '\r' && !out->memory) byte(out, '\n'); out->count++;
 }
-static int format_output(FILE *file, char *destination, const char *format, va_list args)
+static int format_output(FILE *file, char *destination, size_t capacity, const char *format, va_list args)
 {
-    if (!destination && descriptor(file) < 0) return EOF;
-    struct output out = {.used=0, .count=0, .error=0, .file=file, .destination=destination};
+    if (file && descriptor(file) < 0) return EOF;
+    struct output out = {.used=0, .count=0, .error=0, .file=file, .destination=destination, .capacity=capacity, .memory=!file};
     while (*format) {
         if (*format != '%') { emit(&out, *format++); continue; }
         format++;
@@ -149,13 +149,17 @@ static int format_output(FILE *file, char *destination, const char *format, va_l
         }
         if (left) zero = 0;
         while (*format >= '0' && *format <= '9') { if (width < 100) width = width*10 + *format-'0'; format++; }
+        int precision=-1;
+        if(*format=='.'){format++;precision=0;if(*format=='*'){precision=va_arg(args,int);format++;}else while(*format>='0'&&*format<='9')precision=precision*10+*format++-'0';}
+        if(*format=='z'){wide=1;format++;}
         if (*format == 'l') { wide = 1; format++; if (*format == 'l') { wide = 2; format++; } }
         char kind = *format ? *format++ : 0;
         if (kind == 's') {
             const char *s = va_arg(args, const char *); if (!s) s = "(null)";
             int length = (int)strlen(s);
+            if(precision>=0 && length>precision)length=precision;
             if (!left) while (width-- > length) emit(&out, ' ');
-            while (*s) emit(&out, *s++);
+            for(int i=0;i<length;i++)emit(&out,s[i]);
             if (left) while (width-- > length) emit(&out, ' ');
         } else if (kind == 'c') emit(&out, (char)va_arg(args, int));
         else if (kind == 'd' || kind == 'i' || kind == 'u' || kind == 'x' || kind == 'X' || kind == 'p') {
@@ -178,11 +182,11 @@ static int format_output(FILE *file, char *destination, const char *format, va_l
             if (left) while (width-- > total) emit(&out, ' ');
         } else { emit(&out, '%'); if (kind) emit(&out, kind); }
     }
-    flush(&out); if (out.destination) *out.destination=0;
+    flush(&out); if(out.memory && out.capacity)out.destination[out.length<out.capacity?out.length:out.capacity-1]=0;
     return out.error ? EOF : out.count;
 }
 int vfprintf(FILE *file, const char *format, va_list args)
-{ return format_output(file,NULL,format,args); }
+{ return format_output(file,NULL,0,format,args); }
 int fprintf(FILE *f, const char *s, ...)
 { va_list ap; va_start(ap,s); int n=vfprintf(f,s,ap); va_end(ap); return n; }
 int printf(const char *s, ...)
@@ -193,18 +197,31 @@ int fputc(int c, FILE *f) { return fprintf(f,"%c",c) < 0 ? EOF : (unsigned char)
 int putchar(int c) { return fputc(c,stdout); }
 FILE *fopen(const char *path, const char *mode)
 {
-    if(!mode || !mode[0] || (mode[1] && (mode[1]!='b' || mode[2])))return NULL;
+    if(!mode || (mode[0]!='r' && mode[0]!='w' && mode[0]!='a'))return NULL;
+    int update=0, binary=0;
+    for(size_t i=1;mode[i];i++) {
+        if(mode[i]=='+' && !update)update=1;
+        else if(mode[i]=='b' && !binary)binary=1;
+        else return NULL;
+    }
+    unsigned access=update?3:mode[0]=='r'?1:2;
     int64_t fd;
-    if(mode[0]=='r')fd=service(Q9A_I_OPEN,(uintptr_t)path,1).value;
-    else if(mode[0]=='w') {
-        fd=service4(Q9A_I_CREATE,(uintptr_t)path,2,Q9A_PERM_DEFAULT,0).value;
+    if(mode[0]=='r')fd=service(Q9A_I_OPEN,(uintptr_t)path,access).value;
+    else {
+        fd=service4(Q9A_I_CREATE,(uintptr_t)path,access,Q9A_PERM_DEFAULT,0).value;
         if(fd==-218) {
-            fd=service(Q9A_I_OPEN,(uintptr_t)path,2).value;
-            if(fd>=0 && service4(Q9A_I_SETSTT,fd,Q9A_SS_SIZE,0,0).value<0) {
+            fd=service(Q9A_I_OPEN,(uintptr_t)path,access).value;
+            if(fd>=0 && mode[0]=='w' && service4(Q9A_I_SETSTT,fd,Q9A_SS_SIZE,0,0).value<0) {
                 service(Q9A_I_CLOSE,fd,0); return NULL;
             }
         }
-    } else return NULL;
+        if(fd>=0 && mode[0]=='a') {
+            int64_t size=service(Q9A_I_GETSTT,fd,Q9A_SS_SIZE).value;
+            if(size<0 || service(Q9A_I_SEEK,fd,size).value<0) {
+                service(Q9A_I_CLOSE,fd,0); return NULL;
+            }
+        }
+    }
     if(fd<0)return NULL;
     if(fd>=32){service(Q9A_I_CLOSE,fd,0);return NULL;}
     file_error[fd]=file_eof[fd]=runtime_state()->skip_lf[fd]=0;
@@ -458,4 +475,96 @@ char *strrchr(const char *s,int value)
 { const char *last=NULL; do { if(*s==(char)value)last=s; }while(*s++); return (char *)last; }
 long atol(const char *s) { return strtol(s,NULL,10); }
 int sprintf(char *out,const char *format,...)
-{ va_list ap;va_start(ap,format);int n=format_output(NULL,out,format,ap);va_end(ap);return n; }
+{ va_list ap;va_start(ap,format);int n=format_output(NULL,out,SIZE_MAX,format,ap);va_end(ap);return n; }
+
+char *strstr(const char *s,const char *needle) { size_t n=strlen(needle);if(!n) return (char *)s;for(;*s;s++) if(!strncmp(s,needle,n)) return (char *)s;return NULL; }
+char *strncpy(char *d,const char *s,size_t n) { char *start=d;while(n--) { *d++=*s;if(*s) s++; }return start; }
+char *strcat(char *d,const char *s) { strcpy(d+strlen(d),s);return d; }
+char *strncat(char *d,const char *s,size_t n) { char *end=d+strlen(d);while(n-- && *s) *end++=*s++;*end=0;return d; }
+void *memmove(void *d,const void *s,size_t n) { unsigned char *a=d;const unsigned char *b=s;if((uintptr_t)a>(uintptr_t)b) while(n) { n--;a[n]=b[n]; }else for(size_t i=0;i<n;i++) a[i]=b[i];return d; }
+void qsort(void *base,size_t count,size_t size,int (*compare)(const void *,const void *))
+{
+    if(!size || count>SIZE_MAX/size) return;
+    unsigned char *a=base;
+    for(size_t gap=count/2;gap;gap/=2) for(size_t i=gap;i<count;i++)
+        for(size_t j=i;j>=gap && compare(a+(j-gap)*size,a+j*size)>0;j-=gap)
+            for(size_t b=0;b<size;b++) { unsigned char tmp=a[j*size+b];a[j*size+b]=a[(j-gap)*size+b];a[(j-gap)*size+b]=tmp; }
+}
+
+void *calloc(size_t count,size_t size)
+{ if(count && size>SIZE_MAX/count)return NULL;void *p=malloc(count*size);if(p)memset(p,0,count*size);return p; }
+void *realloc(void *p,size_t size)
+{
+    if(!p)return malloc(size);
+    if(!size){free(p);return NULL;}
+    size_t old=(size_t)*(uint64_t *)((unsigned char *)p-16)-16;
+    if(old>=size)return p;
+    void *next=malloc(size);if(next){memcpy(next,p,old);free(p);}return next;
+}
+void exit(int status)
+{ (void)service(Q9A_EXIT,(unsigned)status,0);for(;;){} }
+
+int fflush(FILE *file) { return file?ferror(file)?EOF:0:0; } /* writes are unbuffered */
+void rewind(FILE *file) { if(!fseek(file,0,SEEK_SET)) { int fd=descriptor(file);file_error[fd]=0; } }
+int puts(const char *s) { return fputs(s,stdout)<0?EOF:putchar('\r'); }
+int remove(const char *path) { return _os_delete(path,0)?-1:0; }
+/* Native rename is an operation on the common parent directory. A leaf target
+ * means that same directory, as in the canonical OS-9 rename command. */
+int rename(const char *old,const char *new)
+{
+    char parent[256],target_parent[256];
+    struct q9a_rename names;
+    const char *slash=strrchr(old,'/'),*leaf=slash?slash+1:old;
+    size_t n=slash?(size_t)(slash-old):0;
+    if(n>=sizeof(parent) || !*leaf || strlen(leaf)>=sizeof(names.old_name)) return -1;
+    if(slash && !n) strcpy(parent,"/");else if(n) { memcpy(parent,old,n);parent[n]=0; }else strcpy(parent,".");
+    slash=strrchr(new,'/');const char *dest=slash?slash+1:new;
+    if(!*dest || strlen(dest)>=sizeof(names.new_name)) return -1;
+    if(slash) {
+        n=(size_t)(slash-new);if(n>=sizeof(target_parent)) return -1;
+        if(!n) strcpy(target_parent,"/");else { memcpy(target_parent,new,n);target_parent[n]=0; }
+        if(strcmp(parent,target_parent)) return -1;
+    }
+    strcpy(names.old_name,leaf);strcpy(names.new_name,dest);
+    int64_t fd=service(Q9A_I_OPEN,(uintptr_t)parent,Q9A_MODE_DIR|3U).value;
+    if(fd<0) return -1;
+    int64_t result=service4(Q9A_I_SETSTT,fd,Q9A_SS_RENAME,(uintptr_t)&names,sizeof(names)).value;
+    int64_t closed=service(Q9A_I_CLOSE,fd,0).value;
+    return result<0 || closed<0?-1:0;
+}
+int _os_setime(time_t seconds) { return seconds<0 || seconds>UINT32_MAX || service4(Q9A_STIME,seconds,1,0,0).value<0?-1:0; }
+time_t mktime(struct tm *t)
+{
+    if(!t || t->tm_year<70 || t->tm_year>206 || t->tm_mon<0 || t->tm_mon>11 ||
+       t->tm_hour<0 || t->tm_hour>23 || t->tm_min<0 || t->tm_min>59 || t->tm_sec<0 || t->tm_sec>59) return -1;
+    static const unsigned days[]={31,28,31,30,31,30,31,31,30,31,30,31};
+    unsigned year=t->tm_year+1900,leap=!(year%4) && (year%100 || !(year%400));
+    if(t->tm_mday<1 || (unsigned)t->tm_mday>days[t->tm_mon]+(t->tm_mon==1?leap:0)) return -1;
+    uint64_t total=0;
+    for(unsigned y=1970;y<year;y++) total+=365+(!(y%4) && (y%100 || !(y%400)));
+    for(int m=0;m<t->tm_mon;m++) total+=days[m]+(m==1?leap:0);
+    total=(total+t->tm_mday-1)*86400+t->tm_hour*3600+t->tm_min*60+t->tm_sec;
+    if(total>UINT32_MAX) return -1;
+    time_t value=(time_t)total;struct tm *normalized=gmtime(&value);if(normalized) *t=*normalized;return (time_t)total;
+}
+
+/* Debug requests are validated in the kernel; no kernel pointers are exposed. */
+#include <debug.h>
+long q9_debug(struct q9a_debug_request *request)
+{ return (long)service(Q9A_DEBUG,(uintptr_t)request,sizeof(*request)).value; }
+long q9_debug_reap(unsigned int pid)
+{ return (long)service(Q9A_WAIT,pid,Q9A_WAIT_NOHANG).value; }
+
+long q9_debug_readline(char *line,unsigned long capacity)
+{
+    if(capacity<2 || capacity>4096) return -225;
+    int64_t n=service3(Q9A_I_READLN,0,(uintptr_t)line,capacity-1).value;
+    if(n>0) line[n]=0;else line[0]=0;
+    return (long)n;
+}
+
+int snprintf(char *out,size_t size,const char *format,...)
+{ va_list ap;va_start(ap,format);int n=format_output(NULL,out,size,format,ap);va_end(ap);return n; }
+
+void *memchr(const void *data, int value, size_t size)
+{ const unsigned char *p=data; while(size--) { if(*p==(unsigned char)value)return (void *)p; ++p; } return NULL; }
