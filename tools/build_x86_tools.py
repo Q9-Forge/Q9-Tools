@@ -59,7 +59,7 @@ def sources():
     for directory in sorted(d for area in AREAS for d in (ROOT / area).iterdir()):
         if not directory.is_dir() or directory.name.startswith("."):
             continue
-        if area_of(directory) == "DEVELOPMENT" and directory.name not in HOST_TOOLS | {"rdump"}:
+        if area_of(directory) == "DEVELOPMENT" and directory.name not in HOST_TOOLS | {"rdump", "qlib"}:
             continue  # other DEVELOPMENT tools (xiz) are not part of the x86 build
         if directory.name in HOST_TOOLS:
             main = directory / (directory.name + ".c")
