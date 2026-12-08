@@ -33,7 +33,7 @@ QCC_ROOT = ROOT.parent / "Q9-QCC"
 QCC_RUN = QCC_ROOT / "Q9-QCC"
 OUT = ROOT / "out/x86-objects"
 QLX = QCC_ROOT / "Q9-BACKEND-x86/q9-qlx86/build/qlx86"
-CLIB = QCC_ROOT / "Q9-QCLIB/x86/build/qclib-q9x86-candidate.r"
+CLIB = QCC_ROOT / "Q9-QCLIB/x86/build/qclib-native-candidate.r"
 
 AREAS = ("SYSTEM", "NETWORK", "DEVELOPMENT")
 HOST_TOOLS = {"iso2kr", "kr2iso"}
@@ -59,7 +59,7 @@ def sources():
     for directory in sorted(d for area in AREAS for d in (ROOT / area).iterdir()):
         if not directory.is_dir() or directory.name.startswith("."):
             continue
-        if area_of(directory) == "DEVELOPMENT" and directory.name not in HOST_TOOLS:
+        if area_of(directory) == "DEVELOPMENT" and directory.name not in HOST_TOOLS | {"rdump"}:
             continue  # other DEVELOPMENT tools (xiz) are not part of the x86 build
         if directory.name in HOST_TOOLS:
             main = directory / (directory.name + ".c")

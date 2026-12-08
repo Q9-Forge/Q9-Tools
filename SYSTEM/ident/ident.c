@@ -22,6 +22,8 @@
 #include <stdio.h>
 #include <stdint.h>
 #include <string.h>
+#include "ident_elf.h"
+#include "../../include/q9_rof.h"
 #ifndef __Q9_ARM64__
 #ifndef UINT32_C
 // The stdint.h of the Q9 C library has no constant macros yet; the module parser needs this one.
@@ -82,6 +84,50 @@ static const char *type_name(unsigned int type)
     }
 }
 
+//-------------------------------------------------------------------------------------------------
+// Function:    identify_other
+// Description: Recognize ELF, ROF and LIB-GEN files by their signature before the data
+//              is interpreted as a Q9 module header.
+// Parameter:   FILE *input                             open file, positioned at the start
+//              const char *path                        file name for the messages
+//              int quiet                               1 for the concise -q output
+// Return:      int                                     0 recognized, 1 error, -1 other format
+//-------------------------------------------------------------------------------------------------
+static int identify_other(FILE *input, const char *path, int quiet)
+{
+    unsigned char b[64];
+    size_t n;
+    n = fread((char *)b, 1, sizeof b, input);
+    { int result = ident_elf(input, path, quiet); if (result >= 0) return result; }
+    if (n >= 4 && b[0] == 0xde && b[1] == 0xad && b[2] == 0xfa && b[3] == 0xce) {
+        struct q9_rof_header header;
+        char name[128];
+        long end;
+        int count = 0;
+        if (fseek(input, 0, SEEK_END) || (end = ftell(input)) < 0 || fseek(input, 0, SEEK_SET)) return 1;
+        while (ftell(input) < end) {
+            if (q9_rof_member(input, end, &header, name, sizeof name)) {
+                fprintf(stderr, "ident: invalid or unsupported ROF member in '%s'\015", path);
+                return 1;
+            }
+            ++count;
+            if (!quiet) printf("Member: %s  Code: %lu  Data: %lu  BSS: %lu\015",
+                               name, header.code, header.data, header.bss);
+        }
+        if (quiet) printf("%s %s (%d members)\015", path, count > 1 ? "ROF library" : "ROF", count);
+        else if (count > 1) printf("Format: concatenated ROF library (%d members)\015", count);
+        else printf("Format: Q9 ROF relocatable object\015");
+        return 0;
+    }
+    if (n >= 4 && b[0] == 0x2d && b[1] == 0x00 && b[2] == 0xd5 && b[3] == 0xbc) {
+        if (quiet) printf("%s LIB-GEN\015", path);
+        else printf("Format: LIB-GEN library archive (signature 2D00D5BC); detailed index decoding not implemented\015");
+        return 0;
+    }
+    return -1;
+}
+
+
 #ifdef __Q9_ARM64__
 //-------------------------------------------------------------------------------------------------
 // Function:    get32
@@ -111,60 +157,6 @@ static unsigned int get16(const unsigned char *p, int little)
 #include "ident_arm64.h"
 #else
 //-------------------------------------------------------------------------------------------------
-// Function:    count_rof_signatures
-// Description: Count the ROF sync words $DEADFACE in the whole file; more than one hints
-//              at a library of concatenated ROFs. Rewinds the file before and after.
-// Parameter:   FILE *input                             open file
-// Return:      int                                     number of signatures found
-//-------------------------------------------------------------------------------------------------
-static int count_rof_signatures(FILE *input)
-{
-    int a, b, c, d, count = 0;
-    rewind(input);
-    a = fgetc(input); b = fgetc(input); c = fgetc(input); d = fgetc(input);
-    while (d != EOF) {
-        if (a == 0xde && b == 0xad && c == 0xfa && d == 0xce) ++count;
-        a = b; b = c; c = d; d = fgetc(input);
-    }
-    rewind(input);
-    return count;
-}
-
-//-------------------------------------------------------------------------------------------------
-// Function:    identify_other
-// Description: Recognize ELF, ROF and LIB-GEN files by their signature before the data
-//              is interpreted as a Q9 module header.
-// Parameter:   FILE *input                             open file, positioned at the start
-//              const char *path                        file name for the messages
-//              int quiet                               1 for the concise -q output
-// Return:      int                                     0 recognized, 1 error, -1 other format
-//-------------------------------------------------------------------------------------------------
-static int identify_other(FILE *input, const char *path, int quiet)
-{
-    unsigned char b[64];
-    size_t n;
-    n = fread((char *)b, 1, sizeof b, input);
-    if (n >= 4 && b[0] == 0x7f && b[1] == 'E' && b[2] == 'L' && b[3] == 'F') {
-        if (n < 16) { fprintf(stderr, "incomplete ELF header in file \"%s\"\015", path); return 1; }
-        if (quiet) printf("%s ELF%u %s-endian\015", path, b[4] == 2 ? 64 : 32, b[5] == 1 ? "little" : "big");
-        else printf("Format: ELF%u, %s-endian, class %u, data encoding %u\015", b[4] == 2 ? 64 : 32, b[5] == 1 ? "little" : "big", b[4], b[5]);
-        return 0;
-    }
-    if (n >= 4 && b[0] == 0xde && b[1] == 0xad && b[2] == 0xfa && b[3] == 0xce) {
-        int count = count_rof_signatures(input);
-        if (quiet) printf("%s %s\015", path, count > 1 ? "ROF-LIB?" : "ROF");
-        else if (count > 1) printf("Format: possible concatenated ROF library (%d ROF signatures; heuristic)\015", count);
-        else printf("Format: Q9 ROF relocatable object\015");
-        return 0;
-    }
-    if (n >= 4 && b[0] == 0x2d && b[1] == 0x00 && b[2] == 0xd5 && b[3] == 0xbc) {
-        if (quiet) printf("%s LIB-GEN\015", path);
-        else printf("Format: LIB-GEN library archive (signature 2D00D5BC); detailed index decoding not implemented\015");
-        return 0;
-    }
-    return -1;
-}
-
 static int ident_file_read(void *ctx, uint32_t offset, void *buffer, unsigned int count)
 {
     FILE *input = ctx;
