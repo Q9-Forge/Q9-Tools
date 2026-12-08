@@ -26,14 +26,14 @@ fixups. ELF data addresses are placeholders for the actual per-process base.
 ## Runtime services
 
 The adapters provide integer formatting, strings, memory primitives, console
-and read-only stdio file opens, module/memory/process snapshots, directory
+and read/write stdio file opens, module/memory/process snapshots, directory
 queries, SCF path options, sleep and file deletion. This is a small runtime
-for these tools, not a complete C library. Other targets' headers and runtimes
-are unaffected.
+for these tools, not a complete C library. ARM64 and ESP32 share `ports/common/runtime.c`, its standard headers, and
+`ports/common/start.h`; each port supplies service entry and private state.
 
 `_os_open` accepts mode zero for metadata-only access and `FAM_SHARE` (0x40)
 for non-sharable RFM access. `FAM_EXEC` (0x04) checks host execute permission
-and selects the execution directory for relative names. `fopen` supports read
+and selects the execution directory for relative names. `fopen` supports read and truncating write
 modes; shell output redirection uses native create/write services. The runtime
 keeps `feof` separate from `ferror`, recognizing EOS_EOF (211); zero-length
 `_os_read` requests succeed. File positions and sizes are currently 32 bits.

@@ -1,0 +1,21 @@
+#ifndef Q9_RUNTIME_HEADERS_H
+#define Q9_RUNTIME_HEADERS_H
+/* Shared freestanding runtime declarations and internal request vocabulary. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <module.h>
+#include <process.h>
+#include <signal.h>
+#include <sg_codes.h>
+#include <modes.h>
+#include <UNIX/stat.h>
+#include "abi.h"
+
+
+struct q9_runtime_state {
+    unsigned char errors[32], eof[32], skip_lf[32];
+    struct tm calendar;
+};
+#endif

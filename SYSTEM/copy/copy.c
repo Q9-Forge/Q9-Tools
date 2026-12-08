@@ -67,7 +67,8 @@ static int one(const char *src, const char *dst, int verify, int quiet, size_t s
     buffer = (unsigned char *)malloc(size);
     check = (unsigned char *)malloc(size);
     if (!buffer || !check) {
-        if (buffer) free(buffer); if (check) free(check);
+        if (buffer) free(buffer);
+        if (check) free(check);
         fclose(in); fclose(out); fputs("out of memory for copy buffers\015", stderr); return 1;
     }
     while ((n = fread(buffer, 1, size, in)) > 0) {

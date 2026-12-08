@@ -76,16 +76,19 @@ static void procs_regular(const struct q9_arm64_process *p)
     char *end=procs_digits(owner,p->p_owner>>16,1); *end++='.';
     procs_digits(end,p->p_owner&65535U,1);
     procs_memory(memory, p->p_datasz);
-    procs_time(cpu, p->p_uticks + p->p_sticks, 1); procs_time(age, p->p_age_ticks, 0);
+    procs_time(cpu, p->p_uticks + p->p_sticks, 1); if(p->p_age_ticks==UINT64_MAX) strcpy(age,"-"); else procs_time(age, p->p_age_ticks, 0);
     printf("%5u %5u %11s %5u %8s %3u %c %11s %8s %s\015", p->p_id, p->p_pid,
            owner, p->p_prior, memory, p->p_state == Q9A_ZOMBIE ? p->p_status : 0,
            procs_state(p->p_state), cpu, age, p->p_name);
 }
 static void procs_alternate(const struct q9_arm64_process *p)
 {
-    printf("%5u %5u %5u %8lu %8lu %-7s %8lu %8lu %s\015", p->p_id, p->p_pid,
+    char read_bytes[24],written_bytes[24];
+    if(p->p_rbytes==UINT64_MAX) strcpy(read_bytes,"-"); else procs_digits(read_bytes,p->p_rbytes,1);
+    if(p->p_wbytes==UINT64_MAX) strcpy(written_bytes,"-"); else procs_digits(written_bytes,p->p_wbytes,1);
+    printf("%5u %5u %5u %8lu %8lu %-7s %8s %8s %s\015", p->p_id, p->p_pid,
            p->p_age, (unsigned long)p->p_fcalls, (unsigned long)p->p_icalls, procs_last(p->p_last),
-           (unsigned long)p->p_rbytes, (unsigned long)p->p_wbytes, p->p_name);
+           read_bytes, written_bytes, p->p_name);
 }
 int main(int argc, char **argv)
 {
@@ -139,8 +142,10 @@ int main(int argc, char **argv)
         fputs("\015Extended process accounting:\015", stdout);
         for (unsigned int i = 0; i < count; i++) {
             struct q9_arm64_process *p = &snapshots[i];
-            printf("Id %u User ticks %lu System ticks %lu Preemptions %lu\015", p->p_id,
-                   (unsigned long)p->p_uticks, (unsigned long)p->p_sticks, (unsigned long)p->p_preemptions);
+            char preemptions[24];
+            if(p->p_preemptions==UINT64_MAX) strcpy(preemptions,"-"); else procs_digits(preemptions,p->p_preemptions,1);
+            printf("Id %u User ticks %lu System ticks %lu Preemptions %s\015", p->p_id,
+                   (unsigned long)p->p_uticks, (unsigned long)p->p_sticks, preemptions);
         }
     }
     if (!count) { fputs("no readable process descriptors.\015", stderr); return 1; }

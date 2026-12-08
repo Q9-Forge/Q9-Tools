@@ -22,16 +22,25 @@
 #include <string.h>
 #include <time.h>
 #include <module.h>
+#ifdef __Q9_XTENSA__
+#define MD_ADDR_DIGITS "08"
+#define MD_ADDR_COLUMN "-8"
+#define MD_ADDR_RULE "--------"
+#else
+#define MD_ADDR_DIGITS "016"
+#define MD_ADDR_COLUMN "-16"
+#define MD_ADDR_RULE "----------------"
+#endif
 
 // Command line options: -u, -a, -e (1 = set) and the type of -t= (-1 = all types).
 struct options {
     int unformatted, language, extended, type;
-#ifdef __Q9_ARM64__
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__)
     int name_count;
     const char *names[16];
 #endif
 };
-#ifndef __Q9_ARM64__
+#if !defined(__Q9_ARM64__) && !defined(__Q9_XTENSA__)
 // Legacy ports copy the module directory into this buffer.
 static struct mod_dir directory_buffer[256];
 #endif
@@ -44,7 +53,7 @@ static struct mod_dir directory_buffer[256];
 //-------------------------------------------------------------------------------------------------
 static const char *type_word(unsigned int type)
 {
-#ifdef __Q9_ARM64__
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__)
     switch (type) {
     case 1: return "Prog";
     case 2: return "Subr";
@@ -87,7 +96,7 @@ static const char *type_word(unsigned int type)
 //-------------------------------------------------------------------------------------------------
 static const char *language_word(unsigned int language)
 {
-#ifdef __Q9_ARM64__
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__)
     switch (language) {
     case 1: return "Obj";
     case 2: return "Bas";
@@ -121,7 +130,7 @@ static const char *language_word(unsigned int language)
 static void usage(void)
 {
     fputs("Usage:   mdir [<opts>] [<mod names>] [<opts>]\015Purpose: list entries of the resident module directory\015", stdout);
-#ifdef __Q9_ARM64__
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__)
     fputs("     -u        unformatted module names, one per line\015     -a        show language instead of type in an extended listing\015     -e        show address, size, owner, permissions and revisions\015     -t=<type> filter entries by module type <type>\015", stdout);
 #else
     fputs("     -u        plain single-column address output\015     -a        show module language in place of type\015     -e        detailed listing with group and check fields\015     -t=<type> filter entries by module type <type>\015", stdout);
@@ -136,7 +145,7 @@ static void usage(void)
 //              struct options *options                 command line options
 // Return:      void                                    no return
 //-------------------------------------------------------------------------------------------------
-#ifdef __Q9_ARM64__
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__)
 static int same_name(const char *a, const char *b)
 {
     while (*a && *b) {
@@ -160,7 +169,7 @@ static int selected(const struct mod_dir *entry, const struct options *options)
 static void print_module(struct mod_dir *entry, struct options *options)
 {
     if (entry->md_mptr == NULL) return;
-#ifdef __Q9_ARM64__
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__)
     char owner[12], reverse[6];
     unsigned int values[2], n, k, used = 0;
     if (!selected(entry, options)) return;
@@ -173,10 +182,10 @@ static void print_module(struct mod_dir *entry, struct options *options)
         if (!k) owner[used++] = '.';
     }
     owner[used] = 0;
-    printf("%016lx %8lu %11s %04x %-4s %04x %5u %4d %s\015",
+    printf("%" MD_ADDR_DIGITS "lx %8lu %11s %04x %-4s %04x %5u %4d %s\015",
            (unsigned long)entry->md_mptr, (unsigned long)entry->md_size, owner,
            entry->md_access, options->language ? language_word(entry->md_language) : type_word(entry->md_type),
-           entry->md_attrrev, entry->md_edition, entry->md_link, entry->md_name);
+           entry->md_attrrev, entry->md_edition, (int)entry->md_link, entry->md_name);
 #else
 
     if (options->unformatted) { printf("$%08lx\015", (unsigned long)entry->md_mptr); return; }
@@ -195,7 +204,7 @@ static void print_module(struct mod_dir *entry, struct options *options)
 // Return:      int                                     0 on success, 1 on error
 //-------------------------------------------------------------------------------------------------
 
-#ifdef __Q9_ARM64__
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__)
 /* OS-9 display: names by default; -e shows header metadata, name last. */
 static int arm64_main(int argc, char **argv)
 {
@@ -235,8 +244,8 @@ static int arm64_main(int argc, char **argv)
         else fputs("Module Directory\015", stdout); /* no fabricated wall clock */
     }
     if (options.extended && !options.unformatted) {
-        printf("%-16s %8s %11s %4s %-4s %4s %5s %4s %s\015", "Addr", "Size", "Owner", "Perm", options.language ? "Lang" : "Type", "Revs", "Ed #", "Lnk", "Module name");
-        printf("%-16s %8s %11s %4s %-4s %4s %5s %4s %s\015", "----------------", "--------", "-----------", "----", "----", "----", "-----", "----", "-----------");
+        printf("%" MD_ADDR_COLUMN "s %8s %11s %4s %-4s %4s %5s %4s %s\015", "Addr", "Size", "Owner", "Perm", options.language ? "Lang" : "Type", "Revs", "Ed #", "Lnk", "Module name");
+        printf("%" MD_ADDR_COLUMN "s %8s %11s %4s %-4s %4s %5s %4s %s\015", MD_ADDR_RULE, "--------", "-----------", "----", "----", "----", "-----", "----", "-----------");
     }
     width += 2; columns = 80 / width;
     if (!columns) columns = 1;
@@ -258,7 +267,7 @@ static int arm64_main(int argc, char **argv)
 
 int main(int argc, char **argv)
 {
-#ifdef __Q9_ARM64__
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__)
     return arm64_main(argc, argv);
 #else
 

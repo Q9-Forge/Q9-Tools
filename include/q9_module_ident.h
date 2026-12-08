@@ -31,6 +31,7 @@ static int q9_ident_parse(q9_ident_reader read, void *ctx, unsigned long extent,
     if (h[0] == 0x87 && h[1] == 0xcd) { compact = 1; m->format = "OS-9 6809 compact"; }
     else if (h[0] == 0x4a && h[1] == 0xfc) m->format = "OS-9 68k big-endian";
     else if (h[0] == 0xfc && h[1] == 0x4a) { le = 1; m->format = "OS-9 x86 little-endian"; }
+    else if (h[0] == 0x54 && h[1] == 0x58) { le = 1; m->format = "Q9 Xtensa little-endian"; }
     else if (h[0] == 0x79 && h[1] == 0xff) { le = 1; m->format = "OS-9 ARM little-endian (ARM32/ARM64 unspecified)"; }
     else if (h[0] == 0xf0 && h[1] == 0x0d) m->format = "OS-9 PowerPC big-endian";
     else return -1;

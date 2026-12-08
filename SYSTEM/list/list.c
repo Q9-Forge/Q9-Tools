@@ -45,7 +45,7 @@ static int list_one(const char *path)
 {
     FILE *input;
     char buffer[512];
-    int count;
+    size_t count;
 
     input = fopen(path, "r");
     if (input == NULL) {

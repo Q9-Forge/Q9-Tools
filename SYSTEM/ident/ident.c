@@ -19,7 +19,7 @@
 
 #include <stdio.h>
 #include <string.h>
-#ifndef __Q9_ARM64__
+#if !defined(__Q9_ARM64__) && !defined(__Q9_XTENSA__)
 #include "../../include/q9_module_ident.h"
 #else
 #include <module.h>
@@ -35,7 +35,7 @@ static void usage(void)
 {
     fputs("Usage:    ident [<opts>] {<file> [<opts>]}\015", stdout);
     fputs("Purpose:  show module header fields and object formats\015", stdout);
-#ifdef __Q9_ARM64__
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__)
     fputs("     -m        inspect resident modules\015", stdout);
     fputs("     -h        print numeric fields in hexadecimal\015", stdout);
     fputs("     -s        quick output only for modules with bad CRCs\015", stdout);
@@ -75,7 +75,7 @@ static const char *type_name(unsigned int type)
     }
 }
 
-#ifdef __Q9_ARM64__
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__)
 //-------------------------------------------------------------------------------------------------
 // Function:    get32
 // Description: Read a 32-bit value in the given byte order.

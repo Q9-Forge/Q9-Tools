@@ -1,0 +1,461 @@
+/* Shared runtime implementation, included by each target translation unit.
+ * The port supplies service/service3/service4 and runtime_state(). */
+int makdir(const char *name, int mode, int permissions, int size)
+{ return service4(Q9A_I_MAKDIR,(uintptr_t)name,(uint32_t)mode,(uint32_t)permissions,(uint32_t)size).value<0?-1:0; }
+int q9_stat_mode(const char *name, u_int32 mode, struct stat *out)
+{
+    memset(out,0,sizeof(*out));
+    struct result opened=service(Q9A_I_OPEN,(uintptr_t)name,mode|Q9A_MODE_DIR);
+    if (opened.value>=0) out->st_mode=S_IFDIR;
+    else opened=service(Q9A_I_OPEN,(uintptr_t)name,mode);
+    if (opened.value<0) return -1;
+    int64_t size=service(Q9A_I_GETSTT,(uint64_t)opened.value,Q9A_SS_SIZE).value;
+    if (size>=0) out->st_size=(u_int32)size;
+    return service(Q9A_I_CLOSE,(uint64_t)opened.value,0).value<0?-1:0;
+}
+int stat(const char *name, struct stat *out) { return q9_stat_mode(name,0,out); }
+char *strcpy(char *out, const char *in)
+{ char *start=out; do { *out=*in; out++; } while (*in++); return start; }
+char *strchr(const char *in, int value)
+{ do { if (*in==(char)value) return (char *)in; } while (*in++); return 0; }
+error_code q9_link_resident(const char *name)
+{
+    int64_t result=service(Q9A_LINK,(uintptr_t)name,Q9A_LINK_KEEP).value;
+    return result<0?(error_code)-result:0;
+}
+error_code q9_unload_resident(const char *name)
+{
+    int64_t result=service(Q9A_UNLOAD,(uintptr_t)name,0).value;
+    return result<0?(error_code)-result:0;
+}
+error_code q9_load_resident(const char *name, u_int32 mode)
+{
+    int64_t result=service(Q9A_LOAD,(uintptr_t)name,mode|Q9A_LOAD_KEEP).value;
+    return result<0?(error_code)-result:0;
+}
+error_code _os_gs_popt(u_int32 path, scf_path_opts *options)
+{
+    int64_t n = service4(Q9A_I_GETSTT, path, Q9A_SS_PATHOPT, (uintptr_t)options, sizeof(*options)).value;
+    return n < 0 ? (error_code)-n : 0;
+}
+error_code _os_ss_popt(u_int32 path, const scf_path_opts *options)
+{
+    int64_t n = service4(Q9A_I_SETSTT, path, Q9A_SS_PATHOPT, (uintptr_t)options, sizeof(*options)).value;
+    return n < 0 ? (error_code)-n : 0;
+}
+error_code q9_get_directories(struct q9_directory_paths *paths)
+{
+    _Static_assert(sizeof(*paths)==sizeof(struct q9a_directories),"directory snapshot ABI");
+    int64_t n=service(Q9A_DIRECTORIES,(uintptr_t)paths,0).value;
+    return n<0?(error_code)-n:0;
+}
+error_code _os_chgdir(const char *name,u_int32 mode)
+{
+    int64_t n=service(Q9A_I_CHDIR,(uintptr_t)name,mode).value;
+    return n<0?(error_code)-n:0;
+}
+error_code _os_delete(const char *name, u_int32 mode)
+{
+    int64_t result=service(Q9A_I_DELETE,(uintptr_t)name,mode).value;
+    return result<0?(error_code)-result:0;
+}
+error_code _os_gs_fd(u_int32 path, unsigned char *fd)
+{
+    int64_t result=service4(Q9A_I_GETSTT,path,Q9A_SS_FD,(uintptr_t)fd,256).value;
+    return result<0?(error_code)-result:0;
+}
+int unlinkx(const char *name, int mode)
+{
+    return service(Q9A_I_DELETE, (uintptr_t)name, (uint64_t)(unsigned int)mode).value < 0 ? -1 : 0;
+}
+error_code _os_seek(path_id path,u_int32 offset)
+{
+    int64_t n=service(Q9A_I_SEEK,path,offset).value;
+    return n<0?(error_code)-n:0;
+}
+error_code _os_open(const char *name, u_int32 mode, path_id *path)
+{
+    if (!path) return 225;
+    int64_t n = service(Q9A_I_OPEN, (uintptr_t)name, mode).value;
+    if (n < 0) return (error_code)-n;
+    *path = (path_id)n; return 0;
+}
+error_code _os_read(path_id path, void *buffer, u_int32 *count)
+{
+    if (!count) return 225;
+    int64_t n = service3(Q9A_I_READ, path, (uintptr_t)buffer, *count).value;
+    if (n < 0) { *count = 0; return (error_code)-n; }
+    *count = (u_int32)n; return 0;
+}
+error_code _os_close(path_id path)
+{
+    int64_t n = service(Q9A_I_CLOSE, path, 0).value;
+    return n < 0 ? (error_code)-n : 0;
+}
+error_code _os_gs_fdinf(u_int32 path, u_int32 id, unsigned char *fd)
+{
+    if (!fd) return 225;
+    struct q9a_fd_info info = {.id = id};
+    int64_t n = service4(Q9A_I_GETSTT, path, Q9A_SS_FDINFO, (uintptr_t)&info, sizeof(info)).value;
+    if (n < 0) return (error_code)-n;
+    memcpy(fd, info.fd, sizeof(info.fd)); return 0;
+}
+#define file_error (runtime_state()->errors)
+#define file_eof (runtime_state()->eof)
+static int descriptor(FILE *file) { uintptr_t f = (uintptr_t)file; return f >= 1 && f <= 32 ? (int)f - 1 : -1; }
+size_t strlen(const char *s) { size_t n = 0; while (s[n]) n++; return n; }
+int strcmp(const char *a, const char *b)
+{ while (*a && *a == *b) { a++; b++; } return (unsigned char)*a - (unsigned char)*b; }
+int strncmp(const char *a, const char *b, size_t n)
+{ while (n && *a && *a == *b) { a++; b++; n--; } return n ? (unsigned char)*a - (unsigned char)*b : 0; }
+void *memcpy(void *d, const void *s, size_t n)
+{ unsigned char *p=d; const unsigned char *q=s; while (n--) *p++=*q++; return d; }
+void *memset(void *d, int c, size_t n)
+{ unsigned char *p=d; while (n--) *p++=(unsigned char)c; return d; }
+
+struct output { char data[128]; size_t used; int count, error; FILE *file; char *destination; };
+static void flush(struct output *out)
+{
+    size_t sent=0;
+    while(sent<out->used) {
+        int64_t n=service3(Q9A_I_WRITE,descriptor(out->file),(uintptr_t)(out->data+sent),out->used-sent).value;
+        if(n<=0 || (uint64_t)n>out->used-sent){out->error=1;break;}
+        sent+=(size_t)n;
+    }
+    out->used = 0;
+}
+static void byte(struct output *out, char c)
+{
+    if (out->destination) { *out->destination++=c; return; }
+    if (out->used == sizeof(out->data)) flush(out);
+    out->data[out->used++] = c;
+}
+static void emit(struct output *out, char c)
+{
+    byte(out, c); if (c == '\r' && !out->destination) byte(out, '\n'); out->count++;
+}
+static int format_output(FILE *file, char *destination, const char *format, va_list args)
+{
+    if (!destination && descriptor(file) < 0) return EOF;
+    struct output out = {.used=0, .count=0, .error=0, .file=file, .destination=destination};
+    while (*format) {
+        if (*format != '%') { emit(&out, *format++); continue; }
+        format++;
+        if (*format == '%') { emit(&out, *format++); continue; }
+        int zero = 0, left = 0, width = 0, wide = 0;
+        while (*format == '-' || *format == '0') {
+            if (*format == '-') left = 1; else zero = 1;
+            format++;
+        }
+        if (left) zero = 0;
+        while (*format >= '0' && *format <= '9') { if (width < 100) width = width*10 + *format-'0'; format++; }
+        if (*format == 'l') { wide = 1; format++; if (*format == 'l') { wide = 2; format++; } }
+        char kind = *format ? *format++ : 0;
+        if (kind == 's') {
+            const char *s = va_arg(args, const char *); if (!s) s = "(null)";
+            int length = (int)strlen(s);
+            if (!left) while (width-- > length) emit(&out, ' ');
+            while (*s) emit(&out, *s++);
+            if (left) while (width-- > length) emit(&out, ' ');
+        } else if (kind == 'c') emit(&out, (char)va_arg(args, int));
+        else if (kind == 'd' || kind == 'i' || kind == 'u' || kind == 'x' || kind == 'X' || kind == 'p') {
+            uint64_t value; int negative = 0;
+            if (kind == 'd' || kind == 'i') {
+                int64_t signed_value = wide == 2 ? va_arg(args, long long) : wide ? va_arg(args, long) : va_arg(args, int);
+                negative = signed_value < 0; value = (uint64_t)signed_value;
+                if (negative) value = 0 - value;
+            } else if (kind == 'p') value = (uintptr_t)va_arg(args, void *);
+            else value = wide == 2 ? va_arg(args, unsigned long long) : wide ? va_arg(args, unsigned long) : va_arg(args, unsigned int);
+            unsigned int base = (kind == 'x' || kind == 'X' || kind == 'p') ? 16 : 10;
+            const char *digits = kind == 'X' ? "0123456789ABCDEF" : "0123456789abcdef";
+            char buffer[32]; unsigned int length = 0;
+            do { buffer[length++] = digits[value % base]; value /= base; } while (value);
+            int total = (int)length + negative;
+            if (zero && negative) emit(&out, '-');
+            if (!left) while (width-- > total) emit(&out, zero ? '0' : ' ');
+            if (!zero && negative) emit(&out, '-');
+            while (length) emit(&out, buffer[--length]);
+            if (left) while (width-- > total) emit(&out, ' ');
+        } else { emit(&out, '%'); if (kind) emit(&out, kind); }
+    }
+    flush(&out); if (out.destination) *out.destination=0;
+    return out.error ? EOF : out.count;
+}
+int vfprintf(FILE *file, const char *format, va_list args)
+{ return format_output(file,NULL,format,args); }
+int fprintf(FILE *f, const char *s, ...)
+{ va_list ap; va_start(ap,s); int n=vfprintf(f,s,ap); va_end(ap); return n; }
+int printf(const char *s, ...)
+{ va_list ap; va_start(ap,s); int n=vfprintf(stdout,s,ap); va_end(ap); return n; }
+int fputs(const char *s, FILE *f)
+{ return fprintf(f,"%s",s); }
+int fputc(int c, FILE *f) { return fprintf(f,"%c",c) < 0 ? EOF : (unsigned char)c; }
+int putchar(int c) { return fputc(c,stdout); }
+FILE *fopen(const char *path, const char *mode)
+{
+    if(!mode || !mode[0] || (mode[1] && (mode[1]!='b' || mode[2])))return NULL;
+    int64_t fd;
+    if(mode[0]=='r')fd=service(Q9A_I_OPEN,(uintptr_t)path,1).value;
+    else if(mode[0]=='w') {
+        fd=service4(Q9A_I_CREATE,(uintptr_t)path,2,Q9A_PERM_DEFAULT,0).value;
+        if(fd==-218) {
+            fd=service(Q9A_I_OPEN,(uintptr_t)path,2).value;
+            if(fd>=0 && service4(Q9A_I_SETSTT,fd,Q9A_SS_SIZE,0,0).value<0) {
+                service(Q9A_I_CLOSE,fd,0); return NULL;
+            }
+        }
+    } else return NULL;
+    if(fd<0)return NULL;
+    if(fd>=32){service(Q9A_I_CLOSE,fd,0);return NULL;}
+    file_error[fd]=file_eof[fd]=runtime_state()->skip_lf[fd]=0;
+    return (FILE *)(uintptr_t)(fd+1);
+}
+int fclose(FILE *file)
+{
+    int fd = descriptor(file);
+    return fd < 0 || service(Q9A_I_CLOSE, (uint64_t)fd, 0).value < 0 ? EOF : 0;
+}
+size_t fread(void *buffer, size_t size, size_t count, FILE *file)
+{
+    int fd = descriptor(file);
+    if (fd < 0 || !size || !count) return 0;
+    if (count > SIZE_MAX / size) { file_error[fd] = 1; return 0; }
+    size_t wanted = size * count, done = 0;
+    while (done < wanted) {
+        size_t chunk = wanted - done > 4096 ? 4096 : wanted - done;
+        int64_t n = service3(Q9A_I_READ, (uint64_t)fd, (uintptr_t)((unsigned char *)buffer + done), chunk).value;
+        if (n < 0) { if (n == -211) file_eof[fd] = 1; else file_error[fd] = 1; break; }
+        if (!n) { file_eof[fd] = 1; break; }
+        done += (size_t)n;
+    }
+    return done / size;
+}
+int fgetc(FILE *file) { unsigned char c; return fread(&c, 1, 1, file) == 1 ? c : EOF; }
+int ferror(FILE *file) { int fd = descriptor(file); return fd < 0 ? 1 : file_error[fd]; }
+int feof(FILE *file) { int fd = descriptor(file); return fd < 0 ? 0 : file_eof[fd]; }
+long ftell(FILE *file)
+{
+    int fd = descriptor(file);
+    return fd < 0 ? -1 : (long)service(Q9A_I_GETSTT, (uint64_t)fd, 5).value;
+}
+int fseek(FILE *file, long offset, int whence)
+{
+    int fd = descriptor(file);
+    if (fd < 0 || (whence != SEEK_SET && whence != SEEK_CUR && whence != SEEK_END)) return -1;
+    int64_t base = whence == SEEK_SET ? 0 : service(Q9A_I_GETSTT, (uint64_t)fd, whence == SEEK_CUR ? 5 : 2).value;
+    if (base < 0 || offset < -base || offset > (int64_t)UINT32_MAX - base ||
+        service(Q9A_I_SEEK, (uint64_t)fd, (uint64_t)(base + offset)).value < 0) { file_error[fd] = 1; return -1; }
+    file_eof[fd] = 0;
+    runtime_state()->skip_lf[fd]=0;
+    return 0;
+}
+char *fgets(char *s, int n, FILE *file)
+{
+    if (n < 2) return NULL;
+    int i = 0;
+    while (i < n - 1) {
+        int c = fgetc(file);
+        int fd=descriptor(file);
+        if (fd>=0 && runtime_state()->skip_lf[fd]) {
+            runtime_state()->skip_lf[fd]=0;
+            if(c=='\n') continue;
+        }
+        if(fd>=0 && c=='\r') runtime_state()->skip_lf[fd]=1;
+        if (c == EOF || (file == stdin && c == 4)) break;
+        s[i++] = (char)c; if (c == '\r' || c == '\n') break;
+    }
+    s[i] = 0; return i ? s : NULL;
+}
+unsigned long strtoul(const char *s, char **end, int base)
+{
+    const char *start=s; unsigned long value=0; int negative=0, digits=0;
+    while (*s==' ' || *s=='\t') s++;
+    if (*s=='-' || *s=='+') negative=*s++=='-';
+    if ((base==0 || base==16) && s[0]=='0' && (s[1]=='x' || s[1]=='X')) { base=16; s+=2; }
+    if (!base) base=*s=='0' ? 8 : 10;
+    while (*s) {
+        int d=*s>='0'&&*s<='9'?*s-'0':*s>='a'&&*s<='f'?*s-'a'+10:*s>='A'&&*s<='F'?*s-'A'+10:99;
+        if (d>=base) break;
+        if (value > (~0UL-(unsigned int)d)/(unsigned int)base) value=~0UL;
+        else value=value*(unsigned int)base+(unsigned int)d;
+        digits++; s++;
+    }
+    if (end) *end=(char *)(digits?s:start);
+    return negative?0-value:value;
+}
+int atoi(const char *s) { return (int)strtoul(s,NULL,10); }
+time_t time(time_t *out)
+{
+    struct q9a_time value;
+    time_t result=service(Q9A_TIME,(uintptr_t)&value,0).value<0 ? -1 : (time_t)value.seconds;
+    if (out) *out=result;
+    return result;
+}
+/* Gregorian inverse adapted from Q9-OS q9m68k_date.c; epoch-based native UTC. */
+struct tm *gmtime(const time_t *t)
+{
+#define result (runtime_state()->calendar)
+    static const unsigned int preceding[]={0,31,59,90,120,151,181,212,243,273,304,334};
+    if (!t || *t<0 || (uint64_t)*t>UINT32_MAX) return NULL;
+    uint32_t days=(uint32_t)((uint64_t)*t/86400), seconds=(uint32_t)((uint64_t)*t%86400);
+    uint32_t l=days+2440588+68569, n=4*l/146097;
+    l=l-(146097*n+3)/4;
+    uint32_t i=4000*(l+1)/1461001;
+    l=l-1461*i/4+31;
+    uint32_t j=80*l/2447, day=l-2447*j/80;
+    l=j/11;
+    uint32_t month=j+2-12*l, year=100*(n-49)+i+l;
+    result=(struct tm){.tm_sec=(int)(seconds%60),.tm_min=(int)(seconds/60%60),
+        .tm_hour=(int)(seconds/3600),.tm_mday=(int)day,.tm_mon=(int)month-1,
+        .tm_year=(int)year-1900,.tm_wday=(int)((days+4)%7),
+        .tm_yday=(int)(preceding[month-1]+day-1+(month>2 && !(year%4) && (year%100 || !(year%400)))),.tm_isdst=0};
+    return &result;
+#undef result
+}
+struct tm *localtime(const time_t *t) { return gmtime(t); } /* UTC until timezone configuration is supported. */
+
+struct q9_gblkmp_info { u_int32 minimum_block, fragments, total_ram, total_free; };
+error_code q9_gblkmp(void *buffer, struct q9_gblkmp_info *info)
+{
+    struct q9a_memory memory;
+    if (service(Q9A_MEMORY,(uintptr_t)&memory,0).value || memory.total>UINT32_MAX || memory.free>UINT32_MAX) return 1;
+    info->minimum_block=16; info->fragments=0; info->total_ram=(u_int32)memory.total; info->total_free=(u_int32)memory.free;
+    for (unsigned int i=0;;i++) {
+        struct q9a_segment segment;
+        if (service(Q9A_MEMMAP,i,(uintptr_t)&segment).value) break;
+        if (segment.address>UINT32_MAX || segment.size>UINT32_MAX) return 1;
+        if (i<128) { ((u_int32 *)buffer)[i*2]=(u_int32)segment.address; ((u_int32 *)buffer)[i*2+1]=(u_int32)segment.size; }
+        info->fragments++;
+    }
+    return 0;
+}
+error_code q9_module_entry(u_int32 index, struct mod_dir *out)
+{
+    struct q9a_module m;
+    if(!out) return 225;
+    if(service(Q9A_MODULE,index,(uintptr_t)&m).value) return 221;
+    memset(out,0,sizeof(*out));
+    out->md_mptr=(void *)(uintptr_t)m.address; out->md_static=m.data_size; out->md_size=m.size;
+    out->md_link=(int32_t)m.links; out->md_type=(u_int16)m.type; out->md_language=m.language;
+    out->md_owner=m.owner; out->md_access=m.access; out->md_attrrev=m.attrrev; out->md_edition=m.edition;
+    memcpy(out->md_name,m.name,sizeof(out->md_name)); return 0;
+}
+error_code _os_get_moddir(struct mod_dir *out, u_int32 *size)
+{
+    unsigned int count=0, capacity=*size/sizeof(*out);
+    struct mod_dir entry;
+    while(!q9_module_entry(count,&entry)) {
+        if(count==capacity) return 1;
+        out[count++]=entry;
+    }
+    *size=count*sizeof(*out); return 0;
+}
+error_code _os_get_prtbl(void *buffer, u_int32 *size)
+{
+    if (*size<4) return 1;
+    unsigned int count=0, capacity=(*size-4)/4; u_int32 *ids=buffer;
+    for (;;) {
+        struct q9a_process p;
+        if (service(Q9A_PROCESS,count,(uintptr_t)&p).value) break;
+        if (count==capacity) return 1;
+        ids[++count]=p.pid;
+    }
+    ids[0]=count; *size=(count+1)*4; return 0;
+}
+error_code _os_gprdsc(process_id id, struct q9_arm64_process *out, u_int32 *size)
+{
+    if (*size<sizeof(*out)) return 1;
+    for (unsigned int i=0;;i++) {
+        struct q9a_process p;
+        if (service(Q9A_PROCESS,i,(uintptr_t)&p).value) return 1;
+        if (p.pid!=id) continue;
+        memset(out,0,sizeof(*out)); out->p_id=p.pid; out->p_pid=p.parent; out->p_state=p.state;
+        out->p_datasz=p.memory; out->p_pmodul=p.module_address; out->p_fcalls=p.calls-p.io_calls;
+        out->p_icalls=p.io_calls; out->p_uticks=p.user_ticks; out->p_sticks=p.system_ticks; out->p_preemptions=p.preemptions;
+        out->p_status=p.status; out->p_age_ticks=p.age_ticks; out->p_last=p.last_service;
+        out->p_owner=p.owner; out->p_prior=p.priority; out->p_age=p.queue_age;
+        out->p_rbytes=p.read_bytes; out->p_wbytes=p.written_bytes;
+        memcpy(out->p_name,p.name,sizeof(out->p_name)); *size=sizeof(*out); return 0;
+    }
+}
+error_code _os_sleep(u_int32 *ticks)
+{
+    if (!ticks) return 225;
+    if (service(Q9A_SLEEP,*ticks,0).value) return 1;
+    *ticks=0; return 0;
+}
+
+error_code _os9_sleep(u_int32 *ticks)
+{
+    return _os_sleep(ticks);
+}
+
+int memcmp(const void *a, const void *b, size_t n)
+{
+    const unsigned char *p = a, *q = b;
+    while (n--) { if (*p != *q) return (int)*p - *q; p++; q++; }
+    return 0;
+}
+long strtol(const char *s, char **end, int base)
+{
+    const char *start = s; int negative = 0;
+    while (*s == ' ' || *s == '\t') s++;
+    if (*s == '-' || *s == '+') negative = *s++ == '-';
+    char *tail; unsigned long value = strtoul(s, &tail, base);
+    if (end) *end = tail == s ? (char *)start : tail;
+    unsigned long maximum = (~0UL >> 1);
+    if (value > maximum) return negative ? -((long)maximum) - 1 : (long)maximum;
+    return negative ? -(long)value : (long)value;
+}
+error_code q9_module_open(const char *name, uint64_t *index, uint64_t *size)
+{
+    for (uint64_t i = 0;; i++) {
+        struct q9a_module module;
+        if (service(Q9A_MODULE, i, (uintptr_t)&module).value) return 1;
+        const char *a = name, *b = module.name;
+        /* Directory names are ASCII and matched without regard to case. */
+        for (;;) {
+            int x = *a++, y = *b++;
+            if (x >= 'A' && x <= 'Z') x += 'a' - 'A';
+            if (y >= 'A' && y <= 'Z') y += 'a' - 'A';
+            if (x != y) break;
+            if (!x) { *index = i; *size = module.size; return 0; }
+        }
+    }
+}
+error_code q9_module_read(uint64_t index, uint64_t offset, void *buffer, uint64_t size)
+{
+    struct q9a_module_read request = {index, offset, size, (uintptr_t)buffer};
+    return service(Q9A_MODULE_READ, (uintptr_t)&request, 0).value ? 1 : 0;
+}
+
+size_t fwrite(const void *buffer,size_t size,size_t count,FILE *file)
+{
+    int fd=descriptor(file);if(fd<0 || !size || !count)return 0;
+    if(count>SIZE_MAX/size){file_error[fd]=1;return 0;}
+    size_t done=0,total=size*count;
+    while(done<total) {
+        int64_t n=service3(Q9A_I_WRITE,fd,(uintptr_t)((const unsigned char *)buffer+done),total-done).value;
+        if(n<=0){file_error[fd]=1;break;}done+=(size_t)n;
+    }
+    return done/size;
+}
+void *malloc(size_t size)
+{
+    if(size>UINT32_MAX-16)return NULL;
+    struct result r=service(Q9A_SRQMEM,size+16,0);
+    if(r.value<0)return NULL;
+    uint64_t *p=(void *)(uintptr_t)r.value; *p=r.extra;
+    return (unsigned char *)p+16;
+}
+void free(void *ptr)
+{
+    if(!ptr)return;
+    uint64_t *p=(void *)((unsigned char *)ptr-16);
+    (void)service(Q9A_SRTMEM,(uintptr_t)p,*p);
+}
+char *strrchr(const char *s,int value)
+{ const char *last=NULL; do { if(*s==(char)value)last=s; }while(*s++); return (char *)last; }
+long atol(const char *s) { return strtol(s,NULL,10); }
+int sprintf(char *out,const char *format,...)
+{ va_list ap;va_start(ap,format);int n=format_output(NULL,out,format,ap);va_end(ap);return n; }

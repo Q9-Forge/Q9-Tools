@@ -40,3 +40,10 @@ The Q9 ARM64 development kernel builds `mfree`, `mdir`, `procs`, `echo` and
 `sleep`, file/directory tools (including `makdir`), and module-management
 commands directly from this repository. See [ports/arm64](ports/arm64/README.md)
 for the runtime adapters, build invocation and current limits.
+
+## ESP32 port
+
+The original ESP32 target builds canonical SYSTEM commands through
+[ports/esp32](ports/esp32/README.md), using the existing Q9 parameter-block
+services and shared freestanding runtime. See the companion Q9-OS
+`kernel/kernel_esp32/README.md` for building and running the image.
