@@ -10,5 +10,9 @@ void free(void *);
 void *calloc(size_t,size_t);
 void *realloc(void *,size_t);
 void qsort(void *,size_t,size_t,int (*)(const void *,const void *));
+#ifdef _Q9
+void exit(int);
+#else
 void exit(int) __attribute__((noreturn));
+#endif
 #endif
