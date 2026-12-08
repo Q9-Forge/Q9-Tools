@@ -206,7 +206,9 @@ static int identify_file(const char *path, const struct ident_options *options)
     FILE *file = fopen(path, "rb");
     int64_t extent;
     int status = 0;
-    struct ident_file_source source = {file, 0};
+    struct ident_file_source source;
+    source.file = file;
+    source.base = 0;
     if (!file) { fprintf(stderr, "ident: unable to open '%s'\015", path); return 1; }
     status = identify_other(file, path, options->quick);
     if (status >= 0) { if (fclose(file)) status = 1; return status; }

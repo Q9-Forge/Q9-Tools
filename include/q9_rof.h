@@ -9,6 +9,8 @@ struct q9_rof_header {
     unsigned int type;
     unsigned int edition;
     unsigned long code, data, bss, stack, remote_data, debug;
+    unsigned long globals, externals, locals;
+    long globals_at, externals_at, locals_at;
     int little;
 };
 
@@ -70,7 +72,10 @@ static int q9_rof_name(FILE *file, long end, char *name, unsigned int size)
         c = fgetc(file);
         if (c == EOF) return 1;
         if (!c) { if (size) name[n] = 0; return 0; }
-        if (n + 1 < size) name[n++] = (char)c;
+        if (size) {
+            if (n + 1 >= size) return 1;
+            name[n++] = (char)c;
+        }
     }
     return 1;
 }
@@ -95,6 +100,8 @@ static int q9_rof_member(FILE *file, long end, struct q9_rof_header *header,
     if (header->series == 0xe9 && header->little && q9_rof_skip(file, 4, end)) return 1;
     if (q9_rof_name(file, end, name, name_size) ||
         q9_rof_count(file, width, header->little, end, &count)) return 1;
+    header->globals = count;
+    header->globals_at = ftell(file);
     if (count > (unsigned long)(end - ftell(file)) / 7) return 1;
     for (i = 0; i < count; ++i)
         if (q9_rof_name(file, end, 0, 0) || q9_rof_skip(file, 6, end)) return 1;
@@ -102,6 +109,8 @@ static int q9_rof_member(FILE *file, long end, struct q9_rof_header *header,
     if (header->series != 249 &&
         (q9_rof_skip(file, header->remote_data, end) || q9_rof_skip(file, header->debug, end))) return 1;
     if (q9_rof_count(file, width, header->little, end, &count)) return 1;
+    header->externals = count;
+    header->externals_at = ftell(file);
     if (count > (unsigned long)(end - ftell(file)) / (1 + width)) return 1;
     for (i = 0; i < count; ++i) {
         if (q9_rof_name(file, end, 0, 0) ||
@@ -109,6 +118,8 @@ static int q9_rof_member(FILE *file, long end, struct q9_rof_header *header,
         if (refs > (unsigned long)(end - ftell(file)) / 6 || q9_rof_skip(file, refs * 6, end)) return 1;
     }
     if (q9_rof_count(file, width, header->little, end, &count)) return 1;
+    header->locals = count;
+    header->locals_at = ftell(file);
     if (count > (unsigned long)(end - ftell(file)) / 6 || q9_rof_skip(file, count * 6, end)) return 1;
     if (header->series == 999) {
         if (q9_rof_count(file, 4, 0, end, &count) || count != 0) return 1;
