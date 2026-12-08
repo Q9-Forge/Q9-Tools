@@ -42,21 +42,56 @@ all:
 clean:
 
 [AQQ]
-SUBDIRS = xiz
+SUBDIRS = xiz rdump
 all:
 clean:
 
 [LQQ]
-SUBDIRS = xiz
+SUBDIRS = xiz rdump
 all:
 clean:
 
 [WQQ]
-SUBDIRS = xiz
+SUBDIRS = xiz rdump
 all:
 clean:
 
 [QQQ]
-SUBDIRS = xiz
+SUBDIRS = xiz rdump
+all:
+clean:
+
+[AQP]
+SUBDIRS = rdump
+all:
+clean:
+
+[LQP]
+SUBDIRS = rdump
+all:
+clean:
+
+[WQP]
+SUBDIRS = rdump
+all:
+clean:
+
+[AQM]
+SUBDIRS = rdump
+all:
+clean:
+
+[LQM]
+SUBDIRS = rdump
+all:
+clean:
+
+[RQM]
+SUBDIRS = rdump
+all:
+clean:
+
+[MQM]
+SUBDIRS = rdump
 all:
 clean:

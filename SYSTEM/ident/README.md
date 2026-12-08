@@ -10,12 +10,17 @@ type/language, access, execution offset, data size and stack size.
 
 ## Format recognition
 
-`ident` also recognizes ELF, ROF object files and the library sync word
+`ident` recognizes ELF32 and ELF64 headers on all three targets, showing byte order,
+file type, machine number and known processor names. Invalid identification bytes and
+truncated headers are rejected. ELF recognition identifies a file header; it does not
+validate the complete file or establish that a target can execute it.
+
+The file reader also recognizes ROF object files and the library sync word
 `2D00D5BC`. For libraries only the format is identified so far; index,
 version, library name and module count are not decoded yet. A file with
-several embedded ROF sync words is marked as a possible concatenated ROF
-library. This is explicitly a hint, not a reliable archive check, because a
-sync word can also occur in data.
+several consecutive supported ROF members is listed as a concatenated ROF
+library. Member boundaries are determined from the ROF tables and section sizes;
+unsupported variants and truncated members are rejected.
 
 Compact 8-bit modules have their own 9-byte header with sync word `$87CD`;
 `ident` recognizes it and checks its header check byte. The Q9/68k and Q9/x86

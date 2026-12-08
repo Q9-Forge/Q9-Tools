@@ -1,5 +1,24 @@
 # Q9/x86 port status
 
+## SYSTEM checkpoint 2026-12-08
+
+With the current `qclib-native-candidate.r`, `sh tools/build_x86_objects.sh --only SYSTEM/`
+builds 49 of 52 sources and produces 40 private diagnostic links. `SYSTEM/echo` and
+`SYSTEM/procs` compile
+and links in this profile. These are not loadable Q9 modules: x86 startup, data addressing,
+loader integration and target service validation remain outstanding.
+
+`debug` and `tmode` need target interfaces, and `pwd` needs its target interface.
+`free` now compiles with integer arithmetic but its fallback requires `_os9_gs_free`,
+whose x86 status service remains unverified. Nine additional sources compile but
+have unresolved runtime symbols; see `out/x86-objects/link-summary-partial.tsv` for the
+current details. The common sources and 68k/ARM64 build paths remain in use.
+
+`procs.c` also compiles to a 68k object with QCC (`--no-optimizer`). ARM64
+still needs its target SDK headers for a comparable build. On x86 the I/O manager
+retains directory handles, while no pathname query was found in the documented
+service interface; `pwd` needs a verified way to reconstruct or obtain the path.
+
 Checkpoint: 2026-11-18. The task covers Q9-Tools and the compiler/runtime
 needed by them. Kernel sources are used only as ABI evidence.
 

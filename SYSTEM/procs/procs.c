@@ -40,7 +40,7 @@
 #if defined(__Q9_ARM64__)
 typedef struct q9_arm64_process q9_process_info;
 #elif defined(__Q9_X86__)
-typedef struct q9_x86_process q9_process_info;
+typedef struct q9_os9000_process q9_process_info;
 #endif
 
 struct options {
