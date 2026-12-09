@@ -27,9 +27,11 @@
 #include <module.h>
 #if defined(__Q9_XTENSA__) || defined(__Q9_X86__)
 #define MD_ADDR_COLUMN "-8"
+#define MD_ADDR_GAP "         "
 #define MD_ADDR_RULE "--------"
 #else
 #define MD_ADDR_COLUMN "-16"
+#define MD_ADDR_GAP " "
 #define MD_ADDR_RULE "----------------"
 #endif
 #if !defined(__Q9_ARM64__) && !defined(__Q9_XTENSA__) && !defined(__Q9_X86__)
@@ -197,9 +199,9 @@ static void print_module(struct mod_dir *entry, struct options *options)
     }
     owner[used] = 0;
 #if defined(__Q9_XTENSA__) || defined(__Q9_X86__)
-    printf("%08lx         %8lu %11s %04x %-4s %04x %5u %4ld %s\015",
+    printf("%08lx" MD_ADDR_GAP "%8lu %11s %04x %-4s %04x %5u %4ld %s\015",
 #else
-    printf("%016lx %8lu %11s %04x %-4s %04x %5u %4ld %s\015",
+    printf("%016lx" MD_ADDR_GAP "%8lu %11s %04x %-4s %04x %5u %4ld %s\015",
 #endif
            (unsigned long)entry->md_mptr, (unsigned long)entry->md_size, owner,
            entry->md_access, options->language ? language_word(entry->md_language) : type_word(entry->md_type),
@@ -425,8 +427,8 @@ static int arm64_main(int argc, char **argv)
         else fputs("Module Directory\015", stdout); /* no fabricated wall clock */
     }
     if (options.extended && !options.unformatted) {
-        printf("%" MD_ADDR_COLUMN "s %8s %11s %4s %-4s %4s %5s %4s %s\015", "Addr", "Size", "Owner", "Perm", options.language ? "Lang" : "Type", "Revs", "Ed #", "Lnk", "Module name");
-        printf("%s %8s %11s %4s %-4s %4s %5s %4s %s\015", MD_ADDR_RULE, "--------", "-----------", "----", "----", "----", "-----", "----", "-----------");
+        printf("%" MD_ADDR_COLUMN "s" MD_ADDR_GAP " %8s %11s %4s %-4s %4s %5s %4s %s\015", "Addr", "Size", "Owner", "Perm", options.language ? "Lang" : "Type", "Revs", "Ed #", "Lnk", "Module name");
+        printf("%s" MD_ADDR_GAP " %8s %11s %4s %-4s %4s %5s %4s %s\015", MD_ADDR_RULE, "--------", "-----------", "----", "----", "----", "-----", "----", "-----------");
     }
     width += 2; columns = 80 / width;
     if (!columns) columns = 1;
