@@ -379,7 +379,7 @@ error_code _os_get_prtbl(void *buffer, u_int32 *size)
     }
     ids[0]=count; *size=(count+1)*4; return 0;
 }
-error_code _os_gprdsc(process_id id, struct q9_arm64_process *out, u_int32 *size)
+error_code _os_gprdsc(process_id id, struct q9_process_snapshot *out, u_int32 *size)
 {
     if (*size<sizeof(*out)) return 1;
     for (unsigned int i=0;;i++) {

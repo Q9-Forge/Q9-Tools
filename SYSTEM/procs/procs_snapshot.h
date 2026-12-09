@@ -70,7 +70,7 @@ static const char *procs_last(uint64_t service)
     default: return "Unknown";
     }
 }
-static void procs_regular(const struct q9_arm64_process *p)
+static void procs_regular(const struct q9_process_snapshot *p)
 {
     char memory[32], cpu[48], age[48], owner[16];
     char *end=procs_digits(owner,p->p_owner>>16,1); *end++='.';
@@ -81,7 +81,7 @@ static void procs_regular(const struct q9_arm64_process *p)
            owner, p->p_prior, memory, p->p_state == Q9A_ZOMBIE ? p->p_status : 0,
            procs_state(p->p_state), cpu, age, p->p_name);
 }
-static void procs_alternate(const struct q9_arm64_process *p)
+static void procs_alternate(const struct q9_process_snapshot *p)
 {
     char read_bytes[24],written_bytes[24];
     if(p->p_rbytes==UINT64_MAX) strcpy(read_bytes,"-"); else procs_digits(read_bytes,p->p_rbytes,1);
@@ -119,7 +119,7 @@ int main(int argc, char **argv)
     if (_os_get_prtbl(table, &size) || size < 4 || table[0] > 16 || table[0] > (size - 4) / 4) {
         fputs("can't get process table\015", stderr); return 1;
     }
-    struct q9_arm64_process snapshots[16]; unsigned int count = 0;
+    struct q9_process_snapshot snapshots[16]; unsigned int count = 0;
     for (unsigned int i = 1; i <= table[0]; i++) {
         int selected = !options.pid_count;
         for (int j = 0; j < options.pid_count; j++) if (options.pids[j] == table[i]) selected = 1;
@@ -141,7 +141,7 @@ int main(int argc, char **argv)
     if (options.extended) {
         fputs("\015Extended process accounting:\015", stdout);
         for (unsigned int i = 0; i < count; i++) {
-            struct q9_arm64_process *p = &snapshots[i];
+            struct q9_process_snapshot *p = &snapshots[i];
             char preemptions[24];
             if(p->p_preemptions==UINT64_MAX) strcpy(preemptions,"-"); else procs_digits(preemptions,p->p_preemptions,1);
             printf("Id %u User ticks %lu System ticks %lu Preemptions %s\015", p->p_id,

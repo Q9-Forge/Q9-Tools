@@ -52,10 +52,10 @@ Der Aufruftext (`-?`) folgt dem Stil der Q9-Werkzeuge.
 
 Bau: `qmake -P AQQ all` in diesem Verzeichnis.
 
-## ARM64
+## Gemeinsame Laufzeit
 
-Der ARM64-Adapter (`procs_arm64.h`) zeigt dieselben Tabellen, soweit der
-ARM64-Kernel die Daten liefert:
+ARM64, Xtensa und x86 verwenden dieselbe Prozess-Snapshot-Implementierung.
+Vom Kernel nicht gelieferte Werte werden als nicht verfügbar angezeigt:
 
 - `procs`: Id, PId, Grp.Usr, Prior, MemSiz, Sig, S, CPU Time, Age, Module & I/O.
 - `procs -a`: Id, PId, Aging, `F$calls`, `I$calls`, Last, Read, Written, Module & I/O.
