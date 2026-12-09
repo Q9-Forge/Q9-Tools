@@ -1,0 +1,119 @@
+*--------------------------------------------------------------------------------------------------
+* File:        procs_cpymem.a
+*
+* Description: C callable wrappers for procs: _procs_cpymem for Q$CpyMem (copy external
+*              memory), _procs_devname for IQ$SGetSt (device name of a system path) and
+*              _procs_owner for Q$ID (group and user of the caller).
+* Owner:       afoe / cla
+* Version:     0.20
+*
+* This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
+*
+* Edition History
+*---------+-----+--------------------------------------------------------------------------+------
+* Date    | Ver.| Description                                                              | By
+*---------+-----+--------------------------------------------------------------------------+------
+* 26-12-06| 0.10| Initial version (same wrapper as qid_cpymem.a)                           | cla
+* 26-12-06| 0.20| _procs_devname (IQ$SGetSt) and _procs_owner (Q$ID)                       | cla
+*---------+-----+--------------------------------------------------------------------------+------
+
+* The C library has no binding for Q$CpyMem ($1B; module.h/modes.h declare none): its
+* register use, a0/a1 as source/destination pointers, fits none of the _os_xxx() shapes.
+*
+* Q$CpyMem (Q9_SVC_CPYMEM):
+*   in:  d0.w = process ID of the owner of the memory
+*        d1.l = number of bytes to copy
+*        a0   = address of the memory in the owner process
+*        a1   = destination buffer of the caller
+*   out: carry set on error, d1.w = error code
+*
+* 68K C calling convention: 1st integral argument in d0, 2nd in d1, further
+* arguments pushed right to left on the stack. Only d0/d1 (and a7) may be changed by a
+* called function; all other registers belong to the compiler, so a0/a1 are saved and
+* restored here.
+*
+* No xdef is needed: a label with a trailing colon inside a psect is global.
+
+Q9_SVC_CPYMEM	equ	$001B		service code of Q$CpyMem
+Q9_SVC_ID	equ	$000C		service code of Q$ID
+Q9_IO_SGETST	equ	$0092		service code of IQ$SGetSt
+Q9_SS_DEVNM	equ	$000E		status code QSS_DevNam: name of the device of a path
+
+	psect procs_cpymem,0,0,0,0,0
+
+*--------------------------------------------------------------------------------------------------
+* Function:    _procs_cpymem
+* Description: Copy memory of another process into a buffer of the caller with Q$CpyMem.
+*              C prototype: error_code _procs_cpymem(u_int16 owner_pid, u_int32 count,
+*                                                  void *src, void *dst)
+* Parameter:   u_int16 owner_pid (d0.w)                process ID of the memory owner
+*              u_int32 count (d1.l)                    number of bytes to copy
+*              void *src (stack)                       address in the owner's memory
+*              void *dst (stack)                       destination buffer of the caller
+* Return:      error_code (d0)                         0 on success, else Q9 error code
+*--------------------------------------------------------------------------------------------------
+_procs_cpymem:
+	movem.l	a0-a1,-(sp)		save caller's a0/a1
+	move.l	12(sp),a0		src (3rd C argument)
+	move.l	16(sp),a1		dst (4th C argument)
+* d0.w = owner_pid, d1.l = count are already in place, untouched since entry
+	trap	#0
+	dc.w	Q9_SVC_CPYMEM
+	bcc.s	_procs_cpymem_ok
+	move.w	d1,d0			carry set: d1.w holds the Q9 error code
+	ext.l	d0
+	bra.s	_procs_cpymem_done
+_procs_cpymem_ok:
+	moveq.l	#0,d0			success -> error_code 0
+_procs_cpymem_done:
+	movem.l	(sp)+,a0-a1		restore caller's a0/a1
+	rts
+
+*--------------------------------------------------------------------------------------------------
+* Function:    _procs_devname
+* Description: Read the name of the device of a system path with IQ$SGetSt (status QSS_DevNam).
+*              The system path numbers come from the path table of a process descriptor, so
+*              the paths of other processes can be named. The library has no binding for it.
+*              C prototype: error_code _procs_devname(u_int16 system_path, char *name)
+*              IQ$SGetSt in:  d0.w = system path number, d1.w = status code, a0 = buffer
+*                        out: carry set on error, d1.w = error code
+* Parameter:   u_int16 system_path (d0.w)              system path number
+*              char *name (d1)                         buffer for the name (at least 32 bytes)
+* Return:      error_code (d0)                         0 on success, else Q9 error code
+*--------------------------------------------------------------------------------------------------
+_procs_devname:
+	move.l	a0,-(sp)		save caller's a0
+	movea.l	d1,a0			name buffer (2nd C argument)
+	move.l	#Q9_SS_DEVNM,d1		status code
+	trap	#0
+	dc.w	Q9_IO_SGETST
+	bcc.s	_procs_devname_ok
+	move.w	d1,d0			carry set: d1.w holds the Q9 error code
+	ext.l	d0
+	bra.s	_procs_devname_done
+_procs_devname_ok:
+	moveq.l	#0,d0			success -> error_code 0
+_procs_devname_done:
+	movea.l	(sp)+,a0		restore caller's a0
+	rts
+
+*--------------------------------------------------------------------------------------------------
+* Function:    _procs_owner
+* Description: Return group and user number of the calling process with Q$ID.
+*              C prototype: u_int32 _procs_owner(void)
+*              Q$ID out: d0.w = process ID, d1.l = group (high word) and user (low word);
+*              d2/d3 may be changed as well and are saved here.
+* Parameter:   void                                    no parameter
+* Return:      u_int32 (d0)                            group and user, $FFFFFFFF on error
+*--------------------------------------------------------------------------------------------------
+_procs_owner:
+	movem.l	d2-d3,-(sp)		save caller's d2/d3
+	trap	#0
+	dc.w	Q9_SVC_ID
+	bcc.s	_procs_owner_ok
+	moveq.l	#-1,d1			error: no owner (matches no process)
+_procs_owner_ok:
+	move.l	d1,d0			group and user
+	movem.l	(sp)+,d2-d3		restore caller's d2/d3
+	rts
+	ends

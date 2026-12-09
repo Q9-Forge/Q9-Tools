@@ -119,6 +119,7 @@ static void print_name_and_date(const unsigned char *s0)
 //              unsigned long lsn_size                  bytes per sector
 // Return:      double                                  megabytes
 //-------------------------------------------------------------------------------------------------
+#ifndef __Q9_X86__
 static double megabytes(unsigned long sectors, unsigned long lsn_size)
 {
     double mb = (double)sectors * (double)lsn_size / MB;
@@ -126,6 +127,31 @@ static double megabytes(unsigned long sectors, unsigned long lsn_size)
 
     return (double)cut / HUNDREDTHS;
 }
+#else
+/* RBF has a 24-bit sector count and a 16-bit sector size. Split the
+ * product at 1024 so intermediate values fit in an x86 unsigned long. */
+static void megabytes_parts(unsigned long sectors, unsigned long lsn_size,
+                            unsigned long *whole, unsigned long *fraction)
+{
+    unsigned long low = (sectors % 1024UL) * lsn_size;
+    unsigned long high = (sectors / 1024UL) * lsn_size + low / 1024UL;
+    unsigned long remainder = (high % 1024UL) * 1024UL + low % 1024UL;
+    *whole = high / 1024UL;
+    *fraction = (remainder * 100UL) / 1048576UL;
+}
+
+/* Print the full product without overflowing the 32-bit target type. */
+static void print_bytes(unsigned long sectors, unsigned long lsn_size)
+{
+    unsigned long low = (sectors % 10000UL) * lsn_size;
+    unsigned long high = (sectors / 10000UL) * lsn_size + low / 10000UL;
+    low %= 10000UL;
+    if (high != 0)
+        printf("%lu%04lu", high, low);
+    else
+        printf("%lu", low);
+}
+#endif
 
 //-------------------------------------------------------------------------------------------------
 // Function:    raw_name
@@ -210,7 +236,11 @@ static error_code free_from_map(path_id path, u_int32 buffer_size)
     unsigned long free_sectors, largest_sectors;
     unsigned char *buffer;
     u_int32 count = SECTOR0_READ;
+#ifdef __Q9_X86__
+    unsigned long free_mb, free_frac, total_mb, total_frac, largest_mb, largest_frac;
+#else
     double free_mb, total_mb, largest_mb;
+#endif
     error_code err;
 
     err = _os_read(path, s0, &count);
@@ -235,16 +265,33 @@ static error_code free_from_map(path_id path, u_int32 buffer_size)
 
     free_sectors = free_clusters * cluster_size;
     largest_sectors = largest * cluster_size;
+#ifdef __Q9_X86__
+    megabytes_parts(total, lsn_size, &total_mb, &total_frac);
+    megabytes_parts(free_sectors, lsn_size, &free_mb, &free_frac);
+    megabytes_parts(largest_sectors, lsn_size, &largest_mb, &largest_frac);
+#else
     total_mb = megabytes(total, lsn_size);
     free_mb = megabytes(free_sectors, lsn_size);
     largest_mb = megabytes(largest_sectors, lsn_size);
+#endif
     print_name_and_date(s0);
     printf("Capacity: %lu sectors (%lu-byte sectors, %lu-sector clusters)\015", total, lsn_size,
            cluster_size);
     printf("%lu free sectors, largest block %lu sectors\015", free_sectors, largest_sectors);
+#ifdef __Q9_X86__
+    print_bytes(free_sectors, lsn_size);
+    fputs(" of ", stdout);
+    print_bytes(total, lsn_size);
+    printf(" bytes (%lu.%02lu of %lu.%02lu Mb) free on media (%lu%%)\015",
+           free_mb, free_frac, total_mb, total_frac,
+           (free_sectors * 100UL) / total);
+    print_bytes(largest_sectors, lsn_size);
+    printf(" bytes (%lu.%02lu Mb) in largest free block\015", largest_mb, largest_frac);
+#else
     printf("%lu of %lu bytes (%.2f of %.2f Mb) free on media (%d%%)\015", free_sectors * lsn_size,
            total * lsn_size, free_mb, total_mb, (int)((double)free_sectors * PERCENT / (double)total));
     printf("%lu bytes (%.2f Mb) in largest free block\015", largest_sectors * lsn_size, largest_mb);
+#endif
     return 0;
 }
 

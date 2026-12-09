@@ -1,0 +1,29 @@
+NAME
+     ps - report a snapshot of the current processes
+
+SYNOPSIS
+     ps [-aAefl] [-p pid,...] [-t tty,...] [-u user,...] [--no-headers]
+     ps [aux]
+
+DESCRIPTION
+     Report a snapshot of the current processes. Default: processes of the
+     caller on the same terminal. SZ and MEM are the memory of the process
+     in KiB; C is always 0, CMD is the name of the primary module (Q9 keeps
+     no arguments in the process descriptor). --no-headers omits the header
+     line.
+
+OPTIONS
+     -A, -e     select all processes
+     -a         select all processes with a terminal
+     -f         full format (UID PID PPID C STIME TTY TIME CMD)
+     -l         long format (S UID PID PPID PRI SZ TTY TIME CMD)
+     -p list    select by process ID
+     -t list    select by terminal
+     -u list    select by user name or group.user
+     a          BSD: all processes with a terminal
+     u          BSD: user oriented format
+     x          BSD: also processes without a terminal
+     -?   print a short description and the options
+
+SEE ALSO
+     Q9-Tools UNIX/ps/README.md

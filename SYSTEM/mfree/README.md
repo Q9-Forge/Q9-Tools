@@ -7,10 +7,9 @@ The summary and extended map use the local `q9_gblkmp.a` wrapper around
 `F$GBlkMp`. The wrapper copies fragment address/size pairs and returns the
 minimum allocation size, fragment count, total RAM, and total free RAM.
 
-## ARM64 OS-9 display
+## ARM64 Q9-System display
 
-Following Microware's [Utilities Reference, mfree,
-pp. 221–222](https://manualzz.com/doc/o/1f59qh/microware-utilities-reference-manual-chapter-1--utilities):
+The ARM64 report uses native Q9-System memory statistics:
 
 - `mfree` prints the current free RAM in K-bytes.
 - `mfree -s` adds minimum allocation size, segment count and startup RAM.

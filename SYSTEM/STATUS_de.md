@@ -4,7 +4,9 @@ English version: [STATUS.md](STATUS.md)
 
 Übersicht: [../STATUS_de.md](../STATUS_de.md)
 
-Stand: 2026-12-03. 68k: gebaut mit Profil `AQQ` gegen die C-Bibliothek aus Q9-QCC `main` (a682602) mit der Korrektur aus Q9-QCC PR #43, geprüft im Emulator Q9-Flux (68030).
+Stand: 2026-12-07. Automatisch geprüft per `tools/tests/run_tool_tests.sh --target all` (68k in `Q9-Flux-68k` gegen `Q9SDK/Q9/68K/CMDS_BY/AQQ`, ARM64 in `flux-q9-arm64 --readonly` gegen `Q9SDK/DIST/ARM64/Pi400`).
+
+Aktualisiert 2026-12-06 für devs, events, ident, mbr, mdir und procs sowie die vier MEDIA-Tools: gebaut gegen Q9-QCC `main` (a66bb22) und, als Prüfung von KNOWN_BUGS 15, gegen Q9-QCC PR #67 (6faadfd); geprüft im Emulator Q9-Flux (68030) gegen die Befehle des Referenzsystems im selben Boot.
 
 ## Legende
 
@@ -19,7 +21,7 @@ Stand: 2026-12-03. 68k: gebaut mit Profil `AQQ` gegen die C-Bibliothek aus Q9-QC
 
 Für Q9/x86 ist noch kein Tool verfügbar: Im SDK fehlen die x86-Header und die x86-C-Bibliothek; bisher gibt es nur Probebauten der Objekte (docs/X86_PORTING_STATUS.md).
 
-ARM64 (🟡): wird im ARM64-Build von Q9-OS mit der Kleinlaufzeit aus ports/arm64 gebaut, hier nicht geprüft.
+ARM64: 34 SYSTEM-Werkzeuge in `Q9SDK/DIST/ARM64/Pi400/DD/CMDS`, live geprüft in `flux-q9-arm64 --readonly` (14 🟢 funktional PASS, 20 🟡 Start `-?` OK).
 
 Die in den Bemerkungen genannten Ursachen 1 bis 6 stehen in [../STATUS_de.md](../STATUS_de.md#ursachen).
 
@@ -28,54 +30,54 @@ Die in den Bemerkungen genannten Ursachen 1 bis 6 stehen in [../STATUS_de.md](..
 | Tool | 68k | x86 | ARM64 | Ursache / Bemerkung |
 |---|:-:|:-:|:-:|---|
 | attr | 🟢 | ✗ | ✗ |  |
-| binex | 🟢 | ✗ | ✗ | S-Records geprüft |
+| binex | 🟢 | ✗ | 🟡 | S-Records auf 68k geprüft; ARM64 `-?` OK |
 | break | 🟡 | ✗ | ✗ | nur Start geprüft (ruft den Systemdebugger) |
-| build | 🟡 | ✗ | ✗ | legt die Datei an, aber mit LF statt CR als Zeilenende (Ursache 5) |
+| build | 🟡 | ✗ | 🟡 | legt die Datei an, aber mit LF statt CR als Zeilenende (Ursache 5); ARM64 `-?` OK |
 | chown | 🟢 | ✗ | ✗ |  |
-| cmp | 🟢 | ✗ | ✗ |  |
-| copy | 🟢 | ✗ | ✗ |  |
-| count | 🟢 | ✗ | ✗ |  |
-| date | 🟢 | ✗ | 🟡 |  |
+| cmp | 🟢 | ✗ | 🟢 |  |
+| copy | 🟢 | ✗ | 🟡 |  |
+| count | 🟢 | ✗ | 🟢 |  |
+| date | 🟢 | ✗ | 🟢 |  |
 | dcheck | 🟡 | ✗ | ✗ | nur lesend, keine Reparatur; arbeitet mit `/dd@`, mit `/dd` Fehler 214 |
 | deiniz | 🟢 | ✗ | ✗ |  |
 | del | 🟢 | ✗ | 🟡 | `-z` mit Namen von der Standardeingabe geprüft |
 | deldir | 🟢 | ✗ | 🟡 | löscht ein leeres Verzeichnis, lehnt ein volles ab (behoben 2026-12-03: nach Entfernen des Verzeichnisattributs als Datei löschen) |
-| devs | 🟡 | ✗ | ✗ | keine Treiber- und Deskriptornamen (Ursache 4) |
-| dir | 🟢 | ✗ | 🟡 | `dir`, `dir -e`; das letzte Zeilenende am Terminal braucht Q9-QCC PR #45 (putchar) |
-| dump | 🟢 | ✗ | 🟡 |  |
-| echo | 🟢 | ✗ | 🟡 | Umleitung und Pipe geprüft (braucht die Korrektur zu Ursache 1) |
-| events | 🔴 | ✗ | ✗ | nicht umgesetzt: „requires the Q9 event-table query service“ |
-| fixmod | 🟢 | ✗ | ✗ | `-u` geprüft |
+| devs | 🟢 | ✗ | ✗ | Geräte-, Treiber- und Dateimanagernamen, statischer Speicher und Benutzungszähler wie die Referenz (Q$CpyMem) |
+| dir | 🟢 | ✗ | 🟢 | `dir`, `dir -e`; das letzte Zeilenende am Terminal braucht Q9-QCC PR #45 (putchar) |
+| dump | 🟢 | ✗ | 🟢 |  |
+| echo | 🟢 | ✗ | 🟢 | Umleitung und Pipe geprüft (braucht die Korrektur zu Ursache 1) |
+| events | 🟢 | ✗ | ✗ | listet die Ereignistabelle wie die Referenz (braucht Q9-QCC PR #47); W-/S-inc erweitert das Tool selbst mit Vorzeichen |
+| fixmod | 🟢 | ✗ | 🟡 | `-u` auf 68k geprüft; ARM64 `-?` OK |
 | free | 🟢 | ✗ | ✗ | liest Sektor 0 und die Belegungstabelle des Rohgeräts; Ausgabe gleich zur Referenz |
-| grep | 🟢 | ✗ | ✗ | in einer Datei ist das Zeilenende LF statt CR (Ursache 5) |
-| help | 🟢 | ✗ | ✗ | gibt eine Hilfedatei aus (braucht die Korrektur zu Ursache 1) |
-| hostname | 🔴 | ✗ | ✗ | baut nicht: `sethostname` fehlt (müsste ins Datenmodul `inetdb` schreiben, oder später nach `/etc`) |
-| ident | 🟢 | ✗ | 🟡 | gibt im Formattext noch einen fremden Systemnamen aus (Namensregel) |
+| grep | 🟢 | ✗ | 🟡 | in einer Datei ist das Zeilenende LF statt CR (Ursache 5); ARM64 `-?` OK |
+| help | 🟢 | ✗ | 🟡 | gibt eine Hilfedatei aus (braucht die Korrektur zu Ursache 1); ARM64 `-?` OK |
+| hostname | 🟡 | ✗ | ✗ | baut auf 68k und startet mit `-?` sauber; Setzen des Hostnamens wartet auf Netzwerk-Konfigurationsspeicher |
+| ident | 🟢 | ✗ | 🟢 | Formattexte ohne fremde Namen; Header + CRC auf 68k & ARM64 geprüft |
 | iniz | 🟢 | ✗ | ✗ |  |
-| link | 🟢 | ✗ | 🟡 |  |
-| list | 🟢 | ✗ | ✗ | auch in eine Umleitung (braucht die Korrektur zu Ursache 1) |
+| link | 🟢 | ✗ | 🟢 |  |
+| list | 🟢 | ✗ | 🟡 | auch in eine Umleitung (braucht die Korrektur zu Ursache 1); ARM64 `-?` OK |
 | load | 🟢 | ✗ | 🟡 |  |
 | makdir | 🟢 | ✗ | 🟡 |  |
-| mbr | 🟡 | ✗ | ✗ | erkennt auf `/dd@` kein Format, obwohl RBF; Texte noch deutsch |
-| mdir | 🟡 | ✗ | 🟡 | keine Modulnamen, Größen falsch (Ursache 4) |
-| mfree | 🟢 | ✗ | 🟡 |  |
-| mv | 🟢 | ✗ | ✗ |  |
+| mbr | 🟢 | ✗ | 🟡 | erkennt RBF auf `/dd@`; ARM64 `-?` OK |
+| mdir | 🟢 | ✗ | 🟢 | `mdir`, `-e`, `-ea`, `-u`, `-t=`, Namen: Ausgabe wie die Referenz (Kopf und Name über Q$CpyMem) |
+| mfree | 🟢 | ✗ | 🟢 |  |
+| mv | 🟢 | ✗ | 🟡 |  |
 | paths | 🟢 | ✗ | ✗ |  |
 | pd | 🟢 | ✗ | ✗ |  |
-| pr | 🟢 | ✗ | ✗ |  |
+| pr | 🟢 | ✗ | 🟡 |  |
 | printenv | 🟢 | ✗ | ✗ |  |
-| procs | 🟡 | ✗ | 🟡 | Spalten verschoben (Priorität/Alter), keine Modulnamen (Ursache 4) |
+| procs | 🟢 | ✗ | 🟢 | `procs`, `-a`, `-b`, `-e`, Prozessnummern, umgeleitete Pfade und Fehlerfälle wie die Referenz: MemSiz, Module & I/O, Last (2026-12-06) |
 | qid | 🟢 | ✗ | ✗ |  |
-| qsort | 🟢 | ✗ | ✗ |  |
-| rename | 🟢 | ✗ | ✗ |  |
-| save | 🟢 | ✗ | ✗ | gespeichertes Modul gleicht der Datei |
-| setime | 🟢 | ✗ | ✗ |  |
-| sleep | 🟢 | ✗ | 🟡 |  |
-| tee | 🟢 | ✗ | ✗ | Datei und Standardausgabe geprüft (braucht die Korrektur zu Ursache 1) |
+| qsort | 🟢 | ✗ | 🟡 |  |
+| rename | 🟢 | ✗ | 🟡 |  |
+| save | 🟢 | ✗ | 🟡 | gespeichertes Modul gleicht der Datei auf 68k; ARM64 `-?` OK |
+| setime | 🟢 | ✗ | 🟡 |  |
+| sleep | 🟢 | ✗ | 🟢 |  |
+| tee | 🟢 | ✗ | 🟡 | Datei und Standardausgabe geprüft (braucht die Korrektur zu Ursache 1); ARM64 `-?` OK |
 | touch | 🟢 | ✗ | ✗ |  |
-| tr | 🟢 | ✗ | ✗ |  |
-| unlink | 🟢 | ✗ | 🟡 |  |
-| what | 🟢 | ✗ | ✗ |  |
+| tr | 🟢 | ✗ | 🟡 |  |
+| unlink | 🟢 | ✗ | 🟢 |  |
+| what | 🟢 | ✗ | 🟢 |  |
 
 ## Fehlend gegenüber dem Referenzsystem
 

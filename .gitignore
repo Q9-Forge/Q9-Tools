@@ -6,8 +6,12 @@
 # Hand-written assembler sources (all other .a files are compiler output).
 !SYSTEM/mfree/q9_gblkmp.a
 !SYSTEM/qid/qid_cpymem.a
+!SYSTEM/mdir/mdir_cpymem.a
+!SYSTEM/devs/devs_cpymem.a
+!SYSTEM/procs/procs_cpymem.a
 !MEDIA/*/*.a
 !DEVELOPMENT/*/*.a
+!UNIX/common/unix_svc.a
 *.r
 *.mod
 *.tmp

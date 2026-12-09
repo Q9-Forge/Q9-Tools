@@ -1,0 +1,35 @@
+NAME
+     ls - list directory contents (default: current directory)
+
+SYNOPSIS
+     ls [-1aACdfFhilnpRrsSt] [file ...]
+
+DESCRIPTION
+     List directory contents (default: current directory). In the long
+     format the permissions read rwxrwxrwx: user = owner permissions, other
+     = public permissions; on 68k the group shows the owner permissions
+     (they apply to the whole group there). The owner name comes from
+     /dd/SYS/password, the group is shown as a number.
+
+OPTIONS
+     -1   list one file per line
+     -a   do not ignore entries starting with .
+     -A   like -a, but without . and ..
+     -C   list entries in columns (default)
+     -d   list directories themselves, not their contents
+     -f   do not sort, list in directory order (implies -a)
+     -F   append indicator (/ directory, * executable)
+     -h   with -l and -s, print sizes like 1K 234M 2G
+     -i   print the file descriptor sector (inode) of each file
+     -l   use a long listing format
+     -n   like -l, but list the owner as group.user
+     -p   append / to directories
+     -r   reverse order while sorting
+     -R   list subdirectories recursively
+     -s   print the allocated size of each file, in KiB
+     -S   sort by file size, largest first
+     -t   sort by modification time, newest first
+     -?   print a short description and the options
+
+SEE ALSO
+     Q9-Tools UNIX/ls/README.md

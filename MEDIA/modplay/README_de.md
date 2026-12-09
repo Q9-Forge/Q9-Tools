@@ -10,6 +10,7 @@ Englische Fassung: [README.md](README.md)
 
 ```
 modplay <file.mod>
+modplay -?    Aufruftext zeigen (Exit-Status 0)
 ```
 
 Abbruch mit ^C. Zu Beginn zeigt das Programm Titel und Umfang

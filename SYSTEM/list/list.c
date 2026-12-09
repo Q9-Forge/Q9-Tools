@@ -53,7 +53,7 @@ static int list_one(const char *path)
         return 1;
     }
     while ((count = fread(buffer, 1, sizeof buffer, input)) > 0)
-        if (fwrite(buffer, 1, count, stdout) != count) {
+        if (fwrite(buffer, 1, count, stdout) != (size_t)count) {
             fclose(input);
             return 1;
         }

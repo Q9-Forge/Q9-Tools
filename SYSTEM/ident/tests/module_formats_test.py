@@ -69,6 +69,19 @@ with tempfile.TemporaryDirectory() as tmp:
     published = bytes.fromhex('87CD0020000D118108001500FA556E4D6F756EF401113F21265F103F06782872')
     assert run(published).returncode == 0
     print('PASS published 6809 codeword')
+    for bits, endian, machine, label in [(32, '<', 3, b'x86'), (32, '>', 20, b'PowerPC'),
+                                         (64, '<', 183, b'AArch64'), (32, '>', 46, b'H8/300'),
+                                         (64, '<', 62, b'x86-64'), (32, '<', 243, b'RISC-V 32'),
+                                         (64, '<', 243, b'RISC-V 64')]:
+        elf = bytearray(52 if bits == 32 else 64)
+        elf[:7] = b'\x7fELF' + bytes([1 if bits == 32 else 2, 1 if endian == '<' else 2, 1])
+        struct.pack_into(endian + 'HH', elf, 16, 2, machine)
+        r = run(elf)
+        assert r.returncode == 0 and label in r.stdout and b'executable' in r.stdout, r.stdout
+        assert run(elf[:-1]).returncode != 0
+        elf[5] = 0
+        assert run(elf).returncode != 0
+    print('PASS ELF classes, byte order, machines and malformed headers')
     for reference in sys.argv[1:]:
         r = subprocess.run([str(binary), reference], capture_output=True)
         assert r.returncode == 0, (reference, r.stdout, r.stderr)

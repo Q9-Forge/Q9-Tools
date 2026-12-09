@@ -1,0 +1,22 @@
+NAME
+     df - report file system disk space usage (default: all attached RBF devices)
+
+SYNOPSIS
+     df [-hkPT] [file ...]
+
+DESCRIPTION
+     Report file system disk space usage (default: all attached RBF
+     devices). Without an argument all attached RBF devices are shown; with
+     a file, the device it is on. Sizes come from sector 0 and the
+     allocation map of the raw device (as free reads them). Device names
+     for the same medium (e.g. /dd and /c0) are listed separately.
+
+OPTIONS
+     -h   print sizes in human readable format (e.g., 1K 234M 2G)
+     -k   sizes in 1K blocks (default)
+     -P   use the POSIX output format
+     -T   print the file system type
+     -?   print a short description and the options
+
+SEE ALSO
+     Q9-Tools UNIX/df/README.md

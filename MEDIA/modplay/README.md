@@ -10,6 +10,7 @@ German version: [README_de.md](README_de.md)
 
 ```
 modplay <file.mod>
+modplay -?    show the usage text (exit status 0)
 ```
 
 ^C stops playback. At the start the program shows the song title and size

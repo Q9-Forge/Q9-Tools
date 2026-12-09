@@ -4,7 +4,7 @@
 * Description: Command mixer: sets the tone control /mix (volume, left and right level, bass,
 *              treble, sources in the mix) and shows the current settings.
 * Owner:       afoe / ada
-* Version:     3
+* Version:     4
 *
 * This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 *
@@ -17,6 +17,7 @@
 *         |     | error path (before only the exit status)                                 |
 * 26-12-01|    3| Messages in English; own definitions file media_defs.d; file and         | ada
 *         |     | function headers; comments in English                                    |
+* 26-12-06|    4| -? shows the usage text on the standard output, exit status 0            | cla
 *---------+-----+--------------------------------------------------------------------------+------
 
 * Usage: mixer                  show the settings
@@ -40,7 +41,7 @@
  nam mixer
  ttl Set and show the tone control /mix
 
-Edition equ 3
+Edition equ 4
 TYPE_LANG set (Q9_MT_PROGRAM<<8)+Q9_ML_OBJECT
 ATTR_REV set (Q9_MA_REENT<<8)+0
 
@@ -80,6 +81,7 @@ CHR_SPACE equ $20 space, ends a parameter
 CHR_PLUS equ $2B plus sign, also joins source names
 CHR_COMMA equ $2C comma, joins source names
 CHR_MINUS equ $2D minus sign
+CHR_QUEST equ $3F question mark, option -? asks for the usage text
 CHR_ZERO equ $30 digit 0
 CHR_COLON equ $3A colon between error group and number
 
@@ -87,7 +89,8 @@ CHR_COLON equ $3A colon between error group and number
 LINE_LEN equ 120 output line
 ERRLEN equ 120 error line buffer on the stack
 ERRNAME equ 60 at most this many characters of a name in an error line
-EXIT_USAGE equ 1 exit status after the usage message
+EXIT_OK equ 0 exit status: success
+EXIT_USAGE equ 1 exit status after the usage message for an unknown setting
 
  vsect
 Path ds.w 1 path number of /mix
@@ -106,7 +109,14 @@ Line ds.b LINE_LEN output line
 * Return:      none (ends the process with Q$Exit)
 *--------------------------------------------------------------------------------------------------
 Start:
- lea.l DevName(pc),a0
+ bsr SkipSp
+ cmpi.b #CHR_MINUS,(a5) -? (followed by 0, CR or space): usage text, exit status 0
+ bne.s Start05
+ cmpi.b #CHR_QUEST,1(a5)
+ bne.s Start05
+ cmpi.b #CHR_SPACE,2(a5)
+ bls Help
+Start05 lea.l DevName(pc),a0
  moveq.l #Q9_AM_UPDATE,d0
  Q9CALL Q9_IO_OPEN
  bcs DevErr
@@ -260,6 +270,14 @@ Show40 move.b #Q9_CHR_CR,(a1)+
  move.w Path(a6),d0
  Q9CALL Q9_IO_CLOSE
  moveq.l #0,d1
+ Q9CALL Q9_SVC_EXIT
+
+* -?: usage message on the standard output, then end with exit status 0 (/mix is not needed)
+Help moveq.l #Q9_PATH_STDOUT,d0
+ lea.l UseMsg(pc),a0
+ move.l #UseLen,d1
+ Q9CALL Q9_IO_WRITE
+ moveq.l #EXIT_OK,d1
  Q9CALL Q9_SVC_EXIT
 
 * Unknown setting: usage message on the standard error path, then end with EXIT_USAGE

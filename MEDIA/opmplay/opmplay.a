@@ -4,7 +4,7 @@
 * Description: Plays VGM files (Video Game Music, the open register log format for sound chips)
 *              on the YM2151 FM chip through the sound driver /snd.
 * Owner:       afoe / ada
-* Version:     4
+* Version:     5
 *
 * This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 *
@@ -19,6 +19,7 @@
 *         |     | path (before only through the exit code)                                 |
 * 26-12-01|    4| Messages in English; own definitions file media_defs.d; file and         | ada
 *         |     | function headers; comments in English                                    |
+* 26-12-06|    5| -? shows the usage text on the standard output, exit status 0            | cla
 *---------+-----+--------------------------------------------------------------------------+------
 
 * Usage: opmplay <file.vgm>          stop with ^C
@@ -47,7 +48,7 @@
  nam opmplay
  ttl Q9 VGM player for the YM2151 (/snd)
 
-Edition equ 4 module edition
+Edition equ 5 module edition
 TYPE_LANG set (Q9_MT_PROGRAM<<8)+Q9_ML_OBJECT module type and language
 ATTR_REV set (Q9_MA_REENT<<8)+0 module attributes and revision
 
@@ -107,6 +108,8 @@ ERRLEN equ 120 size of the error line buffer on the stack
 ERRNAME equ 60 maximum number of name characters in an error line
 CHR_SPACE equ $20 space; this and all lower codes end a name
 CHR_COLON equ $3A ":" between error group and error number
+CHR_MINUS equ $2D "-" starts an option
+CHR_QUEST equ $3F "?": option -? asks for the usage text
 EXITOK equ 0 exit status: success
 EXITFAIL equ 1 exit status: file cannot be played
 
@@ -139,7 +142,13 @@ Start:
  clr.b Stop(a6)
 
  bsr SkipSp
- tst.b (a5) no file name? (parameters end with 0 or CR)
+ cmpi.b #CHR_MINUS,(a5) -? (followed by 0, CR or space): usage text, exit status 0
+ bne.s Start05
+ cmpi.b #CHR_QUEST,1(a5)
+ bne.s Start05
+ cmpi.b #CHR_SPACE,2(a5)
+ bls Usage
+Start05 tst.b (a5) no file name? (parameters end with 0 or CR)
  beq Usage
  cmpi.b #Q9_CHR_CR,(a5) no file name?
  beq Usage

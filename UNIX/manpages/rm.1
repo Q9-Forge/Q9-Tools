@@ -1,0 +1,21 @@
+NAME
+     rm - remove files or directories
+
+SYNOPSIS
+     rm [-dfiRrv] file ...
+
+DESCRIPTION
+     Remove files or directories. . and .. are never removed. A directory
+     is removed as deldir does it (clear the directory attribute, then
+     delete).
+
+OPTIONS
+     -d   remove empty directories
+     -f   ignore nonexistent files, never prompt
+     -i   prompt before every removal
+     -r   remove directories and their contents recursively (also -R)
+     -v   explain what is being done
+     -?   print a short description and the options
+
+SEE ALSO
+     Q9-Tools UNIX/rm/README.md

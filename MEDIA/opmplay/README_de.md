@@ -11,6 +11,7 @@ Englische Fassung: [README.md](README.md)
 
 ```
 opmplay <file.vgm>
+opmplay -?    Aufruftext zeigen (Exit-Status 0)
 ```
 
 Abbruch mit ^C. Gepackte `.vgz`-Dateien vorher auf dem Wirt entpacken. Das

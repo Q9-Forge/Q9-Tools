@@ -109,3 +109,31 @@ $(TARGET_OUTPUT_DIR)/$(APP): ident.c
 	mkdir -p "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) --target Q9-x86 $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" ident.c
 clean:
 	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
+
+[AQM]
+all: $(TARGET_OUTPUT_DIR)/$(APP)
+$(TARGET_OUTPUT_DIR)/$(APP): ident.c ident_arm64.h ident_elf.h ../../include/q9_rof.h
+	mkdir -p "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" $(SOURCE)
+clean:
+	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
+
+[LQM]
+all: $(TARGET_OUTPUT_DIR)/$(APP)
+$(TARGET_OUTPUT_DIR)/$(APP): ident.c ident_arm64.h ident_elf.h ../../include/q9_rof.h
+	mkdir -p "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" $(SOURCE)
+clean:
+	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
+
+[RQM]
+all: $(TARGET_OUTPUT_DIR)/$(APP)
+$(TARGET_OUTPUT_DIR)/$(APP): ident.c ident_arm64.h ident_elf.h ../../include/q9_rof.h
+	mkdir -p "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" $(SOURCE)
+clean:
+	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
+
+[MQM]
+all: $(TARGET_OUTPUT_DIR)/$(APP)
+$(TARGET_OUTPUT_DIR)/$(APP): ident.c ident_arm64.h ident_elf.h ../../include/q9_rof.h
+	mkdir -p "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" $(SOURCE)
+clean:
+	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"

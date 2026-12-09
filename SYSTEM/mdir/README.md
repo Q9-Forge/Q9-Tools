@@ -1,20 +1,36 @@
 # Qmdir
 
+German version: [README_de.md](README_de.md)
+
 Q9 `mdir` command for displaying the resident module directory.
 The generated output file is `Qmdir`; the module header name is `mdir`.
 
-The directory copy is obtained with `F$GModDr`. The listing and extended
-pointer metadata are functional. Header names and type/name filtering use
-the Q9 kernel `F$CpyMem` service when available.
+## Options
 
-On ARM64, the display follows the [OS-9 Utilities Reference](https://manualzz.com/doc/o/1f59qh/microware-utilities-reference-manual-chapter-1--utilities):
-
-- `mdir`: module names in columns.
+- `mdir`: module names in columns, with the time in the title.
 - `mdir -e`: Addr, Size, Owner, Perm, Type, Revs, Ed #, Lnk, Module name.
 - `mdir -ea`: language in place of type.
-- `mdir -u`: one name per line without a banner.
-- `mdir -t=Sys` or module names: filter the listing.
+- `mdir -u`: one name per line without a title.
+- `mdir -t=<type>` or module names: filter the listing (`-t=Driv`, `mdir kernel init`).
+- `mdir -?`: usage text.
 
-Addresses use 16 hexadecimal digits for ARM64. Header metadata and link
-counts come from the kernel module snapshot. The banner omits the time
-until a wall-clock service is available.
+Options may be combined (`-ea`) and stand before or after the module names;
+type and module names are compared without regard to case.
+
+## Q9/68k
+
+The directory is copied with `Q$GModDr`. Header fields (size, owner,
+permissions, type, language, attributes and revision, edition) and the module
+name are copied from system memory with `Q$CpyMem` (`mdir_cpymem.a`, the same
+wrapper as in `qid`); the link count comes from the directory entry. The
+output matches the reference system column for column.
+
+Build: `qmake -P AQQ all` in this directory (`mdir.c` is compiled with `-c`,
+`mdir_cpymem.a` is assembled with `qr68k`, both are linked with `ql68k`).
+
+## ARM64
+
+The ARM64 build reads the kernel module snapshot (`q9_module_entry`) and shows
+the same columns; addresses use 16 hexadecimal digits. Header metadata and
+link counts come from the snapshot. The title omits the time until a
+wall-clock service is available.
