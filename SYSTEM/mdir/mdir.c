@@ -27,13 +27,12 @@
 #include <module.h>
 #if defined(__Q9_XTENSA__) || defined(__Q9_X86__)
 #define MD_ADDR_COLUMN "-8"
-#define MD_ADDR_GAP "         "
 #define MD_ADDR_RULE "--------"
 #else
 #define MD_ADDR_COLUMN "-16"
-#define MD_ADDR_GAP " "
 #define MD_ADDR_RULE "----------------"
 #endif
+#define MD_ADDR_GAP " "
 #if !defined(__Q9_ARM64__) && !defined(__Q9_XTENSA__) && !defined(__Q9_X86__)
 #include <stdint.h>
 #endif
@@ -427,8 +426,8 @@ static int arm64_main(int argc, char **argv)
         else fputs("Module Directory\015", stdout); /* no fabricated wall clock */
     }
     if (options.extended && !options.unformatted) {
-        printf("%" MD_ADDR_COLUMN "s" MD_ADDR_GAP " %8s %11s %4s %-4s %4s %5s %4s %s\015", "Addr", "Size", "Owner", "Perm", options.language ? "Lang" : "Type", "Revs", "Ed #", "Lnk", "Module name");
-        printf("%s" MD_ADDR_GAP " %8s %11s %4s %-4s %4s %5s %4s %s\015", MD_ADDR_RULE, "--------", "-----------", "----", "----", "----", "-----", "----", "-----------");
+        printf("%" MD_ADDR_COLUMN "s" MD_ADDR_GAP "%8s %11s %4s %-4s %4s %5s %4s %s\015", "Addr", "Size", "Owner", "Perm", options.language ? "Lang" : "Type", "Revs", "Ed #", "Lnk", "Module name");
+        printf("%s" MD_ADDR_GAP "%8s %11s %4s %-4s %4s %5s %4s %s\015", MD_ADDR_RULE, "--------", "-----------", "----", "----", "----", "-----", "----", "-----------");
     }
     width += 2; columns = 80 / width;
     if (!columns) columns = 1;

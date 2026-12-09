@@ -5,6 +5,7 @@
 #undef q9_gblkmp
 #include "q9k_svcnum.h"
 #include "q9k_mdnode.h"
+#include "q9k_osglob.h"
 #include "q9k_osproc.h"
 #include "q9k_config.h"
 #include "q9module_x86.h"
@@ -28,6 +29,14 @@ static uint16_t half(const void *data, unsigned int offset)
 { return (uint16_t)word(data,offset); }
 static void pb(uint32_t *b, uint16_t code)
 { memset(b,0,40); b[0]=code|0x10000U; b[2]=40; }
+static int system_value(uint32_t offset, uint32_t size, uint32_t *value)
+{
+    uint32_t block[10];
+    pb(block,Q9_SVC_GETSYS);block[3]=offset;block[4]=size;
+    int error=-(int)q9rt_syscall(block);
+    if(error)return error;
+    *value=block[5];return 0;
+}
 static int memory_map(uint32_t *map, uint32_t bytes, Q9X_MemInfo *info)
 {
     uint32_t b[10]; pb(b,Q9_SVC_GBLKMP);
@@ -82,7 +91,11 @@ static int process_at(unsigned int index, struct q9a_process *out)
         out->module_address=(uintptr_t)h;
         const char *name=h?(const char *)h+h->name:"<kernel>";
         out->memory=word(desc,Q9X_OD_OWNED_MEMORY);
-        out->preemptions=out->age_ticks=out->read_bytes=out->written_bytes=UINT64_MAX;
+        out->preemptions=out->read_bytes=out->written_bytes=UINT64_MAX;
+        uint32_t uptime=0,rate=0;
+        if(system_value(Q9X_OG_UPTIME_TICKS,4,&uptime) ||
+           system_value(Q9X_OG_TICKS_SEC,2,&rate) || !rate) out->age_ticks=UINT64_MAX;
+        else out->age_ticks=(uint64_t)(uptime-word(desc,Q9X_OD_START_TICKS))*100U/rate;
         for(unsigned int i=0;i<31 && name[i];i++)out->name[i]=name[i];
         return 0;
     }
