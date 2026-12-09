@@ -3,10 +3,10 @@
 #define q9_gblkmp q9_native_gblkmp
 #include "q9rt_x86.h"
 #undef q9_gblkmp
-#include "q9x86_svcnum.h"
-#include "q9x86_mdnode.h"
-#include "q9x86_osproc.h"
-#include "q9x86_config.h"
+#include "q9k_svcnum.h"
+#include "q9k_mdnode.h"
+#include "q9k_osproc.h"
+#include "q9k_config.h"
 #include "q9module_x86.h"
 static struct q9_runtime_state *q9e_state(void)
 {
