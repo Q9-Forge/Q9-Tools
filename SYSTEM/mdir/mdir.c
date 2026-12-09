@@ -197,13 +197,13 @@ static void print_module(struct mod_dir *entry, struct options *options)
     }
     owner[used] = 0;
 #if defined(__Q9_XTENSA__) || defined(__Q9_X86__)
-    printf("%08lx         %8lu %11s %04x %-4s %04x %5u %4d %s\015",
+    printf("%08lx         %8lu %11s %04x %-4s %04x %5u %4ld %s\015",
 #else
-    printf("%016lx %8lu %11s %04x %-4s %04x %5u %4d %s\015",
+    printf("%016lx %8lu %11s %04x %-4s %04x %5u %4ld %s\015",
 #endif
            (unsigned long)entry->md_mptr, (unsigned long)entry->md_size, owner,
            entry->md_access, options->language ? language_word(entry->md_language) : type_word(entry->md_type),
-           entry->md_attrrev, entry->md_edition, entry->md_link, entry->md_name);
+           entry->md_attrrev, entry->md_edition, (long)entry->md_link, entry->md_name);
 }
 #endif
 
