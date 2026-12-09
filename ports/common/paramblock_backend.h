@@ -1,7 +1,7 @@
 /* Translate the shared runtime's snapshot requests to Q9's parameter-block ABI.
  * Q9A_* identifiers here are internal adapter requests, never Xtensa syscalls. */
 #define q9_gblkmp q9_native_gblkmp
-#include "q9rt_x86.h"
+#include "q9rt.h"
 #undef q9_gblkmp
 #include "q9k_svcnum.h"
 #include "q9k_mdnode.h"
