@@ -17,7 +17,7 @@
 //
 // Read-only Q9-System module inspection. No host structs, allocation or execution.
 // Reader returns zero on success. Offsets and lengths are bounded by extent.
-// ARM sync does not distinguish ARM32 from Q9 AArch64.
+// ARM sync does not distinguish ARM32 from Q9 AArch64. RV is Q9's RV64 sync.
 #ifndef Q9_MODULE_IDENT_H
 #define Q9_MODULE_IDENT_H
 #include <stdint.h>
@@ -74,6 +74,7 @@ static int q9_ident_parse(q9_ident_reader read, void *ctx, uint32_t extent, stru
     else if (h[0] == 0xfc && h[1] == 0x4a) { le = 1; m->format = "Q9 x86 little-endian"; }
     else if (h[0] == 0x54 && h[1] == 0x58) { le = 1; m->format = "Q9 Xtensa little-endian"; }
     else if (h[0] == 0x79 && h[1] == 0xff) { le = 1; m->format = "Q9 ARM little-endian (ARM32/ARM64 unspecified)"; }
+    else if (h[0] == 0x52 && h[1] == 0x56) { le = 1; m->format = "Q9 RISC-V 64 little-endian"; }
     else if (h[0] == 0xf0 && h[1] == 0x0d) m->format = "Q9 PowerPC big-endian";
     else return -1;
     m->little = le; m->compact = compact;

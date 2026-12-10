@@ -38,10 +38,10 @@ Built with `qmake -P AQQ all` against the Q9 C library. Its `stdint.h` has no
 `UINT32_C` before it includes the shared parser and checks the file size
 without 64-bit types.
 
-## ARM64 resident modules
+## Native 64-bit resident modules
 
-The ARM64 build compiles this canonical source with a resident-reader adapter
-in `ident_arm64.h`. It reports the common module fields in a stable order:
+The ARM64 and RV64 builds compile this canonical source with a resident reader
+in `ident_native64.h`. It reports the common module fields in a stable order:
 name, size, owner, CRC and verification, header parity and verification,
 edition, type/language and attributes/revision, permissions, followed by
 execution/data/stack/initialization/reference offsets for executable modules.
@@ -65,8 +65,8 @@ through IOMan/RFM, e.g. `ident /dd/module`. Existing non-ARM64 profiles are reta
 CRC-24 is recomputed over every module byte, including the stored CRC;
 header parity is checked separately. Reads use the kernel's bounded module
 snapshot service, without changing links or directly mapping kernel memory.
-The AArch64 object-code description comes from the current validated Q9 boot
-profile; the common header itself contains no verified ARM processor ID.
+The object-code description comes from the current validated Q9 boot profile;
+the module header itself contains the port-specific Q9 sync word.
 The file parser is verified against representative ARMv7, PowerPC and x86 modules.
 Exact ARM-specific output beyond the shared Utilities Reference is not claimed.
 
@@ -78,7 +78,8 @@ checks bounds, module names, header parity and CRC-24 independently.
 
 Supported profiles are Q9 6809 compact (9-byte header), 68k (48-byte common
 header), x86 revision 1 (80 bytes) and revision 2 (88 bytes), ARM revision 2
-(88 bytes), and big-endian PowerPC revision 2 (88 bytes). Unknown revisions
+(88 bytes), RISC-V 64 revision 2 (88 bytes), and big-endian PowerPC revision 2
+(88 bytes). Unknown revisions
 are rejected rather than interpreted using a guessed layout. ARM is reported
 as `ARM32/ARM64 unspecified`; the sync establishes the container family,
 not instruction-set compatibility. Non-object languages do not imply a CPU.

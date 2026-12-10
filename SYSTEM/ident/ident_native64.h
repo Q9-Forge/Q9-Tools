@@ -1,7 +1,7 @@
 //-------------------------------------------------------------------------------------------------
-// File:         ident_arm64.h
+// File:         ident_native64.h
 //
-// Description:  ARM64 module reader and report helpers for the ident command.
+// Description:  Native 64-bit module reader and report helpers for ident.
 // Owner:        cla / afoe
 // Version:      0.11
 //
@@ -56,7 +56,11 @@ static const char *ident_language(unsigned int language)
 {
     switch (language) {
     case 0: return "Unspecified";
+#if defined(Q9_IDENT_RISCV64)
+    case 1: return "RISC-V 64 obj"; /* all resident code uses the RV64 Q9 boot ABI */
+#else
     case 1: return "AArch64 obj"; /* all resident code was validated for the Q9 boot ABI */
+#endif
     case 2: return "Basic I-code";
     case 3: return "Pascal P-code";
     case 4: return "C I-code";
@@ -86,7 +90,11 @@ static int identify_resident(const char *path, const struct ident_options *optio
     if (size < sizeof(header) + 4 || size > UINT32_MAX ||
         q9_module_read(index, 0, header, sizeof(header))) goto invalid;
     if (q9_ident_parse(ident_resident_read, &index, (uint32_t)size, &parsed)) goto invalid;
+#if defined(Q9_IDENT_RISCV64)
+    if (header[0] != 0x52 || header[1] != 0x56 || get32(header + 4, 1) != size) goto invalid;
+#else
     if (header[0] != 0x79 || header[1] != 0xff || get32(header + 4, 1) != size) goto invalid;
+#endif
     uint32_t name_offset = get32(header + 12, 1);
     if (name_offset < sizeof(header) || name_offset >= size - 4) goto invalid;
     unsigned int length = 0;

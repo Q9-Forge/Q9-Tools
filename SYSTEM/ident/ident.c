@@ -154,7 +154,7 @@ static unsigned int get16(const unsigned char *p, int little)
     return little ? (unsigned int)(p[1] << 8) | p[0] : (unsigned int)(p[0] << 8) | p[1];
 }
 
-#include "ident_arm64.h"
+#include "ident_native64.h"
 #else
 //-------------------------------------------------------------------------------------------------
 static int ident_file_read(void *ctx, uint32_t offset, void *buffer, unsigned int count)
