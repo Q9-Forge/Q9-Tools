@@ -24,7 +24,7 @@
 #include <string.h>
 #include "ident_elf.h"
 #include "../../include/q9_rof.h"
-#ifndef __Q9_ARM64__
+#if !defined(__Q9_ARM64__) && !defined(__Q9_XTENSA__) && !defined(__Q9_X86__)
 #ifndef UINT32_C
 // The stdint.h of the Q9 C library has no constant macros yet; the module parser needs this one.
 #define UINT32_C(value) ((uint32_t)(value##U))
@@ -44,7 +44,7 @@ static void usage(void)
 {
     fputs("Usage:    ident [<opts>] {<file> [<opts>]}\015", stdout);
     fputs("Purpose:  show module header fields and object formats\015", stdout);
-#ifdef __Q9_ARM64__
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
     fputs("     -m        inspect resident modules\015", stdout);
     fputs("     -h        print numeric fields in hexadecimal\015", stdout);
     fputs("     -s        quick output only for modules with bad CRCs\015", stdout);
@@ -128,7 +128,7 @@ static int identify_other(FILE *input, const char *path, int quiet)
 }
 
 
-#ifdef __Q9_ARM64__
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
 //-------------------------------------------------------------------------------------------------
 // Function:    get32
 // Description: Read a 32-bit value in the given byte order.
@@ -154,7 +154,7 @@ static unsigned int get16(const unsigned char *p, int little)
     return little ? (unsigned int)(p[1] << 8) | p[0] : (unsigned int)(p[0] << 8) | p[1];
 }
 
-#include "ident_arm64.h"
+#include "ident_native64.h"
 #else
 //-------------------------------------------------------------------------------------------------
 static int ident_file_read(void *ctx, uint32_t offset, void *buffer, unsigned int count)
@@ -240,4 +240,4 @@ int main(int argc, char **argv)
     return status;
 }
 
-#endif /* __Q9_ARM64__ */
+#endif /* native 32-/64-bit ports */

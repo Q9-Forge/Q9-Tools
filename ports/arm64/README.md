@@ -30,8 +30,9 @@ fixups. ELF data addresses are placeholders for the actual per-process base.
 The adapters provide integer formatting, strings, memory primitives, console
 and read/write stdio file opens, module/memory/process snapshots, directory
 queries, SCF path options, sleep and file deletion. This is a small runtime
-for these tools, not a complete C library. Other targets' headers and runtimes
-are unaffected.
+for these tools, not a complete C library. ARM64 shares its portable runtime
+and standard headers with ESP32 and x86 through `ports/common`; each target
+supplies its own entry and service adapter.
 
 `_os_open` accepts mode zero for metadata-only access and `FAM_SHARE` (0x40)
 for non-sharable RFM access. `FAM_EXEC` (0x04) checks host execute permission

@@ -115,7 +115,12 @@
 #define CONTROL_MULTI     0x0002        // control: multi-sector I/O
 #define CONTROL_AUTOSIZE  0x0008        // control: take the geometry from the medium (PCF)
 
+#if defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+extern void *q9e_tool_storage(void);
+#define module ((unsigned char *)q9e_tool_storage())
+#else
 static unsigned char module[MODULE_MAX];
+#endif
 
 //-------------------------------------------------------------------------------------------------
 // Function:    u16le

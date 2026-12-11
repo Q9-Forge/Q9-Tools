@@ -52,10 +52,10 @@ The usage text (`-?`) follows the style of the Q9 tools.
 
 Build: `qmake -P AQQ all` in this directory.
 
-## ARM64
+## Shared Runtime
 
-The ARM64 adapter (`procs_arm64.h`) shows the same tables as far as the ARM64
-kernel provides the data:
+ARM64, Xtensa and x86 use the same process snapshot implementation. Kernels
+reporting fewer fields show those values as unavailable:
 
 - `procs`: Id, PId, Grp.Usr, Prior, MemSiz, Sig, S, CPU Time, Age, Module & I/O.
 - `procs -a`: Id, PId, Aging, `F$calls`, `I$calls`, Last, Read, Written, Module & I/O.

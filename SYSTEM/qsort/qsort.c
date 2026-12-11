@@ -20,8 +20,14 @@
 #include <stdlib.h>
 #include <string.h>
 
+#if defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+extern void *q9e_tool_storage(void);
+#define field_number (((int *)q9e_tool_storage())[0])
+#define separator (((int *)q9e_tool_storage())[1])
+#else
 static int field_number;
 static int separator;
+#endif
 
 //-------------------------------------------------------------------------------------------------
 // Function:    usage

@@ -34,7 +34,8 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run([cc, '-std=c11', '-Wall', '-Wextra', '-Werror', str(root/'SYSTEM/ident/ident.c'), '-o', str(binary)], check=True)
     fixtures = [('6809', b'\x87\xcd', 9, False, 0), ('68k', b'\x4a\xfc', 48, False, 1),
                 ('x86', b'\xfc\x4a', 88, True, 2), ('x86-v1', b'\xfc\x4a', 80, True, 1),
-                ('ARM', b'\x79\xff', 88, True, 2), ('PowerPC', b'\xf0\x0d', 88, False, 2)]
+                ('Xtensa', b'\x54\x58', 88, True, 2), ('ARM', b'\x79\xff', 88, True, 2),
+                ('RISC-V', b'\x52\x56', 88, True, 2), ('PowerPC', b'\xf0\x0d', 88, False, 2)]
     for label, sync, header, le, rev in fixtures:
         compact = header == 9
         m = bytearray(128); m[:2] = sync
@@ -53,6 +54,7 @@ with tempfile.TemporaryDirectory() as tmp:
         r = run(m)
         assert r.returncode == 0 and b'Good CRC' in r.stdout and b'Good parity' in r.stdout, (label, r.stdout, r.stderr)
         assert (label.split('-')[0].encode() in r.stdout), r.stdout
+        if label == 'RISC-V': assert b'Q9 RISC-V 64 little-endian' in r.stdout, r.stdout
         bad = bytearray(m); bad[110] ^= 1
         r = run(bad); assert r.returncode == 1 and b'Bad CRC' in r.stdout
         bad = bytearray(m); bad[header-1] ^= 1

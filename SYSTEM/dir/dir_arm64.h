@@ -5,7 +5,13 @@
 #include <sg_codes.h>
 #define DIR_CAPACITY 512U
 struct native_entry { char name[30]; u_int32 id; };
+#if defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+/* ESP32 modules keep writable storage private to each invocation. */
+extern void *q9e_tool_storage(void);
+#define entries ((struct native_entry *)q9e_tool_storage())
+#else
 static struct native_entry entries[DIR_CAPACITY];
+#endif
 struct native_dir_options { int all, plain, sorted, extended, mark, execution; };
 static void dir_usage(void)
 {
@@ -119,10 +125,14 @@ int main(int argc,char **argv)
         }
     }
     if(!operands) {
+#if defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+        return native_list(".",&options);
+#else
         struct q9_directory_paths paths;
         error_code error=q9_get_directories(&paths);
         if(error) { fprintf(stderr,"dir: directory query failed (error " Q9_ERROR_FORMAT ")\015",Q9_ERROR_ARGS(error));return 1; }
         return native_list(options.execution?paths.execution:paths.data,&options);
+#endif
     }
     for(int i=1;i<argc;i++) if(argv[i][0]!='-') status|=native_list(argv[i],&options);
     return status;

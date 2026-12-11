@@ -25,7 +25,15 @@
 #include <string.h>
 #include <time.h>
 #include <module.h>
-#ifndef __Q9_ARM64__
+#if defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+#define MD_ADDR_COLUMN "-8"
+#define MD_ADDR_RULE "--------"
+#else
+#define MD_ADDR_COLUMN "-16"
+#define MD_ADDR_RULE "----------------"
+#endif
+#define MD_ADDR_GAP " "
+#if !defined(__Q9_ARM64__) && !defined(__Q9_XTENSA__) && !defined(__Q9_X86__)
 #include <stdint.h>
 #endif
 
@@ -37,7 +45,7 @@ struct options {
     const char *names[16];
 };
 
-#ifndef __Q9_ARM64__
+#if !defined(__Q9_ARM64__) && !defined(__Q9_XTENSA__) && !defined(__Q9_X86__)
 #define DIR_ENTRIES     256     // module directory entries copied with Q$GModDr
 #define MAX_NAMES       16      // module names accepted on the command line
 #define NAME_SIZE       32      // buffer for a module name read from its header (with NUL)
@@ -128,7 +136,7 @@ static const char *language_word(unsigned int language)
 static void usage(void)
 {
     fputs("Usage:   mdir [<opts>] [<mod names>] [<opts>]\015Purpose: list entries of the resident module directory\015", stdout);
-#ifdef __Q9_ARM64__
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
     fputs("     -u        unformatted module names, one per line\015     -a        show language instead of type in an extended listing\015     -e        show address, size, owner, permissions and revisions\015     -t=<type> filter entries by module type <type>\015", stdout);
 #else
     fputs("     -u        unformatted module names, one per line\015", stdout);
@@ -156,7 +164,7 @@ static int same_name(const char *a, const char *b)
     return *a == *b;
 }
 
-#ifdef __Q9_ARM64__
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
 static int selected(const struct mod_dir *entry, const struct options *options)
 {
     int i;
@@ -189,14 +197,18 @@ static void print_module(struct mod_dir *entry, struct options *options)
         if (!k) owner[used++] = '.';
     }
     owner[used] = 0;
-    printf("%016lx %8lu %11s %04x %-4s %04x %5u %4d %s\015",
+#if defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+    printf("%08lx" MD_ADDR_GAP "%8lu %11s %04x %-4s %04x %5u %4ld %s\015",
+#else
+    printf("%016lx" MD_ADDR_GAP "%8lu %11s %04x %-4s %04x %5u %4ld %s\015",
+#endif
            (unsigned long)entry->md_mptr, (unsigned long)entry->md_size, owner,
            entry->md_access, options->language ? language_word(entry->md_language) : type_word(entry->md_type),
-           entry->md_attrrev, entry->md_edition, entry->md_link, entry->md_name);
+           entry->md_attrrev, entry->md_edition, (long)entry->md_link, entry->md_name);
 }
 #endif
 
-#ifndef __Q9_ARM64__
+#if !defined(__Q9_ARM64__) && !defined(__Q9_XTENSA__) && !defined(__Q9_X86__)
 //-------------------------------------------------------------------------------------------------
 // Function:    terminate_name
 // Description: Terminate a module name copied from memory. The name ends with a NUL byte or with
@@ -374,7 +386,7 @@ static int parse_options(int argc, char **argv, struct options *options)
 // Return:      int                                     0 on success, 1 on error
 //-------------------------------------------------------------------------------------------------
 
-#ifdef __Q9_ARM64__
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
 /* Reference display: names by default; -e shows header metadata, name last. */
 static int arm64_main(int argc, char **argv)
 {
@@ -414,8 +426,8 @@ static int arm64_main(int argc, char **argv)
         else fputs("Module Directory\015", stdout); /* no fabricated wall clock */
     }
     if (options.extended && !options.unformatted) {
-        printf("%-16s %8s %11s %4s %-4s %4s %5s %4s %s\015", "Addr", "Size", "Owner", "Perm", options.language ? "Lang" : "Type", "Revs", "Ed #", "Lnk", "Module name");
-        printf("%-16s %8s %11s %4s %-4s %4s %5s %4s %s\015", "----------------", "--------", "-----------", "----", "----", "----", "-----", "----", "-----------");
+        printf("%" MD_ADDR_COLUMN "s" MD_ADDR_GAP "%8s %11s %4s %-4s %4s %5s %4s %s\015", "Addr", "Size", "Owner", "Perm", options.language ? "Lang" : "Type", "Revs", "Ed #", "Lnk", "Module name");
+        printf("%s" MD_ADDR_GAP "%8s %11s %4s %-4s %4s %5s %4s %s\015", MD_ADDR_RULE, "--------", "-----------", "----", "----", "----", "-----", "----", "-----------");
     }
     width += 2; columns = 80 / width;
     if (!columns) columns = 1;
@@ -437,7 +449,7 @@ static int arm64_main(int argc, char **argv)
 
 int main(int argc, char **argv)
 {
-#ifdef __Q9_ARM64__
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
     return arm64_main(argc, argv);
 #else
     struct options options;

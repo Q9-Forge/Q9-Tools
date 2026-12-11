@@ -22,7 +22,12 @@
 #include <string.h>
 #include <ctype.h>
 
+#if defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+extern void *q9e_tool_storage(void);
+#define silent_output (*(int *)q9e_tool_storage())
+#else
 static int silent_output;
+#endif
 
 //-------------------------------------------------------------------------------------------------
 // Function:    usage

@@ -46,7 +46,7 @@ static void usage(void)
 //              int rewrite                             1 to replace an existing file
 // Return:      int                                     0 on success, 1 on error
 //-------------------------------------------------------------------------------------------------
-#ifndef __Q9_ARM64__
+#if !defined(__Q9_ARM64__) && !defined(__Q9_XTENSA__) && !defined(__Q9_X86__)
 static int save_exec(const char *path, const void *image, u_int32 size,
                      int rewrite)
 {
@@ -96,7 +96,7 @@ static int save_exec(const char *path, const void *image, u_int32 size,
 //-------------------------------------------------------------------------------------------------
 static int one(const char *name, const char *out, int rewrite, int execution)
 {
-#ifdef __Q9_ARM64__
+#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
     uint64_t index,size;
     unsigned char buffer[4096];
     char path[512];
