@@ -1,9 +1,10 @@
 //-------------------------------------------------------------------------------------------------
 // File:         ident_native64.h
 //
-// Description:  Native 64-bit module reader and report helpers for ident.
+// Description:  Native module reader and report helpers for ident (ARM64, RV64 and the ESP32
+//               resident modules, which share the 88-byte little-endian header).
 // Owner:        cla / afoe
-// Version:      0.11
+// Version:      0.12
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //
@@ -12,6 +13,7 @@
 // Date    | Ver.| Description                                                              | By
 //---------+-----+--------------------------------------------------------------------------+------
 // 26-12-05| 0.11| Add coding-rule header and fixed-width module values                       | luc
+// 26-12-11| 0.12| ESP32 again: sync $5854 and Xtensa obj (lost in merge 0468d11)           | cla
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <stdint.h>
@@ -58,6 +60,8 @@ static const char *ident_language(unsigned int language)
     case 0: return "Unspecified";
 #if defined(Q9_IDENT_RISCV64)
     case 1: return "RISC-V 64 obj"; /* all resident code uses the RV64 Q9 boot ABI */
+#elif defined(__Q9_XTENSA__)
+    case 1: return "Xtensa obj";
 #else
     case 1: return "AArch64 obj"; /* all resident code was validated for the Q9 boot ABI */
 #endif
@@ -92,6 +96,8 @@ static int identify_resident(const char *path, const struct ident_options *optio
     if (q9_ident_parse(ident_resident_read, &index, (uint32_t)size, &parsed)) goto invalid;
 #if defined(Q9_IDENT_RISCV64)
     if (header[0] != 0x52 || header[1] != 0x56 || get32(header + 4, 1) != size) goto invalid;
+#elif defined(__Q9_XTENSA__)
+    if (header[0] != 0x54 || header[1] != 0x58 || get32(header + 4, 1) != size) goto invalid;
 #else
     if (header[0] != 0x79 || header[1] != 0xff || get32(header + 4, 1) != size) goto invalid;
 #endif
