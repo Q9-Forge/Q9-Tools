@@ -76,22 +76,7 @@ SUBDIRS = rdump qlib
 all:
 clean:
 
-[AQM]
-SUBDIRS = rdump qlib
-all:
-clean:
-
-[LQM]
-SUBDIRS = rdump qlib
-all:
-clean:
-
-[RQM]
-SUBDIRS = rdump qlib
-all:
-clean:
-
-[MQM]
+[target: QCC Q9 ARM64]
 SUBDIRS = rdump qlib
 all:
 clean:

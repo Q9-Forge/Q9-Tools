@@ -24,7 +24,11 @@ Build with `qmake` from this directory, for example `qmake all` for the target
 system and network tools or `qmake macCla` for the host tools; `qmake` alone
 lists the targets. The output directory is set once in the top-level
 `q9makefile` and handed to every tool with `EXPORT`; the tool directories do
-not set it. `EXPORT` needs a `qmake` that supports it.
+not set it. `EXPORT` needs a `qmake` that supports it. Where every workstation
+uses the same rule, a tool's `q9makefile` has one section per compiler and
+target system, for example `[target: QCC Q9 68K]` and `[target: QCC Q9 X86]`,
+instead of one section per configuration; this needs qmake 0.30 or later and
+its `qmake.conf` in block form (Q9-QCC `Q9-Make/README.md`).
 
 The collection is under active development.
 

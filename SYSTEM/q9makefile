@@ -2,32 +2,7 @@
 [global]
 TOOLCHAIN_FILE = ../../Q9-QCC/Q9-Make/toolchains/qmake.conf
 
-[AQQ]
-SUBDIRS = attr binex break build chown cmp copy count date dcheck deiniz del deldir devs dir dump echo events fixmod free grep help hostname ident iniz link list load makdir mbr mdir mfree mv paths pd pr printenv procs qid qsort rename save setime sleep tee touch tr unlink what
-all:
-clean:
-
-[IQQ]
-SUBDIRS = attr binex break build chown cmp copy count date dcheck deiniz del deldir devs dir dump echo events fixmod free grep help hostname ident iniz link list load makdir mbr mdir mfree mv paths pd pr printenv procs qid qsort rename save setime sleep tee touch tr unlink what
-all:
-clean:
-
-[LQQ]
-SUBDIRS = attr binex break build chown cmp copy count date dcheck deiniz del deldir devs dir dump echo events fixmod free grep help hostname ident iniz link list load makdir mbr mdir mfree mv paths pd pr printenv procs qid qsort rename save setime sleep tee touch tr unlink what
-all:
-clean:
-
-[RQQ]
-SUBDIRS = attr binex break build chown cmp copy count date dcheck deiniz del deldir devs dir dump echo events fixmod free grep help hostname ident iniz link list load makdir mbr mdir mfree mv paths pd pr printenv procs qid qsort rename save setime sleep tee touch tr unlink what
-all:
-clean:
-
-[WQQ]
-SUBDIRS = attr binex break build chown cmp copy count date dcheck deiniz del deldir devs dir dump echo events fixmod free grep help hostname ident iniz link list load makdir mbr mdir mfree mv paths pd pr printenv procs qid qsort rename save setime sleep tee touch tr unlink what
-all:
-clean:
-
-[QQQ]
+[target: QCC Q9 68K]
 SUBDIRS = attr binex break build chown cmp copy count date dcheck deiniz del deldir devs dir dump echo events fixmod free grep help hostname ident iniz link list load makdir mbr mdir mfree mv paths pd pr printenv procs qid qsort rename save setime sleep tee touch tr unlink what
 all:
 clean:
@@ -52,27 +27,7 @@ SUBDIRS = attr binex break build chown cmp copy count date dcheck deiniz del del
 all:
 clean:
 
-[AQP]
-SUBDIRS = attr binex break build chown cmp copy count date dcheck deiniz del deldir devs dir dump echo events fixmod free grep help hostname ident iniz link list load makdir mbr mdir mfree mv paths pd pr printenv procs qid qsort rename save setime sleep tee touch tr unlink what
-all:
-clean:
-
-[LQP]
-SUBDIRS = attr binex break build chown cmp copy count date dcheck deiniz del deldir devs dir dump echo events fixmod free grep help hostname ident iniz link list load makdir mbr mdir mfree mv paths pd pr printenv procs qid qsort rename save setime sleep tee touch tr unlink what
-all:
-clean:
-
-[WQP]
-SUBDIRS = attr binex break build chown cmp copy count date dcheck deiniz del deldir devs dir dump echo events fixmod free grep help hostname ident iniz link list load makdir mbr mdir mfree mv paths pd pr printenv procs qid qsort rename save setime sleep tee touch tr unlink what
-all:
-clean:
-
-[QQP]
-SUBDIRS = attr binex break build chown cmp copy count date dcheck deiniz del deldir devs dir dump echo events fixmod free grep help hostname ident iniz link list load makdir mbr mdir mfree mv paths pd pr printenv procs qid qsort rename save setime sleep tee touch tr unlink what
-all:
-clean:
-
-[PQP]
+[target: QCC Q9 X86]
 SUBDIRS = attr binex break build chown cmp copy count date dcheck deiniz del deldir devs dir dump echo events fixmod free grep help hostname ident iniz link list load makdir mbr mdir mfree mv paths pd pr printenv procs qid qsort rename save setime sleep tee touch tr unlink what
 all:
 clean:

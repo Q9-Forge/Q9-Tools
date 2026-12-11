@@ -2,32 +2,7 @@
 [global]
 TOOLCHAIN_FILE = ../../Q9-QCC/Q9-Make/toolchains/qmake.conf
 
-[AQQ]
-SUBDIRS = banner calendar cat chmod df du ls man ps rm tree uniq uptime version wc whereis who
-all:
-clean:
-
-[IQQ]
-SUBDIRS = banner calendar cat chmod df du ls man ps rm tree uniq uptime version wc whereis who
-all:
-clean:
-
-[LQQ]
-SUBDIRS = banner calendar cat chmod df du ls man ps rm tree uniq uptime version wc whereis who
-all:
-clean:
-
-[RQQ]
-SUBDIRS = banner calendar cat chmod df du ls man ps rm tree uniq uptime version wc whereis who
-all:
-clean:
-
-[WQQ]
-SUBDIRS = banner calendar cat chmod df du ls man ps rm tree uniq uptime version wc whereis who
-all:
-clean:
-
-[QQQ]
+[target: QCC Q9 68K]
 SUBDIRS = banner calendar cat chmod df du ls man ps rm tree uniq uptime version wc whereis who
 all:
 clean:
