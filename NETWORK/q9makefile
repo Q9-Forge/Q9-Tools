@@ -2,32 +2,7 @@
 [global]
 TOOLCHAIN_FILE = ../../Q9-QCC/Q9-Make/toolchains/qmake.conf
 
-[AQQ]
-SUBDIRS = beam bootptest bootpwait host hostconf ifconfig inetd intent mrecv msend netstat ping proto rdir rmsg route routectl rpcinfo rpcmap rpcnull rpcport rpcscan rpcudp rsort service tcprecv tcpsend telnet tftp
-all:
-clean:
-
-[IQQ]
-SUBDIRS = beam bootptest bootpwait host hostconf ifconfig inetd intent mrecv msend netstat ping proto rdir rmsg route routectl rpcinfo rpcmap rpcnull rpcport rpcscan rpcudp rsort service tcprecv tcpsend telnet tftp
-all:
-clean:
-
-[LQQ]
-SUBDIRS = beam bootptest bootpwait host hostconf ifconfig inetd intent mrecv msend netstat ping proto rdir rmsg route routectl rpcinfo rpcmap rpcnull rpcport rpcscan rpcudp rsort service tcprecv tcpsend telnet tftp
-all:
-clean:
-
-[RQQ]
-SUBDIRS = beam bootptest bootpwait host hostconf ifconfig inetd intent mrecv msend netstat ping proto rdir rmsg route routectl rpcinfo rpcmap rpcnull rpcport rpcscan rpcudp rsort service tcprecv tcpsend telnet tftp
-all:
-clean:
-
-[WQQ]
-SUBDIRS = beam bootptest bootpwait host hostconf ifconfig inetd intent mrecv msend netstat ping proto rdir rmsg route routectl rpcinfo rpcmap rpcnull rpcport rpcscan rpcudp rsort service tcprecv tcpsend telnet tftp
-all:
-clean:
-
-[QQQ]
+[target: QCC Q9 68K]
 SUBDIRS = beam bootptest bootpwait host hostconf ifconfig inetd intent mrecv msend netstat ping proto rdir rmsg route routectl rpcinfo rpcmap rpcnull rpcport rpcscan rpcudp rsort service tcprecv tcpsend telnet tftp
 all:
 clean:
@@ -52,27 +27,7 @@ SUBDIRS = beam bootptest bootpwait host hostconf ifconfig inetd intent mrecv mse
 all:
 clean:
 
-[AQP]
-SUBDIRS = beam bootptest bootpwait host hostconf ifconfig inetd intent mrecv msend netstat ping proto rdir rmsg route routectl rpcinfo rpcmap rpcnull rpcport rpcscan rpcudp rsort service tcprecv tcpsend telnet tftp
-all:
-clean:
-
-[LQP]
-SUBDIRS = beam bootptest bootpwait host hostconf ifconfig inetd intent mrecv msend netstat ping proto rdir rmsg route routectl rpcinfo rpcmap rpcnull rpcport rpcscan rpcudp rsort service tcprecv tcpsend telnet tftp
-all:
-clean:
-
-[WQP]
-SUBDIRS = beam bootptest bootpwait host hostconf ifconfig inetd intent mrecv msend netstat ping proto rdir rmsg route routectl rpcinfo rpcmap rpcnull rpcport rpcscan rpcudp rsort service tcprecv tcpsend telnet tftp
-all:
-clean:
-
-[QQP]
-SUBDIRS = beam bootptest bootpwait host hostconf ifconfig inetd intent mrecv msend netstat ping proto rdir rmsg route routectl rpcinfo rpcmap rpcnull rpcport rpcscan rpcudp rsort service tcprecv tcpsend telnet tftp
-all:
-clean:
-
-[PQP]
+[target: QCC Q9 X86]
 SUBDIRS = beam bootptest bootpwait host hostconf ifconfig inetd intent mrecv msend netstat ping proto rdir rmsg route routectl rpcinfo rpcmap rpcnull rpcport rpcscan rpcudp rsort service tcprecv tcpsend telnet tftp
 all:
 clean:

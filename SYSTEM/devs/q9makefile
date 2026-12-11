@@ -80,35 +80,7 @@ $(TARGET_OUTPUT_DIR)/$(APP): devs.c devs_cpymem.a
 clean:
 	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
 
-[AQP]
-all: $(TARGET_OUTPUT_DIR)/$(APP)
-$(TARGET_OUTPUT_DIR)/$(APP): devs.c
-	mkdir -p "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) --target Q9-x86 $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" devs.c
-clean:
-	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
-
-[LQP]
-all: $(TARGET_OUTPUT_DIR)/$(APP)
-$(TARGET_OUTPUT_DIR)/$(APP): devs.c
-	mkdir -p "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) --target Q9-x86 $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" devs.c
-clean:
-	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
-
-[WQP]
-all: $(TARGET_OUTPUT_DIR)/$(APP)
-$(TARGET_OUTPUT_DIR)/$(APP): devs.c
-	mkdir -p "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) --target Q9-x86 $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" devs.c
-clean:
-	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
-
-[QQP]
-all: $(TARGET_OUTPUT_DIR)/$(APP)
-$(TARGET_OUTPUT_DIR)/$(APP): devs.c
-	mkdir -p "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) --target Q9-x86 $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" devs.c
-clean:
-	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
-
-[PQP]
+[target: QCC Q9 X86]
 all: $(TARGET_OUTPUT_DIR)/$(APP)
 $(TARGET_OUTPUT_DIR)/$(APP): devs.c
 	mkdir -p "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) --target Q9-x86 $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" devs.c

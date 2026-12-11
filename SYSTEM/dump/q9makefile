@@ -5,45 +5,10 @@ APP = Qdump
 MODULE = dump
 SOURCE = dump.c
 
-[AQQ]
+[target: QCC Q9 68K]
 all: $(TARGET_OUTPUT_DIR)/$(APP)
-$(TARGET_OUTPUT_DIR)/$(APP): dump.c $(TARGET_CC) $(DEFS)/stdio.h $(LIBS)/qclib.l $(LIBS)/q9_start.r
-	mkdir -p "$(TARGET_OUTPUT_DIR)" && PATH="$(HOST_OUTPUT_DIR):$PATH" $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" $(SOURCE)
-clean:
-	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
-
-[IQQ]
-all: $(TARGET_OUTPUT_DIR)/$(APP)
-$(TARGET_OUTPUT_DIR)/$(APP): dump.c $(TARGET_CC) $(DEFS)/stdio.h $(LIBS)/qclib.l $(LIBS)/q9_start.r
-	mkdir -p "$(TARGET_OUTPUT_DIR)" && PATH="$(HOST_OUTPUT_DIR):$PATH" $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" $(SOURCE)
-clean:
-	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
-
-[LQQ]
-all: $(TARGET_OUTPUT_DIR)/$(APP)
-$(TARGET_OUTPUT_DIR)/$(APP): dump.c $(TARGET_CC) $(DEFS)/stdio.h $(LIBS)/qclib.l $(LIBS)/q9_start.r
-	mkdir -p "$(TARGET_OUTPUT_DIR)" && PATH="$(HOST_OUTPUT_DIR):$PATH" $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" $(SOURCE)
-clean:
-	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
-
-[RQQ]
-all: $(TARGET_OUTPUT_DIR)/$(APP)
-$(TARGET_OUTPUT_DIR)/$(APP): dump.c $(TARGET_CC) $(DEFS)/stdio.h $(LIBS)/qclib.l $(LIBS)/q9_start.r
-	mkdir -p "$(TARGET_OUTPUT_DIR)" && PATH="$(HOST_OUTPUT_DIR):$PATH" $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" $(SOURCE)
-clean:
-	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
-
-[WQQ]
-all: $(TARGET_OUTPUT_DIR)/$(APP)
-$(TARGET_OUTPUT_DIR)/$(APP): dump.c
-	mkdir -p "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" $(SOURCE)
-clean:
-	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
-
-[QQQ]
-all: $(TARGET_OUTPUT_DIR)/$(APP)
-$(TARGET_OUTPUT_DIR)/$(APP): dump.c
-	$(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" $(SOURCE)
+$(TARGET_OUTPUT_DIR)/$(APP): dump.c $(TARGET_TOOL_DEPS)
+	$(TARGET_RUN_PREFIX) $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" $(SOURCE)
 clean:
 	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
 
@@ -75,35 +40,7 @@ $(TARGET_OUTPUT_DIR)/$(APP): dump.c
 clean:
 	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
 
-[AQP]
-all: $(TARGET_OUTPUT_DIR)/$(APP)
-$(TARGET_OUTPUT_DIR)/$(APP): dump.c
-	mkdir -p "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) --target Q9-x86 $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" dump.c
-clean:
-	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
-
-[LQP]
-all: $(TARGET_OUTPUT_DIR)/$(APP)
-$(TARGET_OUTPUT_DIR)/$(APP): dump.c
-	mkdir -p "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) --target Q9-x86 $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" dump.c
-clean:
-	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
-
-[WQP]
-all: $(TARGET_OUTPUT_DIR)/$(APP)
-$(TARGET_OUTPUT_DIR)/$(APP): dump.c
-	mkdir -p "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) --target Q9-x86 $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" dump.c
-clean:
-	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
-
-[QQP]
-all: $(TARGET_OUTPUT_DIR)/$(APP)
-$(TARGET_OUTPUT_DIR)/$(APP): dump.c
-	mkdir -p "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) --target Q9-x86 $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" dump.c
-clean:
-	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
-
-[PQP]
+[target: QCC Q9 X86]
 all: $(TARGET_OUTPUT_DIR)/$(APP)
 $(TARGET_OUTPUT_DIR)/$(APP): dump.c
 	mkdir -p "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) --target Q9-x86 $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" dump.c
