@@ -3,7 +3,7 @@
 //
 // Description: Search files for lines that contain one of the given strings.
 // Owner:       afoe / cla
-// Version:     0.12
+// Version:     0.13
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //
@@ -14,6 +14,7 @@
 // 26-08-04| 0.10| Initial version                                                          | cla
 // 26-11-25| 0.11| File and function headers, comments in English                           | cla
 // 26-11-26| 0.12| Reword usage and diagnostic messages                                     | gud
+// 26-12-12| 0.13| Globals through q9_globals.h (Q9G) on every target                       | afoe
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <stdio.h>
@@ -22,12 +23,12 @@
 #include <string.h>
 #include <ctype.h>
 
-#if defined(__Q9_XTENSA__) || defined(__Q9_X86__)
-extern void *q9e_tool_storage(void);
-#define silent_output (*(int *)q9e_tool_storage())
-#else
-static int silent_output;
-#endif
+#include "../../include/q9_globals.h"
+
+struct q9_globals {
+    int silent_output;                  /* -s: print nothing, report by exit status */
+};
+Q9_GLOBALS_DEFINE;
 
 //-------------------------------------------------------------------------------------------------
 // Function:    usage
@@ -117,16 +118,16 @@ static int search_file(const char *path, const char **patterns, int pattern_coun
         if (invert) match = !match;
         if (match) {
             ++matches;
-            if (!silent_output && !count_only && !names_only) { if (number) printf("%ld:", line_number); fputs(line, stdout); }
+            if (!Q9G.silent_output && !count_only && !names_only) { if (number) printf("%ld:", line_number); fputs(line, stdout); }
             remaining = more;
         } else if (remaining > 0) {
-            if (!silent_output && !count_only && !names_only) { if (number) printf("%ld:", line_number); fputs(line, stdout); }
+            if (!Q9G.silent_output && !count_only && !names_only) { if (number) printf("%ld:", line_number); fputs(line, stdout); }
             --remaining;
         }
     }
     fclose(input);
-    if (!silent_output && count_only) printf("%ld\015", matches);
-    if (!silent_output && names_only && matches != 0) printf("%s\015", path);
+    if (!Q9G.silent_output && count_only) printf("%ld\015", matches);
+    if (!Q9G.silent_output && names_only && matches != 0) printf("%s\015", path);
     return 0;
 }
 
@@ -140,13 +141,13 @@ static int search_file(const char *path, const char **patterns, int pattern_coun
 int main(int argc, char **argv)
 {
     const char *patterns[64]; int pattern_count = 0; FILE *list = NULL; int insensitive=0, invert=0, count_only=0, names_only=0, number=0, more=0, names=0, status=0;
-    silent_output = 0;
+    Q9G.silent_output = 0;
     while (--argc > 0) {
         ++argv;
         if (strcmp(*argv,"-?")==0) { usage(); return 0; }
         else if (strcmp(*argv,"-i")==0) insensitive=1; else if (strcmp(*argv,"-v")==0) invert=1;
         else if (strcmp(*argv,"-c")==0) count_only=1; else if (strcmp(*argv,"-l")==0) names_only=1;
-        else if (strcmp(*argv,"-n")==0) number=1; else if (strcmp(*argv,"-s")==0) { silent_output=1; } else if (strncmp(*argv,"-m",2)==0) { const char *v=*argv+2; if (*v=='=') ++v; more=atoi(v); if (more<0) { fputs("illegal value for -m option\015",stderr); return 1; } } else if (strncmp(*argv,"-e=",3)==0) { if (pattern_count >= 64) return 1; patterns[pattern_count++] = *argv + 3; } else if (strncmp(*argv,"-f=",3)==0) { FILE *pf=fopen(*argv+3,"r"); char pbuf[256]; if (!pf) { fprintf(stderr,"unable to open '%s'\015",*argv+3); return 1; } while (fgets(pbuf,sizeof pbuf,pf)!=NULL && pattern_count < 64) { char *end=pbuf+strlen(pbuf); char *copy; while (end>pbuf&&(end[-1]=='\015'||end[-1]=='\012')) --end; *end=0; copy=(char *)malloc(strlen(pbuf)+1); if (copy) { strcpy(copy,pbuf); patterns[pattern_count++]=copy; } } fclose(pf); } else if (strcmp(*argv,"-z")==0) list=stdin;
+        else if (strcmp(*argv,"-n")==0) number=1; else if (strcmp(*argv,"-s")==0) { Q9G.silent_output=1; } else if (strncmp(*argv,"-m",2)==0) { const char *v=*argv+2; if (*v=='=') ++v; more=atoi(v); if (more<0) { fputs("illegal value for -m option\015",stderr); return 1; } } else if (strncmp(*argv,"-e=",3)==0) { if (pattern_count >= 64) return 1; patterns[pattern_count++] = *argv + 3; } else if (strncmp(*argv,"-f=",3)==0) { FILE *pf=fopen(*argv+3,"r"); char pbuf[256]; if (!pf) { fprintf(stderr,"unable to open '%s'\015",*argv+3); return 1; } while (fgets(pbuf,sizeof pbuf,pf)!=NULL && pattern_count < 64) { char *end=pbuf+strlen(pbuf); char *copy; while (end>pbuf&&(end[-1]=='\015'||end[-1]=='\012')) --end; *end=0; copy=(char *)malloc(strlen(pbuf)+1); if (copy) { strcpy(copy,pbuf); patterns[pattern_count++]=copy; } } fclose(pf); } else if (strcmp(*argv,"-z")==0) list=stdin;
         else if (strncmp(*argv,"-z=",3)==0) list=fopen(*argv+3,"r");
         else if (**argv=='-') { fprintf(stderr,"unrecognized option '%c'\015",(*argv)[1]); return 1; }
         else if (pattern_count == 0) patterns[pattern_count++] = *argv;
@@ -163,8 +164,8 @@ int main(int argc, char **argv)
             ++line_number;
             match = line_matches(line, patterns, pattern_count, insensitive);
             if (invert) match = !match;
-            if (match) { if (count_only) ++names; else if (!silent_output) { if (number) printf("%ld:", line_number); fputs(line, stdout); } remaining = more; }
-            else if (remaining > 0) { if (!count_only && !silent_output) { if (number) printf("%ld:", line_number); fputs(line, stdout); } --remaining; }
+            if (match) { if (count_only) ++names; else if (!Q9G.silent_output) { if (number) printf("%ld:", line_number); fputs(line, stdout); } remaining = more; }
+            else if (remaining > 0) { if (!count_only && !Q9G.silent_output) { if (number) printf("%ld:", line_number); fputs(line, stdout); } --remaining; }
         }
     }
     return status;
