@@ -13,6 +13,30 @@ extern void *q9e_tool_storage(void);
 static struct native_entry entries[DIR_CAPACITY];
 #endif
 struct native_dir_options { int all, plain, sorted, extended, mark, execution; };
+#define DIR_SECS_PER_DAY     86400UL
+#define DIR_SECS_PER_HOUR    3600UL
+#define DIR_SECS_PER_MIN     60UL
+#define DIR_DAYS_0000_1970   719468L    /* days from 0000-03-01 to 1970-01-01 */
+#define DIR_DAYS_PER_ERA     146097L    /* 400 Gregorian years */
+#define DIR_OS9K_FD_MTIME    32U        /* OS-9000 fd_mtime: u32 LE seconds since 1970 */
+/* Print an OS-9000 time stamp as YY/MM/DD HHMM (UTC), without static data. */
+static void dir_os9k_date(const unsigned char *fd)
+{
+    unsigned long t=(unsigned long)fd[DIR_OS9K_FD_MTIME] | (unsigned long)fd[DIR_OS9K_FD_MTIME+1]<<8 |
+                    (unsigned long)fd[DIR_OS9K_FD_MTIME+2]<<16 | (unsigned long)fd[DIR_OS9K_FD_MTIME+3]<<24;
+    unsigned long rest=t%DIR_SECS_PER_DAY, doe, yoe, doy, mp, day, month;
+    long z=(long)(t/DIR_SECS_PER_DAY)+DIR_DAYS_0000_1970, era=z/DIR_DAYS_PER_ERA, year;
+    if(!t) { fputs("--/--/-- ---- ",stdout); return; }
+    doe=(unsigned long)(z-era*DIR_DAYS_PER_ERA);                  /* day of the era */
+    yoe=(doe-doe/1460UL+doe/36524UL-doe/146096UL)/365UL;          /* year of the era */
+    doy=doe-(365UL*yoe+yoe/4UL-yoe/100UL);                        /* day of the year from March */
+    mp=(5UL*doy+2UL)/153UL;
+    day=doy-(153UL*mp+2UL)/5UL+1UL;
+    month=mp<10UL ? mp+3UL : mp-9UL;
+    year=(long)yoe+era*400L+(month<=2UL ? 1L : 0L);
+    printf("%02u/%02u/%02u %02u%02u ",(unsigned int)(year%100L),(unsigned int)month,(unsigned int)day,
+           (unsigned int)(rest/DIR_SECS_PER_HOUR),(unsigned int)(rest/DIR_SECS_PER_MIN%DIR_SECS_PER_MIN));
+}
 static void dir_usage(void)
 {
     fputs("Usage: dir [-aused] [absolute-directory ...]\015",stdout);
@@ -109,7 +133,8 @@ static int native_list(const char *name, const struct native_dir_options *option
                 unsigned long size=os9000 ? (unsigned long)fd[20] | (unsigned long)fd[21]<<8 | (unsigned long)fd[22]<<16 | (unsigned long)fd[23]<<24 : (unsigned long)fd[9]<<24 | (unsigned long)fd[10]<<16 | (unsigned long)fd[11]<<8 | fd[12];
                 if (os9000) printf("%3u.%-3u ",(unsigned int)fd[14] | (unsigned int)fd[15]<<8,(unsigned int)fd[16] | (unsigned int)fd[17]<<8);
                 else printf("%3u.%-3u ",fd[1],fd[2]);
-                if(!os9000 && fd[4]>=1 && fd[4]<=12 && fd[5]>=1 && fd[5]<=31 && fd[6]<=23 && fd[7]<=59) printf("%02u/%02u/%02u %02u%02u ",fd[3]%100U,fd[4],fd[5],fd[6],fd[7]);
+                if(os9000) dir_os9k_date(fd);
+                else if(fd[4]>=1 && fd[4]<=12 && fd[5]>=1 && fd[5]<=31 && fd[6]<=23 && fd[7]<=59) printf("%02u/%02u/%02u %02u%02u ",fd[3]%100U,fd[4],fd[5],fd[6],fd[7]);
                 else fputs("--/--/-- ---- ",stdout);
                 printf("%-10s %6lX %10lu %s%s\015",attr,(unsigned long)entries[i].id,size,entries[i].name,options->mark&&directory?"/":"");
             } else if(options->plain) {
