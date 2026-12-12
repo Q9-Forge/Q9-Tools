@@ -12,4 +12,7 @@ error_code _os_gs_fd(u_int32, unsigned char *);
 error_code _os_gs_fdinf(u_int32, u_int32, unsigned char *);
 error_code _os_gs_popt(u_int32, scf_path_opts *);
 error_code _os_ss_popt(u_int32, const scf_path_opts *);
+struct q9a_path_info;
+int q9_path_report(u_int32, struct q9a_path_info *, u_int32, u_int32);
+error_code _os_gs_size(u_int32, u_int32 *);
 #endif

@@ -4,8 +4,23 @@
     "extra": false,
     "stack": 16384
   },
+  "devs": {
+    "source": "SYSTEM/devs/devs.c",
+    "extra": false,
+    "stack": 16384
+  },
   "mdir": {
     "source": "SYSTEM/mdir/mdir.c",
+    "extra": false,
+    "stack": 16384
+  },
+  "paths": {
+    "source": "SYSTEM/paths/paths.c",
+    "extra": false,
+    "stack": 16384
+  },
+  "pd": {
+    "source": "SYSTEM/pd/pd.c",
     "extra": false,
     "stack": 16384
   },

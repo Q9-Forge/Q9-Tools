@@ -25,10 +25,14 @@
 #include <string.h>
 #include <stdint.h>
 #include <module.h>
+#ifdef __Q9_ARM64__
+#include "abi.h"
+#else
 #include <setsys.h>
+#endif
 #include "../../include/q9_error.h"
 
-#ifndef __Q9_X86__
+#if !defined(__Q9_X86__) && !defined(__Q9_ARM64__)
 #define GETSYS_READ     0x80000000U  // _getsys(): read (not set) the system global
 #define GETSYS_WORD     2            // _getsys(): size of a word value
 #define GETSYS_LONG     4            // _getsys(): size of a long value
@@ -62,11 +66,36 @@ static unsigned char table_copy[TABLE_BYTES];
 static void usage(void)
 {
     fputs("Usage:    devs [<opts>]\015", stdout);
+#ifdef __Q9_ARM64__
+    fputs("Purpose:  list initialized devices\015", stdout);
+    fputs("Options:\015     -a  include idle descriptors and selectors\015", stdout);
+    fputs("     -?  show this help message\015", stdout);
+#else
     fputs("Purpose:  show system device table entries\015", stdout);
     fputs("Options:\015     -?  show this help message\015", stdout);
+#endif
 }
 
-#ifndef __Q9_X86__
+#ifdef __Q9_ARM64__
+static int list_devices(int all)
+{
+    struct q9a_device_info device;
+    int cursor = 0;
+    fputs("Device     Driver     Manager    Paths  Refs  Attach  Status\015", stdout);
+    while ((cursor = q9_device_next(cursor, &device)) > 0) {
+        if (!all && !device.active) continue;
+        printf("%-10s %-10s %-10s %5u %5u %7u  %s\015",
+               device.name, device.driver[0] ? device.driver : "-", device.manager,
+               device.paths, device.references, device.attachments,
+               device.selector ? "Selector" : device.active ? "Active" : "Idle");
+    }
+    if (cursor < 0) {
+        fprintf(stderr, "devs: device query failed, error %d\015", -cursor);
+        return 1;
+    }
+    return 0;
+}
+#elif !defined(__Q9_X86__)
 //-------------------------------------------------------------------------------------------------
 // Function:    get_long
 // Description: Read a big-endian 32-bit value from the copied table.
@@ -194,8 +223,17 @@ static int list_devices(void)
 //-------------------------------------------------------------------------------------------------
 int main(int argc, char **argv)
 {
+#ifdef __Q9_ARM64__
+    int all = 0;
+#endif
     while (--argc > 0) {
         ++argv;
+#ifdef __Q9_ARM64__
+        if (strcmp(*argv, "-a") == 0) {
+            all = 1;
+            continue;
+        }
+#endif
         if (strcmp(*argv, "-?") == 0) {
             usage();
             return 0;
@@ -218,6 +256,8 @@ int main(int argc, char **argv)
         printf("Device list address: $%08x\015", (unsigned int)address);
         return 0;
     }
+#elif defined(__Q9_ARM64__)
+    return list_devices(all);
 #else
     return list_devices();
 #endif

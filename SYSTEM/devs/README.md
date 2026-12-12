@@ -10,6 +10,26 @@ devs        list the used entries of the device table
 devs -?     usage text
 ```
 
+## Q9/ARM64
+
+Run `devs` to list initialized devices. Use `devs -a` to include idle
+descriptors and selectors. Neither command opens the devices it reports.
+
+| Column | Meaning |
+| --- | --- |
+| Device | Descriptor name with a leading slash |
+| Driver | Driver module, or a dash for devices such as pipes |
+| Manager | File manager module |
+| Paths | Distinct open system paths |
+| Refs | References to those paths, including duplicates and inherited paths |
+| Attach | Explicit attachments held by commands such as `iniz` |
+| Status | Active for a registered device, Idle for a descriptor alone, Selector for a descriptor such as `/w` |
+
+On a freshly booted Pi 400, run `iniz w2`, `devs`, `deiniz w2` and
+`devs` to see the device appear and disappear. Run
+`devs >/w2` with the window attached to see the output path itself.
+The ARM64 command requires a kernel and IOMan with Q9A_DEVICE support.
+
 ## Q9/68k
 
 Size, number and address of the table come from the system globals
