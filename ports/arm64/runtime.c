@@ -43,3 +43,14 @@ error_code _os_writln(path_id path, const void *buffer, u_int32 *count)
 {
     return line_io(Q9A_I_WRITLN, path, buffer, count);
 }
+
+/* Device table tokens are opaque and may survive the attaching process. */
+void *attach(const char *name, int mode)
+{
+    int64_t id = service(Q9A_I_ATTACH, (uintptr_t)name, (unsigned)mode).value;
+    return id > 0 ? (void *)(uintptr_t)id : NULL;
+}
+int detach(void *device)
+{
+    return (int)service(Q9A_I_DETACH, (uintptr_t)device, 0).value;
+}

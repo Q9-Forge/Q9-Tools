@@ -3,6 +3,8 @@
 #include <types.h>
 typedef u_int32 path_id;
 #define FAM_READ 1U
+#define FAM_ATTACH_LOOKUP 0x100U
+#define FAM_ATTACH_ENSURE 0x200U
 #define FAM_WRITE 2U
 #define FAM_EXEC 4U
 #define FAM_SHARE 0x40U
