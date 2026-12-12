@@ -1,23 +1,32 @@
 # rbf
 
-Kommandozeilenwerkzeug für rohe RBF-Dateisystemabbilder. Python 3 wird benötigt; weitere Pakete sind nicht erforderlich.
+German version: [README_de.md](README_de.md)
 
-Die Beispiele werden aus dem Verzeichnis `Q9-Tools/DEVELOPMENT/rbf` ausgeführt. Eine Übersicht bietet `./rbf -?`; für einzelne Befehle funktioniert beispielsweise `./rbf create -?`.
+Command-line tool for raw RBF file system images. Python 3 is required; no other packages are needed.
+
+The examples run from `Q9-Tools/DEVELOPMENT/rbf`. `./rbf -?` gives an overview, `./rbf create -?` the options of one command.
 
 ```sh
-# Leeres OS-9/68k-Image
-./rbf create disk68.img --format os9-68k --size 10M --label DATEN
+# empty OS-9/68k image
+./rbf create disk68.img --format os9-68k --size 10M --label DATA
 
-# OS-9000/x86-Image mit Inhalt aus einem Verzeichnis
-./rbf create diskx86.img --format os9000-x86 --size 10M --tree ./dateien
+# OS-9000/x86 image with the content of a directory
+./rbf create diskx86.img --format os9000-x86 --size 10M --tree ./files
+
+# a file at a fixed place (e.g. a boot file the loader reads in one piece)
+./rbf create flash.img --format os9-68k --sector-size 512 --size 8064K --tree ./dd --place Q9Boot=128
 
 ./rbf list diskx86.img
-./rbf extract diskx86.img ./ausgabe
+./rbf extract diskx86.img ./output
 python3 test_rbf.py
 ```
 
-`--size` nimmt Bytes oder die binären Suffixe `K`, `M`, `G` entgegen. Das Image muss neu sein. `--sector-size` wählt beim Erzeugen 256, 512, 1024, 2048 oder 4096 Bytes; Standard sind 256 für OS-9/68k und 512 für OS-9000/x86. Die Blockgröße muss zum Treiber passen. Beim Lesen wird sie aus dem Identifikationssektor übernommen; bei alten 68k-Images ohne diese Angabe gilt 256. Mit `--sector-size` lässt sie sich beim Lesen überschreiben. `--offset` gibt den Anfang des Dateisystems innerhalb einer Containerdatei in Bytes an.
+`--size` takes bytes or the binary suffixes `K`, `M`, `G`. The image must be new. `--sector-size` selects 256, 512, 1024, 2048 or 4096 bytes when creating; the default is 256 for OS-9/68k and 512 for OS-9000/x86. The block size must match the driver. When reading, it comes from the identification sector; old 68k images without it use 256. `--sector-size` overrides it when reading. `--offset` gives the start of the file system inside a container file in bytes.
 
-Das Werkzeug erzeugt klassische OS-9/68k-RBF-Dateisysteme und Little-Endian-OS-9000/x86-RBF-Dateisysteme. Das OS-9000-Layout folgt der Beschreibung im OS-9 Technical I/O Manual und der Initialisierung des Microware-RAM-Disk-Treibers. Bootsektoren, Partitionstabellen und bootfähige Systeme werden nicht erzeugt. Die Dateinamen beim Import müssen ASCII und höchstens 28 Zeichen (68k) bzw. 43 Zeichen (OS-9000) lang sein; symbolische Links und Sonderdateien werden abgewiesen. Inhalte werden binär kopiert; Besitz, Rechte und Zeitstempel werden nicht übertragen. Extraktion legt ein neues Zielverzeichnis an. RBF-Hardlinks und Verzeichniszyklen werden beim Lesen abgewiesen. OS-9000-Symlinks werden als gewöhnliche Dateien mit ihrem gespeicherten Inhalt ausgegeben.
+The tool writes classic OS-9/68k RBF file systems and little-endian OS-9000/x86 RBF file systems. The OS-9000 layout follows the OS-9 Technical I/O Manual and the initialisation of the RAM disk driver. Boot sectors, partition tables and bootable systems are not written. Imported names must be ASCII and at most 28 (68k) or 43 (OS-9000) characters; symbolic links and special files are refused. Content is copied byte by byte; owner, permissions and time stamps are not transferred. Extraction creates a new destination directory. RBF hard links and directory cycles are refused when reading. OS-9000 symbolic links are written out as ordinary files with their stored content.
 
-Die Images wurden durch Rundlauf und unabhängige Leseprogramme geprüft. Ein Mount- und Schreibtest unter echtem OS-9000 steht noch aus. Vor produktivem Einsatz mit dem jeweiligen Treiber und der gewünschten Hardware testen.
+`--place PATH=LSN` (`os9-68k` only, may be repeated) stores the data of a file of `--tree` contiguously from the given LSN; the area is reserved before the rest of the content. The ESP32 port needs this: its loader reads `Q9Boot` from LSN 128 in one piece.
+
+`qmake -P ACA` (or `ACI`, `ICI`, `LGL`, `RGR`, `HGH`) installs `rbf` into `DEVTOOLS/<host>/BIN`; the image scripts of `Q9-OS/tools/image` find it there or through `Q9_RBF`.
+
+The images were checked by round trips and independent readers. A mount and write test under real OS-9000 is still open. Test with the driver and hardware in question before productive use.

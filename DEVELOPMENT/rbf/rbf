@@ -32,10 +32,12 @@ def encode(name, limit):
 
 
 class ClassicWriter:
-    def __init__(self, path, size, sector, label):
+    def __init__(self, path, size, sector, label, places=None):
         if size % sector or size < sector * 5:
             raise ValueError('size must be a multiple of sector size and at least 5 sectors')
         self.sector, self.total = sector, size // sector
+        self.places = places or {}      # lower-case path in the tree -> first LSN of its data
+        self.reserved = []              # (first LSN, end LSN) of placed data, kept out of alloc
         if self.total > 0xffffff:
             raise ValueError('more than 0xffffff sectors')
         self.cluster = max(1, (self.total + 65535 * 8 - 1) // (65535 * 8))
@@ -60,9 +62,20 @@ class ClassicWriter:
         self.put(0, idb)
 
     def mark(self, cluster): self.map[cluster // 8] |= 0x80 >> (cluster % 8)
+    def reserve(self, path, lsn, count):
+        """Keep count sectors from lsn for the data of path (--place); call before the tree."""
+        if lsn % self.cluster: raise ValueError(f'--place {path}: LSN {lsn} is not at a cluster start')
+        end = lsn + (count + self.cluster - 1) // self.cluster * self.cluster
+        if lsn < self.next or end > self.total: raise ValueError(f'--place {path}: LSN {lsn} outside the free area')
+        if any(lsn < e and s < end for s, e in self.reserved): raise ValueError(f'--place {path}: overlaps another file')
+        for c in range(lsn // self.cluster, end // self.cluster): self.mark(c)
+        self.reserved.append((lsn, end))
     def alloc(self, count):
         count = (count + self.cluster - 1) // self.cluster * self.cluster
         start = self.next
+        for s, e in sorted(self.reserved):     # skip the placed files
+            if start < e and s < start + count: start = e
+        self.next = start
         if start + count > self.total: raise ValueError('image is full')
         for c in range(start // self.cluster, (start + count) // self.cluster): self.mark(c)
         self.next += count
@@ -70,14 +83,14 @@ class ClassicWriter:
     def put(self, lsn, data):
         self.f.seek(lsn * self.sector)
         self.f.write(data)
-    def fd(self, lsn, directory, data):
+    def fd(self, lsn, directory, data, at=None):
         fd = bytearray(self.sector)
         fd[0] = 0xbf if directory else 0x3f
         fd[8] = 1
         fd[9:13] = len(data).to_bytes(4, 'big')
         count = (len(data) + self.sector - 1) // self.sector
         if count:
-            start = self.alloc(count)
+            start = self.alloc(count) if at is None else at
             self.put(start, data)
             pos = 16
             while count:
@@ -98,7 +111,7 @@ class ClassicWriter:
             ent[29:32] = child.to_bytes(3, 'big')
             data += ent
         self.fd(lsn, True, data)
-    def tree(self, path, fd, parent):
+    def tree(self, path, fd, parent, rel=''):
         entries = []
         children = sorted(path.iterdir(), key=lambda p: p.name.lower())
         seen = set()
@@ -111,10 +124,12 @@ class ClassicWriter:
                 raise ValueError(f'unsupported file type: {child}')
             target = self.alloc(1)
             entries.append((child.name, target))
-            if child.is_dir(): self.tree(child, target, fd)
-            else: self.fd(target, False, child.read_bytes())
+            here = (rel + '/' + child.name).lstrip('/').lower()
+            if child.is_dir(): self.tree(child, target, fd, here)
+            else: self.fd(target, False, child.read_bytes(), self.places.pop(here, None))
         self.write_dir(fd, parent, entries)
     def close(self):
+        if self.places: raise ValueError('--place: not in the tree: ' + ', '.join(sorted(self.places)))
         self.f.seek(self.sector)
         self.f.write(self.map)
         self.f.close()
@@ -341,6 +356,8 @@ def main():
     c.add_argument('--format', choices=['os9-68k', 'os9000-x86'], required=True)
     c.add_argument('--sector-size', type=int, choices=[256,512,1024,2048,4096])
     c.add_argument('--label', default='RBF'); c.add_argument('--tree', type=Path)
+    c.add_argument('--place', action='append', default=[], metavar='PATH=LSN',
+                   help='store the data of PATH (in --tree) contiguously from LSN on (os9-68k only)')
     for name in ('list', 'extract'):
         q = sub.add_parser(name); q.add_argument('image')
         q.add_argument('-?', action='help', help='show this help message and exit')
@@ -355,8 +372,19 @@ def main():
                 raise ValueError('image must not be inside the source tree')
             cls = X86Writer if a.format == 'os9000-x86' else ClassicWriter
             sector = a.sector_size or (512 if a.format == 'os9000-x86' else 256)
-            w = cls(a.image, a.size, sector, a.label)
+            places = {}
+            for item in a.place:
+                path, sep, lsn = item.rpartition('=')
+                if not sep or not path or not a.tree: raise ValueError('--place needs PATH=LSN and --tree')
+                if a.format != 'os9-68k': raise ValueError('--place is only supported for os9-68k')
+                source = a.tree / path
+                if not source.is_file(): raise ValueError(f'--place: no file {path} in the tree')
+                places[path.strip('/').lower()] = (int(lsn, 0), source.stat().st_size)
+            w = cls(a.image, a.size, sector, a.label, {k: v[0] for k, v in places.items()}) if places \
+                else cls(a.image, a.size, sector, a.label)
             try:
+                for path, (lsn, size) in places.items():
+                    w.reserve(path, lsn, (size + sector - 1) // sector)
                 if a.tree: w.tree(a.tree, w.root, w.root)
                 else: w.write_dir(w.root, w.root, [])
                 w.close()
