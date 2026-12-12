@@ -346,8 +346,207 @@ class Reader:
         yield from visit(self.root, [])
 
 
+class Checker:
+    """Consistency check: every block the directory tree, the descriptors and the bitmap use must
+    be marked in the bitmap exactly once; marked blocks that nothing uses are lost ("leaked")."""
+    VOLUME_LINK = 1                     # the root has one link more than entries point to it
+
+    def __init__(self, reader):
+        self.r, self.errors, self.used = reader, [], {}
+        self.files = self.dirs = 0
+
+    def error(self, text): self.errors.append(text)
+
+    def raw(self, n, count=1):
+        self.r.f.seek(self.r.base + n * self.r.s)
+        return self.r.f.read(count * self.r.s)
+
+    def use(self, block, what):
+        if not 0 <= block < self.r.total:
+            self.error(f'{what}: block {block} outside the volume'); return False
+        if block in self.used:
+            self.error(f'block {block} used twice: {self.used[block]} and {what}'); return False
+        self.used[block] = what
+        return True
+
+    def run(self):
+        return self.run_x86() if self.r.x86 else self.run_classic()
+
+    # ---- OS-9000 ------------------------------------------------------------------------
+    def descriptor(self, lsn, what):
+        """Check an FD chain; return (flags, size, links, data blocks in file order) or None."""
+        s, blocks, seen, current = self.r.s, [], [], lsn
+        while True:
+            if current in seen: self.error(f'{what}: descriptor chain loops at {current}'); return None
+            if not self.use(current, what + (' (descriptor)' if current == lsn else ' (continuation descriptor)')):
+                return None
+            fd = self.raw(current)
+            if struct.unpack_from('<I', fd)[0] != 0xfdb0b0fd:
+                self.error(f'{what}: no descriptor at {current}'); return None
+            parity = 0xffffffff
+            for word in struct.iter_unpack('<I', fd): parity ^= word[0]
+            if parity: self.error(f'{what}: parity error in descriptor {current}')
+            if current == lsn:
+                flags, links, size = struct.unpack_from('<I', fd, 8)[0], struct.unpack_from('<H', fd, 18)[0], struct.unpack_from('<I', fd, 20)[0]
+            seen.append(current)
+            if not flags & 0x10000:
+                for off in range(48, s - 8, 8):
+                    start, count = struct.unpack_from('<II', fd, off)
+                    if not count: break
+                    for b in range(start, start + count):
+                        if self.use(b, what): blocks.append(b)
+            prev, nxt = struct.unpack_from('<II', fd, s - 8)
+            if current != lsn and prev != seen[-2]:
+                self.error(f'{what}: link_prev of descriptor {current} is {prev}, expected {seen[-2]}')
+            if not nxt or nxt == lsn: break
+            if flags & 0x10000: self.error(f'{what}: inline file with continuation descriptor'); return None
+            current = nxt
+        root_prev = struct.unpack_from('<I', self.raw(lsn), s - 8)[0]
+        if root_prev not in (0, seen[-1]):
+            self.error(f'{what}: link_prev of the root descriptor is {root_prev}, expected {seen[-1]}')
+        if flags & 0x10000:
+            if size > s - 56: self.error(f'{what}: inline size {size} too large')
+        elif size > len(blocks) * s:
+            self.error(f'{what}: size {size} larger than its {len(blocks)} blocks')
+        return flags, size, links, blocks
+
+    def content(self, flags, size, blocks, lsn):
+        if flags & 0x10000: return self.raw(lsn)[48:48 + size]
+        return b''.join(self.raw(b) for b in blocks)[:size]
+
+    def run_x86(self):
+        s = self.r.s
+        ident = self.raw(0)
+        self.used[0] = 'identification block'
+        bitmap_fd = struct.unpack_from('<I', ident, 28)[0]
+        info = self.descriptor(bitmap_fd, 'bitmap')
+        if not info: return self.errors, []
+        _, size, _, mapblocks = info
+        bitmap = b''.join(self.raw(b) for b in mapblocks)
+        if size * 8 < self.r.total: self.error('bitmap smaller than the volume')
+        links, refs, kinds, visited, dirs = {}, {}, {}, set(), set()
+
+        def visit(lsn, path, parent):
+            info = self.descriptor(lsn, path)
+            if not info: return
+            flags, size, nlinks, blocks = info
+            links[lsn], kinds[lsn] = nlinks, path
+            if not flags & 0x8000: self.files += 1; return
+            self.dirs += 1
+            dirs.add(lsn)
+            if size % 64: self.error(f'{path}: directory size {size} not a multiple of 64'); return
+            data, names = self.content(flags, size, blocks, lsn), set()
+            for off in range(0, size, 64):
+                raw = data[off:off + 44].split(b'\0')[0]
+                if not raw: continue
+                child = struct.unpack_from('<I', data, off + 60)[0]
+                refs[child] = refs.get(child, 0) + 1
+                name = raw.decode('latin1')
+                if name == '.':
+                    if child != lsn: self.error(f'{path}: "." points to {child}')
+                    continue
+                if name == '..':
+                    if child != parent: self.error(f'{path}: ".." points to {child}, expected {parent}')
+                    continue
+                if name.lower() in names: self.error(f'{path}: duplicate name {name}')
+                names.add(name.lower())
+                if any(c < 33 or c > 126 or c in b'/\\' for c in raw): self.error(f'{path}: invalid name {raw!r}')
+                if child in visited:
+                    if child in dirs: self.error(f'{path}/{name}: second link to a directory')
+                    continue                                  # hard link to a file
+                visited.add(child)
+                visit(child, f'{path}/{name}', lsn)
+
+        visited.add(self.r.root)
+        refs[self.r.root] = self.VOLUME_LINK
+        visit(self.r.root, '', self.r.root)
+        for lsn, n in links.items():
+            if refs.get(lsn, 0) != n:
+                self.error(f'{kinds[lsn] or "/"}: link count {n}, but {refs.get(lsn, 0)} references')
+        return self.errors, self.compare([bool(bitmap[b // 8] & 0x80 >> b % 8) for b in range(self.r.total)], 1)
+
+    # ---- classic OS-9 -------------------------------------------------------------------
+    def run_classic(self):
+        s, ident = self.r.s, self.raw(0)
+        mapbytes, cluster = be(ident[4:6]), be(ident[6:8]) or 1
+        if mapbytes * 8 * cluster < self.r.total: self.error('bitmap smaller than the volume')
+        for n in range(0, 1 + (mapbytes + s - 1) // s):
+            self.use(n, 'identification block' if not n else 'bitmap')
+        bitmap = self.raw(1, (mapbytes + s - 1) // s)[:mapbytes]
+        seen = set()
+
+        def visit(lsn, path, parent):
+            if not self.use(lsn, path + ' (descriptor)'): return
+            fd = self.raw(lsn)
+            directory, size, blocks = bool(fd[0] & 0x80), be(fd[9:13]), []
+            for off in range(16, s - 4, 5):
+                start, count = be(fd[off:off + 3]), be(fd[off + 3:off + 5])
+                if not count: break
+                for b in range(start, start + count):
+                    if self.use(b, path): blocks.append(b)
+            if size > len(blocks) * s: self.error(f'{path}: size {size} larger than its {len(blocks)} sectors')
+            if not directory: self.files += 1; return
+            self.dirs += 1
+            if size % 32: self.error(f'{path}: directory size {size} not a multiple of 32'); return
+            data = b''.join(self.raw(b) for b in blocks)[:size]
+            for off in range(0, size, 32):
+                raw = data[off:off + 28]
+                if not raw[0]: continue
+                end = next((i for i, c in enumerate(raw) if c & 128), None)
+                if end is None: self.error(f'{path}: unterminated name'); continue
+                name = (raw[:end] + bytes([raw[end] & 127])).decode('latin1')
+                child = be(data[off + 29:off + 32])
+                if name == '.':
+                    if child != lsn: self.error(f'{path}: "." points to {child}')
+                    continue
+                if name == '..':
+                    if child != parent: self.error(f'{path}: ".." points to {child}, expected {parent}')
+                    continue
+                if child in seen: self.error(f'{path}/{name}: second link to {child}'); continue
+                seen.add(child)
+                visit(child, f'{path}/{name}', lsn)
+
+        seen.add(self.r.root)
+        visit(self.r.root, '', self.r.root)
+        clusters = (self.r.total + cluster - 1) // cluster
+        marked = [bool(bitmap[c // 8] & 0x80 >> c % 8) for c in range(clusters)]
+        return self.errors, self.compare(marked, cluster)
+
+    def compare(self, marked, cluster):
+        """Compare bitmap bits (per cluster) with the used blocks; return the leaked clusters."""
+        in_use = [False] * len(marked)
+        for b in self.used: in_use[b // cluster] = True
+        leaked = []
+        for c, (bit, used) in enumerate(zip(marked, in_use)):
+            if used and not bit:
+                first = c * cluster
+                owner = next(self.used[b] for b in range(first, first + cluster) if b in self.used)
+                self.error(f'block {first} is in use ({owner}) but free in the bitmap')
+            elif bit and not used: leaked.append(c)
+        return leaked
+
+    def fix(self, image, leaked):
+        """Clear the bits of leaked clusters in the bitmap of the image."""
+        with open(image, 'r+b') as f:
+            if self.r.x86:
+                ident = self.raw(0)
+                fd = self.raw(struct.unpack_from('<I', ident, 28)[0])
+                places = []
+                for off in range(48, self.r.s - 8, 8):
+                    start, count = struct.unpack_from('<II', fd, off)
+                    if not count: break
+                    places += range(start, start + count)
+            else:
+                places = range(1, 1 + (be(self.raw(0)[4:6]) + self.r.s - 1) // self.r.s)
+            for c in leaked:
+                block = places[c // 8 // self.r.s]
+                pos = self.r.base + block * self.r.s + c // 8 % self.r.s
+                f.seek(pos); byte = f.read(1)[0]
+                f.seek(pos); f.write(bytes([byte & ~(0x80 >> c % 8) & 0xff]))
+
+
 def main():
-    p = argparse.ArgumentParser(description='Create empty or populated OS-9/68k and OS-9000/x86 RBF images; list and extract their contents.')
+    p = argparse.ArgumentParser(description='Create empty or populated OS-9/68k and OS-9000/x86 RBF images; list, extract and check their contents.')
     p.add_argument('-?', action='help', help='show this help message and exit')
     sub = p.add_subparsers(dest='cmd', required=True)
     c = sub.add_parser('create')
@@ -358,10 +557,12 @@ def main():
     c.add_argument('--label', default='RBF'); c.add_argument('--tree', type=Path)
     c.add_argument('--place', action='append', default=[], metavar='PATH=LSN',
                    help='store the data of PATH (in --tree) contiguously from LSN on (os9-68k only)')
-    for name in ('list', 'extract'):
+    for name in ('list', 'extract', 'check'):
         q = sub.add_parser(name); q.add_argument('image')
         q.add_argument('-?', action='help', help='show this help message and exit')
         if name == 'extract': q.add_argument('destination', type=Path)
+        if name == 'check': q.add_argument('--fix', action='store_true',
+                                          help='free lost blocks (only when nothing else is wrong)')
         q.add_argument('--sector-size', type=int, choices=[256,512,1024,2048,4096])
         q.add_argument('--offset', type=number, default=0, help='volume byte offset')
     a = p.parse_args()
@@ -392,6 +593,20 @@ def main():
                 w.f.close()
                 os.unlink(a.image)
                 raise
+        elif a.cmd == 'check':
+            c = Checker(Reader(a.image, a.sector_size, a.offset))
+            errors, leaked = c.run()
+            for e in errors: print(f'error: {e}')
+            unit = 'blocks' if c.r.x86 else 'clusters'
+            if leaked:
+                print(f'lost: {len(leaked)} {unit} marked in the bitmap but not used'
+                      f' (first {", ".join(map(str, leaked[:8]))})')
+            if leaked and a.fix and not errors:
+                c.fix(a.image, leaked)
+                print(f'fixed: {len(leaked)} {unit} freed'); leaked = []
+            print(f'{c.files} files, {c.dirs} directories, {len(c.used)} blocks in use: '
+                  + ('consistent' if not errors and not leaked else 'NOT consistent'))
+            return 1 if errors or leaked else 0
         else:
             v = Reader(a.image, a.sector_size, a.offset)
             if a.cmd == 'extract':

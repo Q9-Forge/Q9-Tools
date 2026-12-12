@@ -18,6 +18,7 @@ The examples run from `Q9-Tools/DEVELOPMENT/rbf`. `./rbf -?` gives an overview, 
 
 ./rbf list diskx86.img
 ./rbf extract diskx86.img ./output
+./rbf check diskx86.img          # consistency; --fix frees lost blocks
 python3 test_rbf.py
 ```
 
@@ -26,6 +27,8 @@ python3 test_rbf.py
 The tool writes classic OS-9/68k RBF file systems and little-endian OS-9000/x86 RBF file systems. The OS-9000 layout follows the OS-9 Technical I/O Manual and the initialisation of the RAM disk driver. Boot sectors, partition tables and bootable systems are not written. Imported names must be ASCII and at most 28 (68k) or 43 (OS-9000) characters; symbolic links and special files are refused. Content is copied byte by byte; owner, permissions and time stamps are not transferred. Extraction creates a new destination directory. RBF hard links and directory cycles are refused when reading. OS-9000 symbolic links are written out as ordinary files with their stored content.
 
 `--place PATH=LSN` (`os9-68k` only, may be repeated) stores the data of a file of `--tree` contiguously from the given LSN; the area is reserved before the rest of the content. The ESP32 port needs this: its loader reads `Q9Boot` from LSN 128 in one piece.
+
+`check` walks the directory tree and compares the blocks it uses (descriptors, OS-9000 continuation descriptors, segments, bitmap, identification block) with the allocation bitmap. It reports blocks used twice or outside the volume, used blocks that are free in the bitmap, descriptor parity and chain links, `.`/`..`, sizes beyond the allocated blocks and, for OS-9000, link counts (the root counts one link more than entries point to it, as in the RAM disk driver). Blocks marked in the bitmap that nothing uses are reported as lost; `--fix` frees them, but only when nothing else is wrong. Exit status 0 means consistent. Classic volumes are checked per cluster and without link counts.
 
 `qmake -P ACA` (or `ACI`, `ICI`, `LGL`, `RGR`, `HGH`) installs `rbf` into `DEVTOOLS/<host>/BIN`; the image scripts of `Q9-OS/tools/image` find it there or through `Q9_RBF`.
 
