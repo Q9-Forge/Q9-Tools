@@ -1,0 +1,382 @@
+#!/usr/bin/env python3
+"""Raw OS-9 RBF image utility."""
+import argparse
+import os
+from pathlib import Path
+import struct
+import sys
+import time
+
+
+def number(s):
+    s = s.upper()
+    factors = {'K': 1024, 'M': 1024**2, 'G': 1024**3}
+    try:
+        return int(s[:-1]) * factors[s[-1]] if s[-1:] in factors else int(s)
+    except ValueError:
+        raise argparse.ArgumentTypeError('size must be bytes or use K, M, G')
+
+
+def be(b):
+    return int.from_bytes(b, 'big')
+
+
+def encode(name, limit):
+    try:
+        b = name.encode('ascii')
+    except UnicodeEncodeError:
+        raise ValueError(f'non-ASCII name: {name!r}')
+    if not b or len(b) > limit or any(c < 33 or c > 126 or c in b'/\\' for c in b):
+        raise ValueError(f'invalid RBF name (max {limit} ASCII characters): {name!r}')
+    return b[:-1] + bytes([b[-1] | 128])
+
+
+class ClassicWriter:
+    def __init__(self, path, size, sector, label):
+        if size % sector or size < sector * 5:
+            raise ValueError('size must be a multiple of sector size and at least 5 sectors')
+        self.sector, self.total = sector, size // sector
+        if self.total > 0xffffff:
+            raise ValueError('more than 0xffffff sectors')
+        self.cluster = max(1, (self.total + 65535 * 8 - 1) // (65535 * 8))
+        if self.cluster > 65535:
+            raise ValueError('image too large')
+        self.mapbytes = ((self.total + self.cluster - 1) // self.cluster + 7) // 8
+        self.map = bytearray(self.mapbytes)
+        self.next = (1 + (self.mapbytes + sector - 1) // sector + self.cluster - 1) // self.cluster * self.cluster
+        self.f = open(path, 'xb+')
+        self.f.truncate(size)
+        for n in range(self.next // self.cluster): self.mark(n)
+        root = self.alloc(1)
+        self.root = root
+        idb = bytearray(sector)
+        idb[0:3] = self.total.to_bytes(3, 'big')
+        idb[3] = 1
+        idb[4:6] = self.mapbytes.to_bytes(2, 'big')
+        idb[6:8] = self.cluster.to_bytes(2, 'big')
+        idb[8:11] = root.to_bytes(3, 'big')
+        idb[0x1f:0x1f+len(encode(label, 32))] = encode(label, 32)
+        idb[0x68:0x6a] = sector.to_bytes(2, 'big')
+        self.put(0, idb)
+
+    def mark(self, cluster): self.map[cluster // 8] |= 0x80 >> (cluster % 8)
+    def alloc(self, count):
+        count = (count + self.cluster - 1) // self.cluster * self.cluster
+        start = self.next
+        if start + count > self.total: raise ValueError('image is full')
+        for c in range(start // self.cluster, (start + count) // self.cluster): self.mark(c)
+        self.next += count
+        return start
+    def put(self, lsn, data):
+        self.f.seek(lsn * self.sector)
+        self.f.write(data)
+    def fd(self, lsn, directory, data):
+        fd = bytearray(self.sector)
+        fd[0] = 0xbf if directory else 0x3f
+        fd[8] = 1
+        fd[9:13] = len(data).to_bytes(4, 'big')
+        count = (len(data) + self.sector - 1) // self.sector
+        if count:
+            start = self.alloc(count)
+            self.put(start, data)
+            pos = 16
+            while count:
+                n = min(count, 65535)
+                if pos + 5 > self.sector: raise ValueError('file needs too many segments')
+                fd[pos:pos+3] = start.to_bytes(3, 'big')
+                fd[pos+3:pos+5] = n.to_bytes(2, 'big')
+                start += n
+                count -= n
+                pos += 5
+        self.put(lsn, fd)
+    def write_dir(self, lsn, parent, entries):
+        data = bytearray()
+        for name, child in [('..', parent), ('.', lsn)] + entries:
+            ent = bytearray(32)
+            enc = encode(name, 28)
+            ent[:len(enc)] = enc
+            ent[29:32] = child.to_bytes(3, 'big')
+            data += ent
+        self.fd(lsn, True, data)
+    def tree(self, path, fd, parent):
+        entries = []
+        children = sorted(path.iterdir(), key=lambda p: p.name.lower())
+        seen = set()
+        for child in children:
+            encode(child.name, 28)
+            key = child.name.lower()
+            if key in seen: raise ValueError(f'case-insensitive name collision: {child.name}')
+            seen.add(key)
+            if child.is_symlink() or not (child.is_file() or child.is_dir()):
+                raise ValueError(f'unsupported file type: {child}')
+            target = self.alloc(1)
+            entries.append((child.name, target))
+            if child.is_dir(): self.tree(child, target, fd)
+            else: self.fd(target, False, child.read_bytes())
+        self.write_dir(fd, parent, entries)
+    def close(self):
+        self.f.seek(self.sector)
+        self.f.write(self.map)
+        self.f.close()
+
+
+class X86Writer:
+    """OS-9000 little-endian RBF, using the RAM disk's on-disk layout."""
+    def __init__(self, path, size, sector, label):
+        if size % sector or size < sector * 5:
+            raise ValueError('size must be a multiple of block size and at least 5 blocks')
+        self.s = sector
+        self.total = size // sector
+        if self.total > 0xffffffff:
+            raise ValueError('too many blocks')
+        try:
+            name = label.encode('ascii')
+        except UnicodeEncodeError:
+            raise ValueError('volume label must be ASCII')
+        if not name or len(name) > 31 or b'\0' in name:
+            raise ValueError('volume label must contain 1 to 31 ASCII characters')
+        self.mapblocks = (self.total + sector * 8 - 1) // (sector * 8)
+        self.next = 3 + self.mapblocks
+        if self.next >= self.total:
+            raise ValueError('image is too small for its bitmap and root directory')
+        self.bitmap = bytearray(b'\xff' * (self.mapblocks * sector))
+        for i in range(self.next, self.total):
+            self.bitmap[i // 8] &= ~(0x80 >> (i % 8))
+        self.f = open(path, 'xb+')
+        self.f.truncate(size)
+        self.root = 2
+        self.label = name
+
+    def alloc(self, count):
+        start = self.next
+        if start + count > self.total:
+            raise ValueError('image is full')
+        for i in range(start, start + count):
+            self.bitmap[i // 8] |= 0x80 >> (i % 8)
+        self.next += count
+        return start
+
+    def put(self, block, data):
+        self.f.seek(block * self.s)
+        self.f.write(data)
+
+    def fd(self, block, directory, data, links=1):
+        if len(data) > 0xffffffff:
+            raise ValueError('file exceeds OS-9000 size limit')
+        descriptor = bytearray(self.s)
+        flags = 0x777 | (0x8000 if directory else 0)
+        struct.pack_into('<III', descriptor, 0, 0xfdb0b0fd, 0, flags)
+        struct.pack_into('<H', descriptor, 18, links)
+        struct.pack_into('<I', descriptor, 20, len(data))
+        now = int(time.time()) & 0xffffffff
+        struct.pack_into('<4I', descriptor, 24, now, now, now, now)
+        count = (len(data) + self.s - 1) // self.s
+        if count:
+            start = self.alloc(count)
+            self.put(start, data)
+            struct.pack_into('<II', descriptor, 48, start, count)
+        struct.pack_into('<II', descriptor, self.s - 8, block, block)
+        parity = 0xffffffff
+        for word in struct.iter_unpack('<I', descriptor): parity ^= word[0]
+        struct.pack_into('<I', descriptor, 4, parity)
+        self.put(block, descriptor)
+
+    @staticmethod
+    def valid_name(name):
+        try: raw = name.encode('ascii')
+        except UnicodeEncodeError: raise ValueError(f'non-ASCII name: {name!r}')
+        if not raw or len(raw) > 43 or any(c < 33 or c > 126 or c in b'/\\' for c in raw):
+            raise ValueError(f'invalid OS-9000 name: {name!r}')
+        return raw
+
+    def write_dir(self, block, parent, entries):
+        data = bytearray()
+        for name, child in [('..', parent), ('.', block)] + [(n, fd) for n, fd, _ in entries]:
+            ent = bytearray(64)
+            raw = self.valid_name(name)
+            ent[:len(raw)] = raw
+            struct.pack_into('<I', ent, 60, child)
+            data.extend(ent)
+        self.fd(block, True, data, links=2 + (block == self.root) + sum(is_dir for _, _, is_dir in entries))
+
+    def tree(self, path, block, parent):
+        entries = []
+        names = set()
+        for child in sorted(path.iterdir(), key=lambda p: p.name.lower()):
+            self.valid_name(child.name)
+            if child.name.lower() in names: raise ValueError(f'name collision: {child.name}')
+            names.add(child.name.lower())
+            if child.is_symlink() or not (child.is_file() or child.is_dir()):
+                raise ValueError(f'unsupported file type: {child}')
+            child_fd = self.alloc(1)
+            is_dir = child.is_dir()
+            entries.append((child.name, child_fd, is_dir))
+            if is_dir: self.tree(child, child_fd, block)
+            else: self.fd(child_fd, False, child.read_bytes())
+        self.write_dir(block, parent, entries)
+
+    def close(self):
+        # Bitmap FD points to the reserved map at block 3.
+        fd = bytearray(self.s)
+        struct.pack_into('<I', fd, 0, 0xfdb0b0fd)
+        struct.pack_into('<H', fd, 18, 1)
+        struct.pack_into('<I', fd, 20, self.mapblocks * self.s)
+        struct.pack_into('<II', fd, 48, 3, self.mapblocks)
+        struct.pack_into('<II', fd, self.s - 8, 1, 1)
+        parity = 0xffffffff
+        for word in struct.iter_unpack('<I', fd): parity ^= word[0]
+        struct.pack_into('<I', fd, 4, parity)
+        self.put(1, fd)
+        self.put(3, self.bitmap)
+        ident = bytearray(self.s)
+        struct.pack_into('<III', ident, 0, 0xadb0b0ad, int(time.time()) & 0xffffffff, self.total)
+        struct.pack_into('<H', ident, 20, self.s)
+        struct.pack_into('<H', ident, 24, 1)
+        struct.pack_into('<IIII', ident, 28, 1, 0, 0, self.root)
+        now = int(time.time()) & 0xffffffff
+        struct.pack_into('<II', ident, 48, now, now)
+        ident[56:56+len(self.label)] = self.label
+        ident[88] = ord('L')
+        self.put(0, ident)
+        self.f.close()
+
+
+class Reader:
+    def __init__(self, path, sector=None, offset=0):
+        self.f = open(path, 'rb')
+        self.f.seek(0, 2)
+        self.length = self.f.tell()
+        self.base = offset
+        self.f.seek(offset)
+        h = self.f.read(256)
+        if len(h) < 256: raise ValueError('image too short')
+        self.x86 = h[:4] == b'\xad\xb0\xb0\xad'
+        if self.x86:
+            self.s = struct.unpack_from('<H', h, 20)[0]
+            self.total = struct.unpack_from('<I', h, 8)[0]
+            self.root = struct.unpack_from('<I', h, 40)[0]
+        else:
+            self.s = sector or be(h[104:106]) or 256
+            self.total = be(h[:3])
+            self.root = be(h[8:11])
+        if self.s not in (256, 512, 1024, 2048, 4096) or not self.total or not 0 < self.root < self.total or offset + self.total*self.s > self.length:
+            raise ValueError('invalid or truncated RBF volume; check --offset and --sector-size')
+    def block(self, n, count=1):
+        if n <= 0 or count < 0 or n + count > self.total: raise ValueError('block outside image')
+        self.f.seek(self.base + n*self.s)
+        data = self.f.read(count*self.s)
+        if len(data) != count*self.s: raise ValueError('truncated image')
+        return data
+    def file(self, lsn):
+        fd = self.block(lsn)
+        if self.x86:
+            if fd[:4] != b'\xfd\xb0\xb0\xfd': raise ValueError(f'bad FD at {lsn}')
+            flags, size = struct.unpack_from('<I', fd, 8)[0], struct.unpack_from('<I', fd, 20)[0]
+            if flags & 0x10000:
+                if size > self.s-56: raise ValueError('invalid inline file')
+                return bool(flags & 0x8000), fd[48:48+size]
+            if size == 0: return bool(flags & 0x8000), b''
+            out, seen, current = bytearray(), set(), lsn
+            while True:
+                if current in seen: raise ValueError('FD chain cycle')
+                seen.add(current)
+                for off in range(48, self.s-15, 8):
+                    start, count = struct.unpack_from('<II', fd, off)
+                    if not count: break
+                    out.extend(self.block(start, count))
+                    if len(out) >= size: return bool(flags & 0x8000), bytes(out[:size])
+                nxt = struct.unpack_from('<I', fd, self.s-4)[0]
+                if not nxt or nxt == lsn: break
+                current, fd = nxt, self.block(nxt)
+            if len(out) < size: raise ValueError('short segment list')
+            return bool(flags & 0x8000), bytes(out[:size])
+        size = be(fd[9:13])
+        out = bytearray()
+        for off in range(16, self.s-4, 5):
+            start, count = be(fd[off:off+3]), be(fd[off+3:off+5])
+            if not count: break
+            out.extend(self.block(start, count))
+            if len(out) >= size: break
+        if len(out) < size: raise ValueError('short segment list')
+        return bool(fd[0] & 128), bytes(out[:size])
+    def walk(self):
+        seen = set()
+        def visit(lsn, parts):
+            if lsn in seen: raise ValueError(f'cycle or hard link at {lsn}')
+            seen.add(lsn)
+            directory, data = self.file(lsn)
+            if parts: yield parts, directory, data
+            if not directory: return
+            step = 64 if self.x86 else 32
+            if len(data) % step: raise ValueError('invalid directory size')
+            names = set()
+            for off in range(0, len(data), step):
+                ent = data[off:off+step]
+                if self.x86:
+                    raw = ent[:44].split(b'\0')[0]
+                    addr = struct.unpack_from('<I', ent, 60)[0]
+                else:
+                    raw = ent[:28]
+                    end = next((i for i, c in enumerate(raw) if c & 128), None)
+                    if not raw[0]: continue
+                    if end is None: raise ValueError('unterminated name')
+                    raw = raw[:end] + bytes([raw[end] & 127])
+                    addr = be(ent[29:32])
+                if not raw: continue
+                name = raw.decode('latin1')
+                if name in ('.', '..'): continue
+                if '/' in name or '\\' in name or '\0' in name or name in names: raise ValueError('unsafe or duplicate name')
+                names.add(name)
+                yield from visit(addr, parts + [name])
+        yield from visit(self.root, [])
+
+
+def main():
+    p = argparse.ArgumentParser(description='Create empty or populated OS-9/68k and OS-9000/x86 RBF images; list and extract their contents.')
+    p.add_argument('-?', action='help', help='show this help message and exit')
+    sub = p.add_subparsers(dest='cmd', required=True)
+    c = sub.add_parser('create')
+    c.add_argument('-?', action='help', help='show this help message and exit')
+    c.add_argument('image'); c.add_argument('--size', type=number, required=True)
+    c.add_argument('--format', choices=['os9-68k', 'os9000-x86'], required=True)
+    c.add_argument('--sector-size', type=int, choices=[256,512,1024,2048,4096])
+    c.add_argument('--label', default='RBF'); c.add_argument('--tree', type=Path)
+    for name in ('list', 'extract'):
+        q = sub.add_parser(name); q.add_argument('image')
+        q.add_argument('-?', action='help', help='show this help message and exit')
+        if name == 'extract': q.add_argument('destination', type=Path)
+        q.add_argument('--sector-size', type=int, choices=[256,512,1024,2048,4096])
+        q.add_argument('--offset', type=number, default=0, help='volume byte offset')
+    a = p.parse_args()
+    try:
+        if a.cmd == 'create':
+            if a.tree and not a.tree.is_dir(): raise ValueError('tree must be a directory')
+            if a.tree and Path(a.image).resolve().is_relative_to(a.tree.resolve()):
+                raise ValueError('image must not be inside the source tree')
+            cls = X86Writer if a.format == 'os9000-x86' else ClassicWriter
+            sector = a.sector_size or (512 if a.format == 'os9000-x86' else 256)
+            w = cls(a.image, a.size, sector, a.label)
+            try:
+                if a.tree: w.tree(a.tree, w.root, w.root)
+                else: w.write_dir(w.root, w.root, [])
+                w.close()
+            except BaseException:
+                w.f.close()
+                os.unlink(a.image)
+                raise
+        else:
+            v = Reader(a.image, a.sector_size, a.offset)
+            if a.cmd == 'extract':
+                a.destination.mkdir(parents=True, exist_ok=False)
+            for parts, directory, data in v.walk():
+                if a.cmd == 'list': print(('d' if directory else '-'), f'{len(data):10}', '/'.join(parts))
+                else:
+                    target = a.destination.joinpath(*parts)
+                    if directory: target.mkdir()
+                    else:
+                        with target.open('xb') as f: f.write(data)
+    except (OSError, ValueError, OverflowError) as e:
+        print(f'rbf: {e}', file=sys.stderr); return 1
+    return 0
+
+if __name__ == '__main__': sys.exit(main())
