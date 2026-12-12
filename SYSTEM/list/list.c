@@ -3,7 +3,7 @@
 //
 // Description: Copy the contents of files to standard output.
 // Owner:       afoe / cla
-// Version:     0.13
+// Version:     0.14
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //
@@ -15,10 +15,14 @@
 // 26-11-25| 0.11| File and function headers, comments in English                           | cla
 // 26-11-26| 0.12| Reword usage and diagnostic messages                                     | gud
 // 26-11-30| 0.13| Document the current handling of -x                                     | codex
+// 26-12-12| 0.14| Use ReadLn and WritLn for ARM64 file listings                            | codex
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <stdio.h>
 #include <string.h>
+#ifdef __Q9_ARM64__
+#include <modes.h>
+#endif
 
 //-------------------------------------------------------------------------------------------------
 // Function:    usage
@@ -43,6 +47,39 @@ static void usage(void)
 //-------------------------------------------------------------------------------------------------
 static int list_one(const char *path)
 {
+#ifdef __Q9_ARM64__
+    path_id input;
+    char buffer[512];
+    int status = 0;
+
+    if (_os_open(path, FAM_READ, &input)) {
+        fprintf(stderr, "unable to open '%s'\015", path);
+        return 1;
+    }
+    for (;;) {
+        u_int32 count = sizeof buffer;
+        error_code error = _os_readln(input, buffer, &count);
+        if (error == 211 || (!error && !count)) break;
+        if (error) {
+            status = 1;
+            break;
+        }
+        /* SCF supplies the line feed according to PD.ALF. A long record
+           can span several reads without an extra terminator. */
+        u_int32 sent = 0;
+        while (sent < count) {
+            u_int32 n = count - sent;
+            if (_os_writln(1, buffer + sent, &n) || !n) {
+                status = 1;
+                break;
+            }
+            sent += n;
+        }
+        if (status) break;
+    }
+    if (_os_close(input)) status = 1;
+    return status;
+#else
     FILE *input;
     char buffer[512];
     size_t count;
@@ -59,6 +96,7 @@ static int list_one(const char *path)
         }
     fclose(input);
     return 0;
+#endif
 }
 
 //-------------------------------------------------------------------------------------------------
