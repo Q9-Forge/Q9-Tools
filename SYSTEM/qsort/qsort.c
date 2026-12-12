@@ -3,7 +3,7 @@
 //
 // Description: Sort the lines of text files in memory, optionally on one field.
 // Owner:       afoe / cla
-// Version:     0.12
+// Version:     0.13
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //
@@ -14,20 +14,20 @@
 // 26-08-10| 0.10| Initial version                                                          | cla
 // 26-11-25| 0.11| File and function headers, comments in English                           | cla
 // 26-11-26| 0.12| Reword usage and diagnostic messages                                     | gud
+// 26-12-12| 0.13| Globals through q9_globals.h (Q9G) on every target                       | afoe
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#if defined(__Q9_XTENSA__) || defined(__Q9_X86__)
-extern void *q9e_tool_storage(void);
-#define field_number (((int *)q9e_tool_storage())[0])
-#define separator (((int *)q9e_tool_storage())[1])
-#else
-static int field_number;
-static int separator;
-#endif
+#include "../../include/q9_globals.h"
+
+struct q9_globals {
+    int field_number;                   /* -f=: field to sort on, 0 = whole line */
+    int separator;                      /* -c=: field separator character */
+};
+Q9_GLOBALS_DEFINE;
 
 //-------------------------------------------------------------------------------------------------
 // Function:    usage
@@ -59,12 +59,12 @@ static const char *key(const char *line, char *out, size_t size)
     const char *p = line;
     int field = 1;
     size_t n = 0;
-    if (field_number <= 0) return line;
-    while (*p && field < field_number) {
-        if (*p == separator) ++field;
+    if (Q9G.field_number <= 0) return line;
+    while (*p && field < Q9G.field_number) {
+        if (*p == Q9G.separator) ++field;
         ++p;
     }
-    while (*p && *p != separator && *p != '\015' && *p != '\012' && n + 1 < size)
+    while (*p && *p != Q9G.separator && *p != '\015' && *p != '\012' && n + 1 < size)
         out[n++] = *p++;
     out[n] = 0;
     return out;
@@ -149,13 +149,13 @@ int main(int argc, char **argv)
     FILE *list = NULL, *input;
     const char *name;
     int count = 0, status = 0, i;
-    field_number = 0;
-    separator = ' ';
+    Q9G.field_number = 0;
+    Q9G.separator = ' ';
     while (--argc > 0) {
         ++argv;
         if (!strcmp(*argv, "-?")) { usage(); return 0; }
-        if (!strncmp(*argv, "-f=", 3)) { field_number = atoi(*argv + 3); if (field_number < 1) return 1; continue; }
-        if (!strncmp(*argv, "-c=", 3)) { name = *argv; separator = (unsigned char)name[3]; if (!separator) return 1; continue; }
+        if (!strncmp(*argv, "-f=", 3)) { Q9G.field_number = atoi(*argv + 3); if (Q9G.field_number < 1) return 1; continue; }
+        if (!strncmp(*argv, "-c=", 3)) { name = *argv; Q9G.separator = (unsigned char)name[3]; if (!Q9G.separator) return 1; continue; }
         if (!strcmp(*argv, "-z")) { list = stdin; continue; }
         if (!strncmp(*argv, "-z=", 3)) { list = fopen(*argv + 3, "r"); if (!list) return 1; continue; }
         if (**argv == '-') { fprintf(stderr, "unrecognized option '%c'\015", (*argv)[1]); return 1; }
