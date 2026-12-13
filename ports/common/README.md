@@ -28,10 +28,10 @@ C command manifest because they have distinct entry points or device requirement
 
 | Sources | Consumers |
 | --- | --- |
-| `SYSTEM/{window,display,gplist,play,volume}` | Pi 400 and PC distributions |
-| `SYSTEM/{wgfx,gfxbench,usbinstall}` | Pi 400 |
+| `SYSTEM/{window,display,gplist,play,volume,ddsync}` | Pi 400 and PC distributions |
+| `SYSTEM/{wgfx,gfxbench}` | Pi 400 |
 | `SYSTEM/merge` | Pi 400 and PC |
-| `SYSTEM/{diskinfo,q9format,ddsync}` and `SYSTEM/reboot/x86` | PC |
+| `SYSTEM/{diskinfo,q9format}` and `SYSTEM/reboot/x86` | PC |
 | `SYSTEM/power/power.c` | ARM64 halt and reboot, plus Pi update, usbstat and sdinfo |
 | `UNIX/{uptime,version}` | ARM64 uses the native console entry with `Q9_NATIVE_PROGRAM` |
 | `SYSTEM/tmode/68k` and `SYSTEM/mkdatmod` | QCC builds tmode, xmode and mkdatmod |
