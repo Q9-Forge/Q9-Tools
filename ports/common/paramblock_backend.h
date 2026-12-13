@@ -10,6 +10,8 @@
 #include "q9k_config.h"
 #include "q9module_32.h"
 static struct q9_runtime_state *runtime_state(void);
+/* The runtime keeps the first 256 bytes of the module data; the tool's globals follow. */
+_Static_assert(sizeof(struct q9_runtime_state) <= 256, "runtime state exceeds its 256 bytes");
 void *q9e_tool_storage(void) { return (unsigned char *)runtime_state()+256; }
 static uint32_t word(const void *data, unsigned int offset)
 {
