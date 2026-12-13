@@ -40,27 +40,9 @@ static const char *const u_month_names[12] = {
 };
 static const char *const u_day_names[7] = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" };
 
-//-------------------------------------------------------------------------------------------------
-// Function:    u_word
-// Description: Read a big-endian 16-bit value from a copied memory area.
-// Parameter:   const unsigned char *p                  first of the 2 bytes
-// Return:      uint32_t                                value
-//-------------------------------------------------------------------------------------------------
-static uint32_t u_word(const unsigned char *p)
-{
-    return ((uint32_t)p[0] << 8) | p[1];
-}
-
-//-------------------------------------------------------------------------------------------------
-// Function:    u_long
-// Description: Read a big-endian 32-bit value from a copied memory area.
-// Parameter:   const unsigned char *p                  first of the 4 bytes
-// Return:      uint32_t                                value
-//-------------------------------------------------------------------------------------------------
-static uint32_t u_long(const unsigned char *p)
-{
-    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
-}
+#include "../../include/q9_bytes.h"
+#define u_word(p) ((uint32_t)q9_mget16((p), 0))
+#define u_long(p) ((uint32_t)q9_mget32((p), 0))
 
 //-------------------------------------------------------------------------------------------------
 // Function:    u_day_to_date

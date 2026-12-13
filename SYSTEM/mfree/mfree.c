@@ -17,6 +17,7 @@
 // 26-12-05| 0.13| Use fixed-width memory counts and formatting                              | luc
 //---------+-----+--------------------------------------------------------------------------+------
 
+#include "../../include/q9_tool_abi.h"
 #include <stdio.h>
 #include <stdint.h>
 #include "../../include/q9_error.h"
@@ -49,7 +50,7 @@ static void usage(void)
     fputs("     -s       show memory totals summary\015", stdout);
 }
 
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+#if Q9_TOOL_RUNTIME
 static void print_memory_size(u_int32 bytes)
 {
     /* Binary units, matching the allocator's byte counts. Split the quotient
@@ -119,7 +120,7 @@ int main(int argc, char **argv)
                 Q9_ERROR_ARGS(error));
         return 1;
     }
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+#if Q9_TOOL_RUNTIME
     if (extended || summary) {
         fputs("Minimum allocation size:    ", stdout); print_memory_size(map_info.minimum_block);
         printf("Number of memory segments: %u\015", map_info.fragments);
@@ -132,7 +133,7 @@ int main(int argc, char **argv)
         printf("%-17s %s\015", "-----------------", "---------------------------------------");
         for (index = 0; index < map_info.fragments && index < 128; index++)
             if (block_map[index * 2 + 1]) {
-#if defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+#if Q9_TOOL_PARAMBLOCK
                 printf("$%08x         $%08x ", (unsigned int)block_map[index * 2],
                        (unsigned int)block_map[index * 2 + 1]);
 #else

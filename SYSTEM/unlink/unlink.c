@@ -16,6 +16,7 @@
 // 26-11-26| 0.12| Reword usage and diagnostic messages                                     | gud
 //---------+-----+--------------------------------------------------------------------------+------
 
+#include "../../include/q9_tool_abi.h"
 #include <stdio.h>
 #include "../../include/q9_error.h"
 #include <string.h>
@@ -31,7 +32,7 @@ static void usage(void)
 {
     fputs("Usage:    unlink [<opts>] {<modnames> [<opts>]}\015", stdout);
     fputs("Purpose:  decrement link counts and release resident modules\015", stdout);
-#if !defined(__Q9_ARM64__) && !defined(__Q9_XTENSA__) && !defined(__Q9_X86__)
+#if !Q9_TOOL_RUNTIME
     fputs("     -f        force module removal\015", stdout);
 #endif
     fputs("     -z=<path> read module names from <path>\015", stdout);
@@ -47,7 +48,7 @@ static void usage(void)
 //-------------------------------------------------------------------------------------------------
 static int unlink_one(const char *text, int force)
 {
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+#if Q9_TOOL_RUNTIME
     error_code error;
     if (force) { fputs("forced module removal is not supported on ARM64\015",stderr); return 1; }
     error = q9_unload_resident(text);

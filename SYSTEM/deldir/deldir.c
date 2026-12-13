@@ -18,6 +18,7 @@
 //         |     | empty, clear the directory attribute, delete it as a file                |
 //---------+-----+--------------------------------------------------------------------------+------
 
+#include "../../include/q9_tool_abi.h"
 #include <stdio.h>
 #include <string.h>
 #include <modes.h>
@@ -46,12 +47,12 @@ static void usage(void)
     fputs("     -z=file    read directory names from file\015", stdout);
     fputs("     -x         resolve relative paths in the execution directory\015", stdout);
     fputs("     -e         accepted; sector overwrite is unsupported\015", stdout);
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+#if Q9_TOOL_RUNTIME
     fputs("Confirms each root with Delete, List, or Quit; deletion includes its contents.\015",stdout);
 #endif
 }
 
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+#if Q9_TOOL_RUNTIME
 #include "deldir_arm64.h"
 #else
 //-------------------------------------------------------------------------------------------------
@@ -151,7 +152,7 @@ int main(int argc, char **argv)
         } else if (*arg=='-') { fprintf(stderr,"unrecognized option '%c'\015",arg[1]); return 1; }
         else {
             names++; if (delete_one(arg,execution)) status=1;
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+#if Q9_TOOL_RUNTIME
             if (deldir_quit) { if (list && list!=stdin) fclose(list); return status; }
 #endif
         }
@@ -167,7 +168,7 @@ int main(int argc, char **argv)
             while (end>line && (end[-1]=='\015' || end[-1]=='\012')) *--end=0;
             if (!*line) continue;
             names++; if (delete_one(line,execution)) status=1;
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+#if Q9_TOOL_RUNTIME
             if (deldir_quit) break;
 #endif
         }

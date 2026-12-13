@@ -17,6 +17,7 @@
 // 26-11-26| 0.12| Reword usage and diagnostic messages                                     | gud
 //---------+-----+--------------------------------------------------------------------------+------
 
+#include "../../include/q9_tool_abi.h"
 #include <stdio.h>
 #include "../../include/q9_error.h"
 #include <stdlib.h>
@@ -110,7 +111,7 @@ int main(int argc, char **argv)
     }
     if (sector_mode) offset *= 256;
     if (resident) {
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+#if Q9_TOOL_RUNTIME
         uint64_t index, size;
         if (q9_module_open(path, &index, &size)) {
             fprintf(stderr, "dump: module '%s' not found\015", path); return 1;

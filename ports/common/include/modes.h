@@ -1,0 +1,23 @@
+#ifndef Q9_TOOLS_MODES_H
+#define Q9_TOOLS_MODES_H
+#include <types.h>
+typedef u_int32 path_id;
+#define FAM_READ 1U
+#define FAM_ATTACH_LOOKUP 0x100U
+#define FAM_ATTACH_ENSURE 0x200U
+#define FAM_WRITE 2U
+#define FAM_EXEC 4U
+#define FAM_SHARE 0x40U
+#define FAM_DIR 0x80U
+#define FAM_SIZE 0x2000U
+struct q9_directory_paths { char data[256], execution[256]; };
+error_code q9_get_directories(struct q9_directory_paths *);
+error_code _os_chgdir(const char *, u_int32);
+error_code _os_seek(path_id, u_int32);
+error_code _os_open(const char *, u_int32, path_id *);
+error_code _os_read(path_id, void *, u_int32 *);
+error_code _os_readln(path_id, void *, u_int32 *);
+error_code _os_writln(path_id, const void *, u_int32 *);
+error_code _os_delete(const char *, u_int32);
+error_code _os_close(path_id);
+#endif

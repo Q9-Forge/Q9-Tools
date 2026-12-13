@@ -1,18 +1,15 @@
 # Q9-Tools ARM64 runtime adapters
 
-The Q9-OS ARM64 build compiles canonical `SYSTEM/` command sources with these
-freestanding headers, `start.c`, and `runtime.c`. `commands.json` is the
-build/install manifest: 37 system utilities and two C source converters.
-Q9-OS builds them as independent modules and installs them in `/dd/CMDS`.
-`unsupported.json` records tools that need missing native services or another
-CPU architecture; these are not installed as placeholder commands.
-Set `Q9_TOOLS_ROOT` there to select this checkout.
+The ARM64 build uses the [shared tool runtime](../common/README.md) and
+the ARM64 system call binding from Q9-OS. Q9-Games also uses the shared
+headers, native startup and runtime directly.
+Set `Q9_TOOLS_ROOT` to select the tools checkout.
 
 ## Startup and execution ABI
 
 Execution ABI 0xa647 passes a `q9a_fork_params` record to the raw module entry.
 The assembly trampoline supplies `q9a_program(parameters, startup)`, and
-`start.c` converts text into `main(argc, argv)`. It supports up to 4096 bytes
+`native_start.c` converts text into `main(argc, argv)`. It supports up to 4096 bytes
 of parameter text, 32 arguments after argv[0], quoting and escapes. Too many
 arguments or unmatched quotes are reported. Binary parameter payloads remain
 available to native entries through the startup record; C argv processing stops
@@ -20,7 +17,7 @@ at an embedded NUL. Rebuild guest modules and their boot bundle together.
 
 The structured fork interface supports priority inheritance, a path-slot count,
 extra working-stack memory and explicit byte lengths. Kernel definitions live
-in Q9-OS `kernel/kernel_arm64/abi.h`; its ABI documentation defines layouts and
+in Q9-OS `kernel/native/abi.h`; its ABI documentation defines layouts and
 limits. Code/constants are shared; initialized data and BSS are private. The
 compiler reserves x28 as data base, and m_idata/m_idref describe native pointer
 fixups. ELF data addresses are placeholders for the actual per-process base.
@@ -30,18 +27,16 @@ fixups. ELF data addresses are placeholders for the actual per-process base.
 The adapters provide integer formatting, strings, memory primitives, console
 and read/write stdio file opens, module/memory/process snapshots, directory
 queries, SCF path options, sleep and file deletion. This is a small runtime
-for these tools, not a complete C library. ARM64 shares its portable runtime
-and standard headers with ESP32 and x86 through `ports/common`; each target
-supplies its own entry and service adapter.
+for these tools, not a complete C library. ARM64 and RV64 share the native adapter. All four ports use the same
+standard headers and portable runtime.
 
 `_os_open` accepts mode zero for metadata-only access and `FAM_SHARE` (0x40)
 for non-sharable RFM access. `FAM_EXEC` (0x04) checks host execute permission
 and selects the execution directory for relative names. `fopen` supports r/w/a, optional +, and binary modes. Block reads/writes preserve
 bytes; text fgetc/fgets treat CRLF as one line ending. Native rename uses the
 parent directory's SS.Rename service; moves across directories use the canonical
-copy/verify/delete fallback. Larger utilities link `extra.c`, providing a private
-256 KiB heap with reuse/coalescing, sorting and additional C helpers. Heap
-exhaustion returns NULL. qsort and the source converters receive a 64 KiB stack.
+copy/verify/delete fallback. The shared runtime provides allocation and sorting.
+Allocation failure returns NULL. The command catalog specifies stack sizes.
 The kernel's module snapshot API lets save write modules without exposing
 arbitrary kernel memory. File-size/position limits remain those of native IOMan. The runtime
 keeps `feof` separate from `ferror`, recognizing EOS_EOF (211); zero-length
@@ -60,7 +55,7 @@ The process adapter exposes actual priority and queue age alongside accounting;
 
 ## Verification
 
-From Q9-OS, run `kernel/kernel_arm64/tests/console_test.py`, `rfm_test.py`,
+From Q9-OS, run `kernel/ports/arm64/tests/console_test.py`, `rfm_test.py`,
 `report_format_test.py`, `ident_test.py`, and `sleep_test.py` with Python.
 Console/RFM tests build the actual tools and run them under QEMU; formatting
 and ident tests also use deterministic host fixtures. RFM tests require the

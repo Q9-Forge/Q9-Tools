@@ -14,6 +14,7 @@
 // 26-12-05| 0.11| Add coding-rule headers and fixed-width integer formatting                 | luc
 //---------+-----+--------------------------------------------------------------------------+------
 
+#include "../../include/q9_tool_abi.h"
 #include <stdio.h>
 #include <inttypes.h>
 #include <stdlib.h>
@@ -21,7 +22,7 @@
 #include <signal.h>
 #include <debug.h>
 
-#if defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+#if Q9_TOOL_PARAMBLOCK
 extern void *q9e_tool_storage(void);
 struct debug_storage { unsigned int target_id; uint64_t entry_address; struct q9a_debug_status status; };
 #define debug_target (((struct debug_storage *)q9e_tool_storage())->target_id)

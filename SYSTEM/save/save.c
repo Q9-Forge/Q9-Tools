@@ -16,6 +16,7 @@
 // 26-11-26| 0.12| Reword usage and diagnostic messages                                     | gud
 //---------+-----+--------------------------------------------------------------------------+------
 
+#include "../../include/q9_tool_abi.h"
 #include <stdio.h>
 #include <string.h>
 #include <module.h>
@@ -46,7 +47,7 @@ static void usage(void)
 //              int rewrite                             1 to replace an existing file
 // Return:      int                                     0 on success, 1 on error
 //-------------------------------------------------------------------------------------------------
-#if !defined(__Q9_ARM64__) && !defined(__Q9_XTENSA__) && !defined(__Q9_X86__)
+#if !Q9_TOOL_RUNTIME
 static int save_exec(const char *path, const void *image, u_int32 size,
                      int rewrite)
 {
@@ -96,7 +97,7 @@ static int save_exec(const char *path, const void *image, u_int32 size,
 //-------------------------------------------------------------------------------------------------
 static int one(const char *name, const char *out, int rewrite, int execution)
 {
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+#if Q9_TOOL_RUNTIME
     uint64_t index,size;
     unsigned char buffer[4096];
     char path[512];

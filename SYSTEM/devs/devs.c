@@ -25,17 +25,19 @@
 #include <string.h>
 #include <stdint.h>
 #include <module.h>
+#ifdef __Q9_NATIVE64__
+#include "abi.h"
+#else
 #include <setsys.h>
+#endif
 #include "../../include/q9_error.h"
 
-#ifndef __Q9_X86__
+#if !defined(__Q9_X86__) && !defined(__Q9_NATIVE64__)
 #define GETSYS_READ     0x80000000U  // _getsys(): read (not set) the system global
 #define GETSYS_WORD     2            // _getsys(): size of a word value
 #define GETSYS_LONG     4            // _getsys(): size of a long value
 #define TABLE_BYTES     4096         // buffer for the copy of the device table
 #define NAME_SIZE       32           // buffer for a module name (with NUL)
-#define NAME_END_BIT    0x80         // high bit set: last character of a module name
-#define NAME_CHAR_MASK  0x7f         // character bits of a module name byte
 #define SYSTEM_MEMORY   0            // owner process ID 0 makes Q$CpyMem read system memory
 
 // Fields of a device table entry, as byte offsets into the entry.
@@ -62,53 +64,46 @@ static unsigned char table_copy[TABLE_BYTES];
 static void usage(void)
 {
     fputs("Usage:    devs [<opts>]\015", stdout);
+#ifdef __Q9_NATIVE64__
+    fputs("Purpose:  list initialized devices\015", stdout);
+    fputs("Options:\015     -a  include idle descriptors and selectors\015", stdout);
+    fputs("     -?  show this help message\015", stdout);
+#else
     fputs("Purpose:  show system device table entries\015", stdout);
     fputs("Options:\015     -?  show this help message\015", stdout);
+#endif
 }
 
-#ifndef __Q9_X86__
-//-------------------------------------------------------------------------------------------------
-// Function:    get_long
-// Description: Read a big-endian 32-bit value from the copied table.
-// Parameter:   const unsigned char *p                  first of the 4 bytes
-// Return:      uint32_t                                value
-//-------------------------------------------------------------------------------------------------
-static uint32_t get_long(const unsigned char *p)
+#ifdef __Q9_NATIVE64__
+static int list_devices(int all)
 {
-    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
-}
-
-//-------------------------------------------------------------------------------------------------
-// Function:    terminate_name
-// Description: Terminate a module name copied from memory. The name ends with a NUL byte or with
-//              a character that has the high bit set (its low 7 bits are the last character),
-//              whichever comes first; without either the name is cut after length bytes.
-// Parameter:   char *name                              copied name bytes, NUL is written here
-//              u_int32 length                          number of copied bytes
-// Return:      void                                    no return
-//-------------------------------------------------------------------------------------------------
-static void terminate_name(char *name, u_int32 length)
-{
-    u_int32 index;
-    unsigned char byte;
-
-    for (index = 0; index < length; ++index) {
-        byte = (unsigned char)name[index];
-        if (byte == 0) return;
-        if (byte & NAME_END_BIT) {
-            name[index] = (char)(byte & NAME_CHAR_MASK);
-            name[index + 1] = 0;
-            return;
-        }
+    struct q9a_device_info device;
+    int cursor = 0;
+    fputs("Device     Driver     Manager    Paths  Refs  Attach  Status\015", stdout);
+    while ((cursor = q9_device_next(cursor, &device)) > 0) {
+        if (!all && !device.active) continue;
+        printf("%-10s %-10s %-10s %5u %5u %7u  %s\015",
+               device.name, device.driver[0] ? device.driver : "-", device.manager,
+               device.paths, device.references, device.attachments,
+               device.selector ? "Selector" : device.active ? "Active" : "Idle");
     }
-    name[length] = 0;
+    if (cursor < 0) {
+        fprintf(stderr, "devs: device query failed, error %d\015", -cursor);
+        return 1;
+    }
+    return 0;
 }
+#elif !defined(__Q9_X86__)
+#include "../../include/q9_bytes.h"
+#define get_long(p) ((uint32_t)q9_mget32((p), 0))
+
+#include "../../include/q9_copy_name.h"
 
 //-------------------------------------------------------------------------------------------------
 // Function:    module_name
 // Description: Copy the name of a module in system memory: the header gives the offset of the
 //              name, which is read up to the end of the module at most and terminated
-//              by terminate_name().
+//              by q9_terminate_name().
 // Parameter:   uint32_t address                        address of the module header (0 = none)
 //              char *name                              receives the name, "?" if unreadable
 // Return:      void                                    no return
@@ -128,7 +123,7 @@ static void module_name(uint32_t address, char *name)
         strcpy(name, "?");
         return;
     }
-    terminate_name(name, length);
+    q9_terminate_name(name, length);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -194,8 +189,17 @@ static int list_devices(void)
 //-------------------------------------------------------------------------------------------------
 int main(int argc, char **argv)
 {
+#ifdef __Q9_NATIVE64__
+    int all = 0;
+#endif
     while (--argc > 0) {
         ++argv;
+#ifdef __Q9_NATIVE64__
+        if (strcmp(*argv, "-a") == 0) {
+            all = 1;
+            continue;
+        }
+#endif
         if (strcmp(*argv, "-?") == 0) {
             usage();
             return 0;
@@ -218,6 +222,8 @@ int main(int argc, char **argv)
         printf("Device list address: $%08x\015", (unsigned int)address);
         return 0;
     }
+#elif defined(__Q9_NATIVE64__)
+    return list_devices(all);
 #else
     return list_devices();
 #endif

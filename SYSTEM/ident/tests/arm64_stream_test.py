@@ -39,7 +39,7 @@ int q9_module_read(uint64_t i,uint64_t o,void *p,uint64_t s) {(void)i;(void)o;(v
     env=dict(os.environ)
     if sys.platform=='darwin':env['SDKROOT']=subprocess.check_output(['xcrun','--show-sdk-path'],text=True).strip()
     subprocess.run([cc,'-std=c11','-Wall','-Wextra','-Werror','-fsanitize=address,undefined',
-        '-D__Q9_ARM64__','-I'+str(out),str(root/'SYSTEM/ident/ident.c'),str(out/'stub.c'),'-o',str(exe)],check=True,env=env)
+        '-D__Q9_NATIVE64__','-I'+str(out),str(root/'SYSTEM/ident/ident.c'),str(out/'stub.c'),'-o',str(exe)],check=True,env=env)
     #--------------------------------------------------------------------------------------------------
     # Function:     run
     # Description:  Run ident against the selected bytes and options.

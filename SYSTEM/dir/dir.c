@@ -20,9 +20,10 @@
 // 26-12-12| 0.15| OS-9000 entries: date from fd_mtime in the extended listing (dir_arm64.h)| cla
 //---------+-----+--------------------------------------------------------------------------+------
 
+#include "../../include/q9_tool_abi.h"
 #include <stdio.h>
 #include "../../include/q9_error.h"
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+#if Q9_TOOL_RUNTIME
 #include "dir_arm64.h"
 #else
 #include <dir.h>
@@ -514,4 +515,4 @@ int main(int argc, char **argv)
     return status;
 }
 
-#endif /* __Q9_ARM64__ */
+#endif /* __Q9_NATIVE64__ */

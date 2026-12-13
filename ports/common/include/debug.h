@@ -1,5 +1,5 @@
-#ifndef Q9_ARM64_DEBUG_H
-#define Q9_ARM64_DEBUG_H
+#ifndef Q9_TOOLS_DEBUG_H
+#define Q9_TOOLS_DEBUG_H
 #include "abi.h"
 #include "debug_abi.h"
 long q9_debug(struct q9a_debug_request *);

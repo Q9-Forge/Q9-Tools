@@ -17,6 +17,7 @@
 // 26-12-12| 0.13| Globals through q9_globals.h (Q9G) on every target                       | afoe
 //---------+-----+--------------------------------------------------------------------------+------
 
+#include "../../include/q9_tool_abi.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdlib.h>

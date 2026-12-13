@@ -19,12 +19,13 @@
 //         |     | without 64-bit types                                                     |
 //---------+-----+--------------------------------------------------------------------------+------
 
+#include "../../include/q9_tool_abi.h"
 #include <stdio.h>
 #include <stdint.h>
 #include <string.h>
 #include "ident_elf.h"
 #include "../../include/q9_rof.h"
-#if !defined(__Q9_ARM64__) && !defined(__Q9_XTENSA__) && !defined(__Q9_X86__)
+#if !Q9_TOOL_RUNTIME
 #ifndef UINT32_C
 // The stdint.h of the Q9 C library has no constant macros yet; the module parser needs this one.
 #define UINT32_C(value) ((uint32_t)(value##U))
@@ -44,7 +45,7 @@ static void usage(void)
 {
     fputs("Usage:    ident [<opts>] {<file> [<opts>]}\015", stdout);
     fputs("Purpose:  show module header fields and object formats\015", stdout);
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+#if Q9_TOOL_RUNTIME
     fputs("     -m        inspect resident modules\015", stdout);
     fputs("     -h        print numeric fields in hexadecimal\015", stdout);
     fputs("     -s        quick output only for modules with bad CRCs\015", stdout);
@@ -128,7 +129,7 @@ static int identify_other(FILE *input, const char *path, int quiet)
 }
 
 
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+#if Q9_TOOL_RUNTIME
 //-------------------------------------------------------------------------------------------------
 // Function:    get32
 // Description: Read a 32-bit value in the given byte order.

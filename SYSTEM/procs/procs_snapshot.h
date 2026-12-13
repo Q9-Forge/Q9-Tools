@@ -115,11 +115,12 @@ int main(int argc, char **argv)
             options.pids[options.pid_count++] = (process_id)id;
         }
     }
-    u_int32 table[17], size = sizeof(table);
-    if (_os_get_prtbl(table, &size) || size < 4 || table[0] > 16 || table[0] > (size - 4) / 4) {
+    enum { snapshot_capacity = 32 };
+    u_int32 table[snapshot_capacity + 1], size = sizeof(table);
+    if (_os_get_prtbl(table, &size) || size < 4 || table[0] > snapshot_capacity || table[0] > (size - 4) / 4) {
         fputs("can't get process table\015", stderr); return 1;
     }
-    struct q9_process_snapshot snapshots[16]; unsigned int count = 0;
+    struct q9_process_snapshot snapshots[snapshot_capacity]; unsigned int count = 0;
     for (unsigned int i = 1; i <= table[0]; i++) {
         int selected = !options.pid_count;
         for (int j = 0; j < options.pid_count; j++) if (options.pids[j] == table[i]) selected = 1;

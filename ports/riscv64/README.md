@@ -1,4 +1,4 @@
-# Q9 Tools RV64 runtime
+# Q9 Tools on RV64
 
-The command implementations live in `ports/common`; this port supplies the
-RV64 `ecall` register convention and startup entry for QEMU `virt`.
+The [shared native runtime](../common/README.md) uses the RV64 `ecall`
+binding from Q9-OS. The RV64 build selects its module format for `ident`.

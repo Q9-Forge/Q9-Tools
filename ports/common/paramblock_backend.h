@@ -8,18 +8,9 @@
 #include "q9k_osglob.h"
 #include "q9k_osproc.h"
 #include "q9k_config.h"
-#include "q9module_x86.h"
-static struct q9_runtime_state *q9e_state(void)
-{
-#ifdef __Q9_X86__
-    uint32_t id=0, bytes=64, record[16];uint16_t priority;
-    if(q9_id(&id,&priority)<0 || q9_gprdsc(id,2,record,&bytes)<0)for(;;){}
-    return (void *)(uintptr_t)record[Q9X_PDA_STATICS/4];
-#else
-    struct q9_runtime_state *p;__asm__("mov %0,a12":"=a"(p));return p;
-#endif
-}
-void *q9e_tool_storage(void) { return (unsigned char *)q9e_state()+256; }
+#include "q9module_32.h"
+static struct q9_runtime_state *runtime_state(void);
+void *q9e_tool_storage(void) { return (unsigned char *)runtime_state()+256; }
 static uint32_t word(const void *data, unsigned int offset)
 {
     const unsigned char *p=(const unsigned char *)data+offset;
@@ -29,6 +20,33 @@ static uint16_t half(const void *data, unsigned int offset)
 { return (uint16_t)word(data,offset); }
 static void pb(uint32_t *b, uint16_t code)
 { memset(b,0,40); b[0]=code|0x10000U; b[2]=40; }
+/* Pass opaque device handles through the service block. */
+#include "q9iosvc_32.h"
+_Static_assert(FAM_ATTACH_LOOKUP == Q9_IO_ATTACH_LOOKUP &&
+               FAM_ATTACH_ENSURE == Q9_IO_ATTACH_ENSURE, "attach modes");
+
+void *attach(const char *name, int mode)
+{
+    uint8_t block[Q9_IO_ATTACH_SIZE] = {0};
+    q9_putle16(block, Q9_PB_CODE, Q9_IO_ATTACH);
+    q9_putle16(block, Q9_PB_EDITION, 1);
+    q9_putle32(block, Q9_PB_PARAM_SIZE, sizeof(block));
+    q9_putle32(block, Q9_IO_ATTACH_NAME, (uintptr_t)name);
+    q9_putle16(block, Q9_IO_ATTACH_MODE, mode ? (unsigned)mode : Q9_UPDATE);
+    if (q9rt_syscall(block)) return NULL;
+    return (void *)(uintptr_t)q9_getle32(block, Q9_IO_ATTACH_DEV);
+}
+
+int detach(void *device)
+{
+    uint8_t block[Q9_IO_DETACH_SIZE] = {0};
+    q9_putle16(block, Q9_PB_CODE, Q9_IO_DETACH);
+    q9_putle16(block, Q9_PB_EDITION, 1);
+    q9_putle32(block, Q9_PB_PARAM_SIZE, sizeof(block));
+    q9_putle32(block, Q9_IO_DETACH_DEV, (uintptr_t)device);
+    return -(int)q9rt_syscall(block);
+}
+
 static int system_value(uint32_t offset, uint32_t size, uint32_t *value)
 {
     uint32_t block[10];
@@ -128,7 +146,7 @@ static int options_set(unsigned int path,const scf_path_opts *p)
     }
     return q9_setstat(path,0,raw);
 }
-/* Reconstruct a directory path from its parent entries without changing cwd. */
+/* Prefer IOMan's resolved path. Older systems can walk RBF parent records. */
 static int directory_path(unsigned mode,char out[256])
 {
     char relative[256]=".", suffix[256]="", device[256];
@@ -138,6 +156,11 @@ static int directory_path(unsigned mode,char out[256])
         unsigned char record[32];uint32_t self=0,parent=0;
         if(fd<0)return fd;
         if(!depth) {
+#ifdef Q9A_SS_DIRPATH
+            rc=q9_getstat(fd,Q9A_SS_DIRPATH,out);
+            if(!rc){q9_close(fd);return 0;}
+            if(rc!=-208){q9_close(fd);return rc;}
+#endif
             uint32_t parameter=(uintptr_t)device;
             rc=q9_getstat(fd,0x0e,&parameter);
             if(rc<0){q9_close(fd);return rc;}
@@ -199,6 +222,7 @@ static struct result service4(unsigned int code,uint64_t a,uint64_t b,uint64_t c
         break;
     }
     case Q9A_EXIT: q9_exit(a);break;
+    case Q9A_I_WRITLN: rc=q9_writln(a,(void *)(uintptr_t)b,c);break;
     case Q9A_I_READLN: rc=q9_readln(a,(void *)(uintptr_t)b,c);break;
     case Q9A_LINK: {const void *head;rc=q9_link((void *)(uintptr_t)a,0,&head);break;}
     case Q9A_LOAD: rc=q9_load((void *)(uintptr_t)a,(uint32_t)b&255U);break;
@@ -258,3 +282,25 @@ static struct result service(unsigned int code,uint64_t a,uint64_t b)
 { return service4(code,a,b,0,0); }
 static struct result service3(unsigned int code,uint64_t a,uint64_t b,uint64_t c)
 { return service4(code,a,b,c,0); }
+
+/* Entry for programs sharing the native file/window service vocabulary. */
+struct result q9_program_service(unsigned op,uint64_t a,uint64_t b,uint64_t c,uint64_t d)
+{
+    if(op==Q9A_TICKS) {
+        uint32_t seconds,ticks;
+        int rc=q9_time(&seconds,&ticks);
+        if(rc<0)return (struct result){rc,0};
+        return (struct result){(uint32_t)(seconds*100U+(ticks&65535U)),0};
+    }
+    if(op==Q9A_I_GETSTT && (b==Q9A_SS_WSIZE || b==Q9A_SS_READY ||
+        b==Q9A_SS_SND_MASTER || b==Q9A_SS_SND_FORMAT || b==Q9A_SS_SND_VOLUME ||
+        b==Q9A_SS_SND_OUTPUTS || b==Q9A_SS_SND_CONNECTED || b==Q9A_SS_SND_OUTPUT ||
+        b==Q9A_SS_SND_SPACE || b==Q9A_SS_SND_PENDING)) {
+        uint32_t value=0;
+        int rc=q9_getstat(a,b,&value);
+        return (struct result){rc<0?(int64_t)rc:(int64_t)value,0};
+    }
+    return service4(op,a,b,c,d);
+}
+
+#include "line_io.h"

@@ -14,20 +14,7 @@ struct q9_rof_header {
     int little;
 };
 
-static unsigned int q9_rof_u16(const unsigned char *p, int little)
-{
-    if (little) return (unsigned int)p[0] | ((unsigned int)p[1] << 8);
-    return ((unsigned int)p[0] << 8) | p[1];
-}
-
-static unsigned long q9_rof_u32(const unsigned char *p, int little)
-{
-    if (little)
-        return (unsigned long)p[0] | ((unsigned long)p[1] << 8) |
-               ((unsigned long)p[2] << 16) | ((unsigned long)p[3] << 24);
-    return ((unsigned long)p[0] << 24) | ((unsigned long)p[1] << 16) |
-           ((unsigned long)p[2] << 8) | p[3];
-}
+#include "q9_bytes.h"
 
 /* Return 0 for a supported header, -1 for another format, 1 for an error. */
 static int q9_rof_read_header(FILE *file, struct q9_rof_header *header)
@@ -39,20 +26,20 @@ static int q9_rof_read_header(FILE *file, struct q9_rof_header *header)
     if (count < 4 || bytes[0] != 0xde || bytes[1] != 0xad ||
         bytes[2] != 0xfa || bytes[3] != 0xce) return -1;
     if (count < sizeof bytes) return 1;
-    be_series = q9_rof_u16(bytes + 10, 0);
-    le_series = q9_rof_u16(bytes + 10, 1);
+    be_series = q9_mget16(bytes + 10, 0);
+    le_series = q9_mget16(bytes + 10, 1);
     if (be_series != 999 && be_series != 249 && le_series != 9 && le_series != 0xe9)
         return 1;
     header->little = be_series != 999 && (le_series == 9 || le_series == 0xe9);
     header->series = header->little ? le_series : be_series;
-    header->type = q9_rof_u16(bytes + 4, 0);
-    header->edition = q9_rof_u16(bytes + 18, header->little);
-    header->bss = q9_rof_u32(bytes + 20, header->little);
-    header->data = q9_rof_u32(bytes + 24, header->little);
-    header->code = q9_rof_u32(bytes + 28, header->little);
-    header->stack = q9_rof_u32(bytes + 32, header->little);
-    header->remote_data = q9_rof_u32(bytes + 48, header->little);
-    header->debug = q9_rof_u32(bytes + 52, header->little);
+    header->type = q9_mget16(bytes + 4, 0);
+    header->edition = q9_mget16(bytes + 18, header->little);
+    header->bss = q9_mget32(bytes + 20, header->little);
+    header->data = q9_mget32(bytes + 24, header->little);
+    header->code = q9_mget32(bytes + 28, header->little);
+    header->stack = q9_mget32(bytes + 32, header->little);
+    header->remote_data = q9_mget32(bytes + 48, header->little);
+    header->debug = q9_mget32(bytes + 52, header->little);
     return 0;
 }
 
@@ -85,7 +72,7 @@ static int q9_rof_count(FILE *file, int width, int little, long end, unsigned lo
     unsigned char bytes[4];
     if (ftell(file) < 0 || end - ftell(file) < width ||
         fread(bytes, 1, width, file) != (size_t)width) return 1;
-    *value = width == 2 ? q9_rof_u16(bytes, little) : q9_rof_u32(bytes, little);
+    *value = width == 2 ? q9_mget16(bytes, little) : q9_mget32(bytes, little);
     return 0;
 }
 

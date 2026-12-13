@@ -61,6 +61,6 @@ an error rather than truncating silently. All open paths are closed on success
 or failure. Recursive listing and path lists are
 not implemented on ARM64 and are rejected. Other target profiles are unchanged.
 
-The real-server suite `Q9-OS/kernel/kernel_arm64/tests/rfm_test.py` verifies
+The real-server suite `Q9-OS/kernel/ports/arm64/tests/rfm_test.py` verifies
 sorting, hidden entries, subdirectories, metadata/permissions/sizes, markers,
 multiple operands, errors, repeated closes and the visible-entry limit.

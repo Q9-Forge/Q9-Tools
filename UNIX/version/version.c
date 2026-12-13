@@ -16,6 +16,19 @@
 // 26-12-08| 0.10| Initial version                                                          | ada
 //---------+-----+--------------------------------------------------------------------------+------
 
+#ifdef Q9_NATIVE_PROGRAM
+#include <programs/user.h>
+#include "native_cpu.h"
+
+/* The native console ABI exposes a build string and a 100 Hz tick count. */
+int q9a_program(const char *args, const struct q9a_fork_params *startup)
+{
+    (void)args;
+    (void)startup;
+    put(Q9_NATIVE_VERSION "\r\n");
+    return 0;
+}
+#else
 #define UNIX_PROCESSES
 #include "../common/unix.h"
 
@@ -136,3 +149,4 @@ int main(int argc, char **argv)
     fputs(U_NL, stdout);
     return 0;
 }
+#endif
