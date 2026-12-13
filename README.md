@@ -14,9 +14,11 @@ The tools are grouped by purpose:
   the host-side source converters (`iso2kr`, `kr2iso`); see
   [`DEVELOPMENT/README.md`](DEVELOPMENT/README.md)
 
-Each tool has its own directory inside its group, for example `SYSTEM/dir/`,
-holding its source, its `Makefile`, its `q9makefile` and, where present, a
-README. Each group has a `q9makefile` that lists its tools; the top-level
+The [port guide](ports/common/README.md) lists the commands selected by
+the Q9-OS image builders, including the window, audio and storage utilities.
+Set `Q9_TOOLS_ROOT` in Q9-OS to select this checkout.
+
+Each standalone tool has a directory inside its group, for example `SYSTEM/dir/`. Each group has a `q9makefile` that lists its tools; the top-level
 `q9makefile` builds the groups. Status notes for the system and network tools
 are in [`docs/`](docs/).
 

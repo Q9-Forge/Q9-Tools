@@ -215,13 +215,11 @@
   "iniz": {
     "source": "SYSTEM/iniz/iniz.c",
     "extra": false,
-    "stack": 16384,
-    "native_only": true
+    "stack": 16384
   },
   "deiniz": {
     "source": "SYSTEM/deiniz/deiniz.c",
     "extra": false,
-    "stack": 16384,
-    "native_only": true
+    "stack": 16384
   }
 }

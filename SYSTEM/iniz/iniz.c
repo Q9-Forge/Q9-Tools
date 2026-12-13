@@ -22,7 +22,6 @@
 #include <stdio.h>
 #include <string.h>
 extern void *attach(const char *, int);
-static int attach_mode;
 
 //-------------------------------------------------------------------------------------------------
 // Function:    usage
@@ -46,7 +45,7 @@ static void usage(void) {
 // Parameter:   const char *name                        device name
 // Return:      int                                     0 on success, 1 on error
 //-------------------------------------------------------------------------------------------------
-static int one(const char *name) {
+static int one(const char *name, int attach_mode) {
   void *d = attach(name, attach_mode);
   if (!d) {
     fprintf(stderr, "can't attach '%s'\015", name);
@@ -66,7 +65,7 @@ static int one(const char *name) {
 //-------------------------------------------------------------------------------------------------
 int main(int argc, char **argv) {
   FILE *l = NULL;
-  int n = 0, s = 0;
+  int n = 0, s = 0, attach_mode = 0;
   while (--argc > 0) {
     ++argv;
     if (!strcmp(*argv, "-?")) {
@@ -86,7 +85,7 @@ int main(int argc, char **argv) {
       return 1;
     } else {
       ++n;
-      if (one(*argv))
+      if (one(*argv, attach_mode))
         s = 1;
     }
   }
@@ -99,7 +98,7 @@ int main(int argc, char **argv) {
       *e = 0;
       if (*b) {
         ++n;
-        if (one(b))
+        if (one(b, attach_mode))
           s = 1;
       }
     }
