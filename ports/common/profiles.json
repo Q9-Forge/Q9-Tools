@@ -91,19 +91,8 @@
       "reason": "QCC program outside the current guest profiles.",
       "paths": [
         "SYSTEM/mkdatmod",
-        "UNIX/banner",
-        "UNIX/calendar",
-        "UNIX/cat",
-        "UNIX/chmod",
         "UNIX/df",
-        "UNIX/du",
-        "UNIX/ls",
-        "UNIX/man",
         "UNIX/ps",
-        "UNIX/rm",
-        "UNIX/tree",
-        "UNIX/uniq",
-        "UNIX/wc",
         "UNIX/whereis",
         "UNIX/who"
       ]
@@ -228,14 +217,6 @@
       "reason": "Requires host archive/filesystem APIs not provided by the native runtime.",
       "paths": [
         "DEVELOPMENT/xiz"
-      ]
-    },
-    {
-      "role": "unavailable",
-      "reason": "ROF tool outside the current guest command profiles.",
-      "paths": [
-        "DEVELOPMENT/qlib",
-        "DEVELOPMENT/rdump"
       ]
     }
   ]

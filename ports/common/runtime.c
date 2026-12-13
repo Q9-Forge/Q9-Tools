@@ -47,13 +47,12 @@ int q9_stat_mode(const char *name, u_int32 mode, struct stat *out)
     if (opened.value>=0) out->st_mode=S_IFDIR;
     else opened=service(Q9A_I_OPEN,(uintptr_t)name,mode);
     if (opened.value<0) return -1;
-    /* The descriptor gives permissions, owner and time; a manager without it (a device, FAT
-     * through DHF) leaves the directory bit and the size only. */
+    /* The descriptor gives type, permissions, owner and time; it decides, because some managers
+     * also open a plain file in directory mode. A manager without it (a device, FAT through DHF)
+     * leaves the directory bit of the open and the size only. */
     unsigned char *fd=malloc(256);
     if (fd && service4(Q9A_I_GETSTT,(uint64_t)opened.value,Q9A_SS_FD,(uintptr_t)fd,256).value>=0) {
-        u_int32 directory=out->st_mode&S_IFDIR;
         fd_to_stat(fd,out);
-        out->st_mode|=directory;
     } else {
         int64_t size=service(Q9A_I_GETSTT,(uint64_t)opened.value,Q9A_SS_SIZE).value;
         if (size>=0) out->st_size=(u_int32)size;
@@ -102,6 +101,18 @@ error_code _os_ss_popt(u_int32 path, const scf_path_opts *options)
 {
     int64_t n = service4(Q9A_I_SETSTT, path, Q9A_SS_PATHOPT, (uintptr_t)options, sizeof(*options)).value;
     return n < 0 ? (error_code)-n : 0;
+}
+/* SS_Attr: the file manager decides; the Q9 RBF managers do not implement it yet (unknown service). */
+error_code _os_ss_attr(path_id path, u_int32 attributes)
+{
+    int64_t n = service4(Q9A_I_SETSTT, path, Q9A_SS_ATTR, attributes, 0).value;
+    return n < 0 ? (error_code)-n : 0;
+}
+/* system(): the native runtime cannot start a shell yet (no fork in the tool runtime). */
+int system(const char *command)
+{
+    (void)command;
+    return -1;
 }
 error_code _os_alias(const char *name,const char *target)
 {
@@ -258,6 +269,11 @@ static int format_output(FILE *file, char *destination, size_t capacity, const c
             format++;
         }
         if (left) zero = 0;
+        if (*format == '*') {                       /* width from the arguments; negative: left */
+            width = va_arg(args, int); format++;
+            if (width < 0) { left = 1; zero = 0; width = -width; }
+            if (width > 100) width = 100;
+        }
         while (*format >= '0' && *format <= '9') { if (width < 100) width = width*10 + *format-'0'; format++; }
         int precision=-1;
         if(*format=='.'){format++;precision=0;if(*format=='*'){precision=va_arg(args,int);format++;}else while(*format>='0'&&*format<='9')precision=precision*10+*format++-'0';}

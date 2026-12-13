@@ -188,5 +188,146 @@
   "deiniz": {
     "source": "SYSTEM/deiniz/deiniz.c",
     "stack": 16384
+  },
+  "banner": {
+    "source": "UNIX/banner/banner.c",
+    "stack": 16384,
+    "warnings": {
+      "clang": [
+        "-Wno-unused-function"
+      ],
+      "gcc": [
+        "-Wno-unused-function"
+      ]
+    }
+  },
+  "calendar": {
+    "source": "UNIX/calendar/calendar.c",
+    "stack": 16384,
+    "warnings": {
+      "clang": [
+        "-Wno-unused-function"
+      ],
+      "gcc": [
+        "-Wno-unused-function"
+      ]
+    }
+  },
+  "cat": {
+    "source": "UNIX/cat/cat.c",
+    "stack": 16384,
+    "warnings": {
+      "clang": [
+        "-Wno-unused-function"
+      ],
+      "gcc": [
+        "-Wno-unused-function"
+      ]
+    }
+  },
+  "chmod": {
+    "source": "UNIX/chmod/chmod.c",
+    "stack": 16384,
+    "warnings": {
+      "clang": [
+        "-Wno-unused-function"
+      ],
+      "gcc": [
+        "-Wno-unused-function"
+      ]
+    }
+  },
+  "du": {
+    "source": "UNIX/du/du.c",
+    "stack": 16384,
+    "warnings": {
+      "clang": [
+        "-Wno-unused-function"
+      ],
+      "gcc": [
+        "-Wno-unused-function"
+      ]
+    }
+  },
+  "ls": {
+    "source": "UNIX/ls/ls.c",
+    "stack": 16384,
+    "warnings": {
+      "clang": [
+        "-Wno-unused-function"
+      ],
+      "gcc": [
+        "-Wno-unused-function"
+      ]
+    }
+  },
+  "man": {
+    "source": "UNIX/man/man.c",
+    "stack": 16384,
+    "paramblock_data": 1280,
+    "warnings": {
+      "clang": [
+        "-Wno-unused-function"
+      ],
+      "gcc": [
+        "-Wno-unused-function"
+      ]
+    }
+  },
+  "rm": {
+    "source": "UNIX/rm/rm.c",
+    "stack": 16384,
+    "warnings": {
+      "clang": [
+        "-Wno-unused-function"
+      ],
+      "gcc": [
+        "-Wno-unused-function"
+      ]
+    }
+  },
+  "tree": {
+    "source": "UNIX/tree/tree.c",
+    "stack": 16384,
+    "warnings": {
+      "clang": [
+        "-Wno-unused-function"
+      ],
+      "gcc": [
+        "-Wno-unused-function"
+      ]
+    }
+  },
+  "uniq": {
+    "source": "UNIX/uniq/uniq.c",
+    "stack": 16384,
+    "warnings": {
+      "clang": [
+        "-Wno-unused-function"
+      ],
+      "gcc": [
+        "-Wno-unused-function"
+      ]
+    }
+  },
+  "wc": {
+    "source": "UNIX/wc/wc.c",
+    "stack": 16384,
+    "warnings": {
+      "clang": [
+        "-Wno-unused-function"
+      ],
+      "gcc": [
+        "-Wno-unused-function"
+      ]
+    }
+  },
+  "qlib": {
+    "source": "DEVELOPMENT/qlib/qlib.c",
+    "stack": 16384
+  },
+  "rdump": {
+    "source": "DEVELOPMENT/rdump/rdump.c",
+    "stack": 16384
   }
 }

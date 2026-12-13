@@ -6,7 +6,7 @@
 //              a page the command's own usage text ("<name> -?") is shown. -k and -f search the
 //              NAME lines of all pages (apropos, whatis); -w prints the path only.
 // Owner:       afoe / ada
-// Version:     0.10
+// Version:     0.11
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //
@@ -15,6 +15,7 @@
 // Date    | Ver.| Description                                                              | By
 //---------+-----+--------------------------------------------------------------------------+------
 // 26-12-08| 0.10| Initial version                                                          | ada
+// 26-12-13| 0.11| Q9G globals and a character table of page suffixes for x86 and ESP32    | afoe
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <ctype.h>
@@ -27,13 +28,21 @@
 
 extern int system(const char *command);
 
-static int dir_count;
-static const char *dirs[MAX_DIRS];
-static char path_copy[512];     // copy of the directory list, split in place
+#define Q9_TOOL_STORAGE_SIZE 1024   // globals of this tool (module data: + 256)
+#include "../../include/q9_globals.h"
 
-// Suffixes of a page without a given section, in search order.
-static const char *const page_suffixes[] = { ".1", ".2", ".3", ".4", ".5", ".6", ".7", ".8", ".9",
-                                             "", ".txt", 0 };
+struct q9_globals {
+    int dir_count;
+    const char *dirs[MAX_DIRS];
+    char path_copy[512];     // copy of the directory list, split in place
+};
+Q9_GLOBALS_DEFINE;
+
+// Suffixes of a page without a given section, in search order. A table of characters, not of
+// pointers: x86 and ESP32 modules allow no absolute addresses.
+#define PAGE_SUFFIXES   11
+static const char page_suffixes[PAGE_SUFFIXES][5] = { ".1", ".2", ".3", ".4", ".5", ".6", ".7", ".8",
+                                                      ".9", "", ".txt" };
 
 //-------------------------------------------------------------------------------------------------
 // Function:    usage
@@ -67,12 +76,12 @@ static void set_dirs(const char *value)
 {
     char *item;
 
-    dir_count = 0;
-    strncpy(path_copy, value, sizeof path_copy - 1);
-    path_copy[sizeof path_copy - 1] = 0;
-    for (item = strtok(path_copy, ": "); item != NULL && dir_count < MAX_DIRS;
+    Q9G.dir_count = 0;
+    strncpy(Q9G.path_copy, value, sizeof Q9G.path_copy - 1);
+    Q9G.path_copy[sizeof Q9G.path_copy - 1] = 0;
+    for (item = strtok(Q9G.path_copy, ": "); item != NULL && Q9G.dir_count < MAX_DIRS;
          item = strtok(NULL, ": "))
-        dirs[dir_count++] = item;
+        Q9G.dirs[Q9G.dir_count++] = item;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -86,23 +95,22 @@ static void set_dirs(const char *value)
 //-------------------------------------------------------------------------------------------------
 static int find_page(const char *name, const char *section, char *path)
 {
-    const char *const *suffixes = page_suffixes;
     struct stat info;
     char file[U_PATH_MAX];
     int index;
     int suffix;
 
-    for (index = 0; index < dir_count; ++index) {
-        for (suffix = 0; suffixes[suffix] != 0; ++suffix) {
+    for (index = 0; index < Q9G.dir_count; ++index) {
+        for (suffix = 0; suffix < PAGE_SUFFIXES; ++suffix) {
             if (section != NULL) {
                 if (suffix > 0) break;
                 if (strlen(name) + strlen(section) + 2 >= sizeof file) return 0;
                 sprintf(file, "%s.%s", name, section);
             } else {
                 if (strlen(name) + 5 >= sizeof file) return 0;
-                sprintf(file, "%s%s", name, suffixes[suffix]);
+                sprintf(file, "%s%s", name, page_suffixes[suffix]);
             }
-            if (u_join(path, dirs[index], file) && stat(path, &info) == 0 && !(info.st_mode & S_IFDIR))
+            if (u_join(path, Q9G.dirs[index], file) && stat(path, &info) == 0 && !(info.st_mode & S_IFDIR))
                 return 1;
         }
     }
@@ -221,8 +229,8 @@ static int search_pages(const char *word, int exact)
     int index;
     int matches = 0;
 
-    for (index = 0; index < dir_count; ++index) {
-        directory = opendir(dirs[index]);
+    for (index = 0; index < Q9G.dir_count; ++index) {
+        directory = opendir(Q9G.dirs[index]);
         if (directory == NULL) continue;
         while ((found = readdir(directory)) != NULL) {
             if (found->d_name[0] == '.' || found->d_name[0] == 0) continue;
@@ -230,7 +238,7 @@ static int search_pages(const char *word, int exact)
             dot = strchr(base, '.');
             if (dot != NULL) *dot = 0;
             if (exact && strcmp(base, word) != 0) continue;
-            if (!u_join(path, dirs[index], found->d_name) || !name_line(path, description)) continue;
+            if (!u_join(path, Q9G.dirs[index], found->d_name) || !name_line(path, description)) continue;
             if (!exact && !contains(description, word) && !contains(base, word)) continue;
             printf("%s" U_NL, description);
             ++matches;
@@ -274,6 +282,7 @@ int main(int argc, char **argv)
     int status = 0;
     int arg;
 
+    memset(&Q9G, 0, sizeof Q9G);                // the tool storage is not cleared (x86, ESP32)
     for (arg = 1; arg < argc; ++arg) {
         text = argv[arg];
         if (text[0] != '-') continue;
