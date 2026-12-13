@@ -1,5 +1,6 @@
 /* rdump: display the fixed header of a ROF object. */
 #include <stdio.h>
+#include <string.h>
 #include "../../include/q9_rof.h"
 
 static int show_record(FILE *file, long end, int little, const char *label)
@@ -45,6 +46,10 @@ int main(int argc, char **argv)
     long end, next;
     int count = 0;
 
+    if (argc == 2 && strcmp(argv[1], "-?") == 0) {       /* help: standard output, status 0 */
+        fputs("Usage: rdump <rof-file>\015", stdout);
+        return 0;
+    }
     if (argc != 2) {
         fputs("Usage: rdump <rof-file>\015", stderr);
         return 1;

@@ -5,7 +5,7 @@
 //              with today's or tomorrow's date (on Fridays through Monday). Dates: "Dec 8",
 //              "December 8", "8 Dec", "12/8" and "* 8" (every month).
 // Owner:       afoe / ada
-// Version:     0.10
+// Version:     0.11
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //
@@ -14,6 +14,7 @@
 // Date    | Ver.| Description                                                              | By
 //---------+-----+--------------------------------------------------------------------------+------
 // 26-12-08| 0.10| Initial version                                                          | ada
+// 26-12-13| 0.11| Month names as a character table (no pointers, for x86 and ESP32)       | afoe
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <ctype.h>
@@ -23,9 +24,10 @@
 #define LINE_BYTES      512     // longest calendar line
 #define ANY_MONTH       0       // "*" in the month position
 
-static const char *const month_names[12] = { "january", "february", "march", "april", "may",
-                                             "june", "july", "august", "september", "october",
-                                             "november", "december" };
+// A table of characters, not of pointers: x86 and ESP32 modules allow no absolute addresses.
+static const char month_names[12][10] = { "january", "february", "march", "april", "may",
+                                          "june", "july", "august", "september", "october",
+                                          "november", "december" };
 
 //-------------------------------------------------------------------------------------------------
 // Function:    usage
@@ -54,7 +56,6 @@ static void usage(void)
 //-------------------------------------------------------------------------------------------------
 static int month_of(const char *p, int *length)
 {
-    const char *const *names = month_names;
     int count = 0;
     int month;
     int index;
@@ -64,7 +65,8 @@ static int month_of(const char *p, int *length)
     if (count < 3) return -1;
     for (month = 0; month < 12; ++month) {
         for (index = 0; index < count; ++index)
-            if (names[month][index] == 0 || tolower((unsigned char)p[index]) != names[month][index])
+            if (month_names[month][index] == 0 ||
+                tolower((unsigned char)p[index]) != month_names[month][index])
                 break;
         if (index == count || (index >= 3 && p[index] == '.')) return month + 1;
     }

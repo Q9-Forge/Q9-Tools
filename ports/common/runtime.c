@@ -2,6 +2,44 @@
  * The port supplies service/service3/service4 and runtime_state(). */
 int makdir(const char *name, int mode, int permissions, int size)
 { return service4(Q9A_I_MAKDIR,(uintptr_t)name,(uint32_t)mode,(uint32_t)permissions,(uint32_t)size).value<0?-1:0; }
+/* Fill a stat record from a 256-byte file descriptor of classic or OS-9000 RBF. */
+#define FD_OS9K_FLAGS  8U      /* OS-9000: u16 LE permission and type word */
+#define FD_OS9K_GROUP  14U
+#define FD_OS9K_OWNER  16U
+#define FD_OS9K_LINKS  18U
+#define FD_OS9K_SIZE   20U
+#define FD_OS9K_MTIME  32U     /* u32 LE seconds since 1970 */
+#define FD_OS9K_DIR    0x8000U
+#define FD_CLASSIC_DIR 0x80U   /* classic attributes: d s PE PW PR E W R */
+static u_int32 fd_le(const unsigned char *p, unsigned bytes)
+{ u_int32 v=0; while (bytes--) v=v<<8|p[bytes]; return v; }
+static void fd_to_stat(const unsigned char *fd, struct stat *out)
+{
+    if (fd[0]==0xfd && fd[1]==0xb0 && fd[2]==0xb0 && fd[3]==0xfd) {
+        u_int32 flags=fd_le(fd+FD_OS9K_FLAGS,2);
+        out->st_mode=(flags&FD_OS9K_DIR ? S_IFDIR : 0) |
+            (flags&0x100U ? S_IREAD : 0) | (flags&0x200U ? S_IWRITE : 0) | (flags&0x400U ? S_IEXEC : 0) |
+            (flags&0x10U ? S_IGREAD : 0) | (flags&0x20U ? S_IGWRITE : 0) | (flags&0x40U ? S_IGEXEC : 0) |
+            (flags&1U ? S_IOREAD : 0) | (flags&2U ? S_IOWRITE : 0) | (flags&4U ? S_IOEXEC : 0);
+        out->st_gid=(u_int16)fd_le(fd+FD_OS9K_GROUP,2);
+        out->st_uid=(u_int16)fd_le(fd+FD_OS9K_OWNER,2);
+        out->st_nlink=(u_int16)fd_le(fd+FD_OS9K_LINKS,2);
+        out->st_size=fd_le(fd+FD_OS9K_SIZE,4);
+        out->st_mtime=(time_t)fd_le(fd+FD_OS9K_MTIME,4);
+        return;
+    }
+    unsigned att=fd[0];
+    out->st_mode=(att&FD_CLASSIC_DIR ? S_IFDIR : 0) | (att&0x40U ? S_ISHARE : 0) |
+        (att&1U ? S_IREAD|S_IGREAD : 0) | (att&2U ? S_IWRITE|S_IGWRITE : 0) | (att&4U ? S_IEXEC|S_IGEXEC : 0) |
+        (att&8U ? S_IOREAD : 0) | (att&0x10U ? S_IOWRITE : 0) | (att&0x20U ? S_IOEXEC : 0);
+    out->st_gid=fd[1]; out->st_uid=fd[2];
+    if (fd[4]>=1 && fd[4]<=12 && fd[5]>=1 && fd[5]<=31 && fd[6]<=23 && fd[7]<=59) {
+        struct tm when={0,fd[7],fd[6],fd[5],fd[4]-1,fd[3],0,0,0};
+        out->st_mtime=mktime(&when);
+    }
+    out->st_nlink=fd[8];
+    out->st_size=(u_int32)fd[9]<<24 | (u_int32)fd[10]<<16 | (u_int32)fd[11]<<8 | fd[12];
+}
 int q9_stat_mode(const char *name, u_int32 mode, struct stat *out)
 {
     memset(out,0,sizeof(*out));
@@ -9,13 +47,34 @@ int q9_stat_mode(const char *name, u_int32 mode, struct stat *out)
     if (opened.value>=0) out->st_mode=S_IFDIR;
     else opened=service(Q9A_I_OPEN,(uintptr_t)name,mode);
     if (opened.value<0) return -1;
-    int64_t size=service(Q9A_I_GETSTT,(uint64_t)opened.value,Q9A_SS_SIZE).value;
-    if (size>=0) out->st_size=(u_int32)size;
+    /* The descriptor gives type, permissions, owner and time; it decides, because some managers
+     * also open a plain file in directory mode. A manager without it (a device, FAT through DHF)
+     * leaves the directory bit of the open and the size only. */
+    unsigned char *fd=malloc(256);
+    if (fd && service4(Q9A_I_GETSTT,(uint64_t)opened.value,Q9A_SS_FD,(uintptr_t)fd,256).value>=0) {
+        fd_to_stat(fd,out);
+    } else {
+        int64_t size=service(Q9A_I_GETSTT,(uint64_t)opened.value,Q9A_SS_SIZE).value;
+        if (size>=0) out->st_size=(u_int32)size;
+    }
+    free(fd);
     return service(Q9A_I_CLOSE,(uint64_t)opened.value,0).value<0?-1:0;
 }
 int stat(const char *name, struct stat *out) { return q9_stat_mode(name,0,out); }
 char *strcpy(char *out, const char *in)
 { char *start=out; do { *out=*in; out++; } while (*in++); return start; }
+char *strtok(char *text, const char *separators)
+{
+    char *p = text ? text : runtime_state()->strtok_next, *start;
+    if (!p) return NULL;
+    while (*p && strchr(separators, *p)) p++;
+    if (!*p) { runtime_state()->strtok_next = NULL; return NULL; }
+    start = p;
+    while (*p && !strchr(separators, *p)) p++;
+    if (*p) *p++ = 0;
+    runtime_state()->strtok_next = p;
+    return start;
+}
 char *strchr(const char *in, int value)
 { do { if (*in==(char)value) return (char *)in; } while (*in++); return 0; }
 error_code q9_link_resident(const char *name)
@@ -42,6 +101,18 @@ error_code _os_ss_popt(u_int32 path, const scf_path_opts *options)
 {
     int64_t n = service4(Q9A_I_SETSTT, path, Q9A_SS_PATHOPT, (uintptr_t)options, sizeof(*options)).value;
     return n < 0 ? (error_code)-n : 0;
+}
+/* SS_Attr: the file manager decides; the Q9 RBF managers do not implement it yet (unknown service). */
+error_code _os_ss_attr(path_id path, u_int32 attributes)
+{
+    int64_t n = service4(Q9A_I_SETSTT, path, Q9A_SS_ATTR, attributes, 0).value;
+    return n < 0 ? (error_code)-n : 0;
+}
+/* system(): the native runtime cannot start a shell yet (no fork in the tool runtime). */
+int system(const char *command)
+{
+    (void)command;
+    return -1;
 }
 error_code _os_alias(const char *name,const char *target)
 {
@@ -198,6 +269,11 @@ static int format_output(FILE *file, char *destination, size_t capacity, const c
             format++;
         }
         if (left) zero = 0;
+        if (*format == '*') {                       /* width from the arguments; negative: left */
+            width = va_arg(args, int); format++;
+            if (width < 0) { left = 1; zero = 0; width = -width; }
+            if (width > 100) width = 100;
+        }
         while (*format >= '0' && *format <= '9') { if (width < 100) width = width*10 + *format-'0'; format++; }
         int precision=-1;
         if(*format=='.'){format++;precision=0;if(*format=='*'){precision=va_arg(args,int);format++;}else while(*format>='0'&&*format<='9')precision=precision*10+*format++-'0';}
@@ -280,6 +356,7 @@ FILE *fopen(const char *path, const char *mode)
     if(fd<0)return NULL;
     if(fd>=32){service(Q9A_I_CLOSE,fd,0);return NULL;}
     file_error[fd]=file_eof[fd]=runtime_state()->skip_lf[fd]=runtime_state()->out_kind[fd]=0;
+    runtime_state()->unget[fd]=0;
     return (FILE *)(uintptr_t)(fd+1);
 }
 int fclose(FILE *file)
@@ -293,6 +370,10 @@ size_t fread(void *buffer, size_t size, size_t count, FILE *file)
     if (fd < 0 || !size || !count) return 0;
     if (count > SIZE_MAX / size) { file_error[fd] = 1; return 0; }
     size_t wanted = size * count, done = 0;
+    if (runtime_state()->unget[fd]) {                  /* a character given back by ungetc */
+        ((unsigned char *)buffer)[done++] = (unsigned char)(runtime_state()->unget[fd] - 1U);
+        runtime_state()->unget[fd] = 0;
+    }
     while (done < wanted) {
         size_t chunk = wanted - done > 4096 ? 4096 : wanted - done;
         int64_t n = service3(Q9A_I_READ, (uint64_t)fd, (uintptr_t)((unsigned char *)buffer + done), chunk).value;
@@ -303,6 +384,72 @@ size_t fread(void *buffer, size_t size, size_t count, FILE *file)
     return done / size;
 }
 int fgetc(FILE *file) { unsigned char c; return fread(&c, 1, 1, file) == 1 ? c : EOF; }
+int ungetc(int c, FILE *file)
+{
+    int fd = descriptor(file);
+    if (fd < 0 || c == EOF || runtime_state()->unget[fd]) return EOF;
+    runtime_state()->unget[fd] = (unsigned short)((unsigned char)c + 1U);
+    file_eof[fd] = 0;
+    return (unsigned char)c;
+}
+/* The ports have no process environment yet (see SYSTEM/printenv). */
+char *getenv(const char *name) { (void)name; return NULL; }
+
+/* Directory reading: records of classic RBF (32 bytes, name ends with bit 7, 24-bit FD address)
+ * or OS-9000 RBF (64 bytes, NUL-terminated name, 32-bit LE FD address at 60). */
+#define DIR_RECORD_CLASSIC 32U
+#define DIR_RECORD_OS9K    64U
+#define DIR_NAME_CLASSIC   29U
+#define DIR_NAME_OS9K      43U
+#define DIR_ID_OS9K        60U
+struct q9_dir { int64_t path; unsigned record; struct direct entry; };
+DIR *opendir(const char *name)
+{
+    int64_t path = service(Q9A_I_OPEN, (uintptr_t)name, FAM_READ | Q9A_MODE_DIR).value;
+    if (path < 0) return NULL;
+    DIR *dir = malloc(sizeof(*dir));
+    unsigned char *fd = malloc(256);
+    if (!dir || !fd) { free(dir); free(fd); service(Q9A_I_CLOSE, (uint64_t)path, 0); return NULL; }
+    dir->path = path; dir->record = DIR_RECORD_CLASSIC;
+    if (service4(Q9A_I_GETSTT, (uint64_t)path, Q9A_SS_FD, (uintptr_t)fd, 256).value >= 0 &&
+        fd[0] == 0xfd && fd[1] == 0xb0 && fd[2] == 0xb0 && fd[3] == 0xfd)
+        dir->record = DIR_RECORD_OS9K;
+    free(fd);
+    return dir;
+}
+struct direct *readdir(DIR *dir)
+{
+    unsigned char raw[DIR_RECORD_OS9K];
+    if (!dir) return NULL;
+    for (;;) {
+        unsigned got = 0, i;
+        while (got < dir->record) {
+            int64_t n = service3(Q9A_I_READ, (uint64_t)dir->path, (uintptr_t)(raw + got), dir->record - got).value;
+            if (n <= 0) return NULL;
+            got += (unsigned)n;
+        }
+        if (!raw[0]) continue;                          /* free slot */
+        memset(&dir->entry, 0, sizeof(dir->entry));
+        if (dir->record == DIR_RECORD_OS9K) {
+            for (i = 0; i < DIR_NAME_OS9K && raw[i]; i++) dir->entry.d_name[i] = (char)raw[i];
+            dir->entry.d_addr = fd_le(raw + DIR_ID_OS9K, 4);
+        } else {
+            for (i = 0; i < DIR_NAME_CLASSIC; i++) {
+                dir->entry.d_name[i] = (char)(raw[i] & 0x7fU);
+                if (raw[i] & 0x80U) break;
+            }
+            dir->entry.d_addr = (u_int32)raw[29] << 16 | (u_int32)raw[30] << 8 | raw[31];
+        }
+        if (dir->entry.d_name[0]) return &dir->entry;
+    }
+}
+int closedir(DIR *dir)
+{
+    if (!dir) return -1;
+    int result = service(Q9A_I_CLOSE, (uint64_t)dir->path, 0).value < 0 ? -1 : 0;
+    free(dir);
+    return result;
+}
 int ferror(FILE *file) { int fd = descriptor(file); return fd < 0 ? 1 : file_error[fd]; }
 int feof(FILE *file) { int fd = descriptor(file); return fd < 0 ? 0 : file_eof[fd]; }
 long ftell(FILE *file)

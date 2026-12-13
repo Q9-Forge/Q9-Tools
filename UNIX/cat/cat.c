@@ -4,7 +4,7 @@
 // Description: Concatenate files to standard output (UNIX cat) with the usual options for line
 //              numbers, squeezing empty lines and making control characters visible.
 // Owner:       afoe / ada
-// Version:     0.10
+// Version:     0.11
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //
@@ -13,6 +13,7 @@
 // Date    | Ver.| Description                                                              | By
 //---------+-----+--------------------------------------------------------------------------+------
 // 26-12-08| 0.10| Initial version                                                          | ada
+// 26-12-13| 0.11| File-scope variables in struct q9_globals (Q9G) for x86 and ESP32        | afoe
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include "../common/unix.h"
@@ -28,9 +29,14 @@ struct options {
 };
 
 // State that continues across files, as in UNIX cat.
-static int32_t line_number;     // number of the last numbered line
-static int at_line_start = 1;   // the next character starts a line
-static int empty_lines;         // empty lines seen in a row
+#include "../../include/q9_globals.h"
+
+struct q9_globals {
+    int32_t line_number;     // number of the last numbered line
+    int at_line_start;   // the next character starts a line
+    int empty_lines;         // empty lines seen in a row
+};
+Q9_GLOBALS_DEFINE;
 
 //-------------------------------------------------------------------------------------------------
 // Function:    usage
@@ -110,19 +116,19 @@ static void cat_stream(FILE *input, const struct options *options)
     }
     while ((value = fgetc(input)) != EOF) {
         if (value == '\015' || value == '\012') {
-            if (at_line_start) {
-                if (options->squeeze && ++empty_lines > 1) continue;
-                if (options->number && !options->number_nonblank) printf("%6d\t", (int)++line_number);
+            if (Q9G.at_line_start) {
+                if (options->squeeze && ++Q9G.empty_lines > 1) continue;
+                if (options->number && !options->number_nonblank) printf("%6d\t", (int)++Q9G.line_number);
             }
             if (options->show_ends) putchar('$');
             putchar(value);
-            at_line_start = 1;
+            Q9G.at_line_start = 1;
             continue;
         }
-        if (at_line_start) {
-            empty_lines = 0;
-            if (options->number || options->number_nonblank) printf("%6d\t", (int)++line_number);
-            at_line_start = 0;
+        if (Q9G.at_line_start) {
+            Q9G.empty_lines = 0;
+            if (options->number || options->number_nonblank) printf("%6d\t", (int)++Q9G.line_number);
+            Q9G.at_line_start = 0;
         }
         put_visible(value, options);
     }
@@ -145,6 +151,8 @@ int main(int argc, char **argv)
     int status = 0;
     int options_done = 0;
 
+    memset(&Q9G, 0, sizeof Q9G);                // the tool storage is not cleared (x86, ESP32)
+    Q9G.at_line_start = 1;
     memset(&options, 0, sizeof options);
     for (arg = 1; arg < argc; ++arg) {
         text = argv[arg];

@@ -16,4 +16,5 @@ char *strcat(char *,const char *);
 char *strncat(char *,const char *,size_t);
 void *memmove(void *,const void *,size_t);
 void *memchr(const void *,int,size_t);
+char *strtok(char *, const char *);
 #endif

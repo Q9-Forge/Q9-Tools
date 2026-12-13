@@ -51,6 +51,11 @@ int main(int argc, char **argv)
     FILE *out, *exists;
     const char *operation, *output, *selected = 0;
     int error = 0, matches = 0, i;
+    if (argc == 2 && strcmp(argv[1], "-?") == 0) {       /* help: standard output, status 0 */
+        fputs("Usage: qlib list library | create output inputs... | add library input output\015"
+              "       qlib extract|remove library member output | replace library member input output\015", stdout);
+        return 0;
+    }
     if (argc < 3) goto usage;
     operation = argv[1];
     if (strcmp(operation, "list") == 0 && argc == 3)

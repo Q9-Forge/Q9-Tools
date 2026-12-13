@@ -22,6 +22,7 @@ FILE *fopen(const char *, const char *);
 int fclose(FILE *);
 size_t fread(void *, size_t, size_t, FILE *);
 int fgetc(FILE *);
+int ungetc(int, FILE *);
 int ferror(FILE *);
 int feof(FILE *);
 int fseek(FILE *, long, int);

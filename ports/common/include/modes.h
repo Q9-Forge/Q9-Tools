@@ -22,4 +22,6 @@ error_code _os_readln(path_id, void *, u_int32 *);
 error_code _os_writln(path_id, const void *, u_int32 *);
 error_code _os_delete(const char *, u_int32);
 error_code _os_close(path_id);
+/* Permission bits as in the OS-9 modes.h; the runtime ports use the layout of UNIX/stat.h. */
+#include <UNIX/stat.h>
 #endif

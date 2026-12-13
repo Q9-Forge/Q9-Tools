@@ -4,7 +4,7 @@
 // Description: Report or omit repeated adjacent lines (UNIX uniq) with counting, selection of
 //              repeated or unique lines, case folding and skipping of fields or characters.
 // Owner:       afoe / ada
-// Version:     0.10
+// Version:     0.11
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //
@@ -13,6 +13,7 @@
 // Date    | Ver.| Description                                                              | By
 //---------+-----+--------------------------------------------------------------------------+------
 // 26-12-08| 0.10| Initial version                                                          | ada
+// 26-12-13| 0.11| Q9G globals for x86/ESP32; line buffers on the heap (RV64 data windows) | afoe
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <ctype.h>
@@ -31,8 +32,13 @@ struct options {
     int check_chars;            // -w N: compare at most N characters (0 = all)
 };
 
-static char current[LINE_MAX_BYTES];    // line of the current group
-static char next_line[LINE_MAX_BYTES];  // line just read
+#include "../../include/q9_globals.h"
+
+struct q9_globals {
+    char *current;                   // line of the current group (LINE_MAX_BYTES, heap)
+    char *next_line;                 // line just read (LINE_MAX_BYTES, heap)
+};
+Q9_GLOBALS_DEFINE;
 
 //-------------------------------------------------------------------------------------------------
 // Function:    usage
@@ -189,6 +195,7 @@ int main(int argc, char **argv)
     int32_t count;
     int value;
 
+    memset(&Q9G, 0, sizeof Q9G);                // the tool storage is not cleared (x86, ESP32)
     memset(&options, 0, sizeof options);
     for (arg = 1; arg < argc; ++arg) {
         text = argv[arg];
@@ -238,20 +245,29 @@ int main(int argc, char **argv)
             return 1;
         }
     }
-    if (read_line(input, current)) {
+    // On the heap: 8 KB of static data do not fit the data windows of RV64 nor the tool storage.
+    Q9G.current = malloc(LINE_MAX_BYTES);
+    Q9G.next_line = malloc(LINE_MAX_BYTES);
+    if (Q9G.current == NULL || Q9G.next_line == NULL) {
+        u_fail("uniq", "out of memory", "", 0);
+        return 1;
+    }
+    if (read_line(input, Q9G.current)) {
         count = 1;
-        while (read_line(input, next_line)) {
-            if (same_line(current, next_line, &options)) {
+        while (read_line(input, Q9G.next_line)) {
+            if (same_line(Q9G.current, Q9G.next_line, &options)) {
                 ++count;
                 continue;
             }
-            emit(output, current, count, &options);
-            strcpy(current, next_line);
+            emit(output, Q9G.current, count, &options);
+            strcpy(Q9G.current, Q9G.next_line);
             count = 1;
         }
-        emit(output, current, count, &options);
+        emit(output, Q9G.current, count, &options);
     }
     if (input != stdin) fclose(input);
     if (output != stdout) fclose(output);
+    free(Q9G.current);
+    free(Q9G.next_line);
     return 0;
 }

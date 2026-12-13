@@ -6,7 +6,7 @@
 //              o = public, g = group where the target has group bits (otherwise group changes
 //              are ignored: there the owner permissions apply to the whole group), a = all.
 // Owner:       afoe / ada
-// Version:     0.10
+// Version:     0.11
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //
@@ -15,6 +15,7 @@
 // Date    | Ver.| Description                                                              | By
 //---------+-----+--------------------------------------------------------------------------+------
 // 26-12-08| 0.10| Initial version                                                          | ada
+// 26-12-13| 0.11| File-scope variables in struct q9_globals (Q9G) for x86 and ESP32        | afoe
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <dir.h>
@@ -44,8 +45,13 @@ struct options {
     int verbose;                // -v: report every file
 };
 
-static struct options options;
-static const char *mode_text;   // mode argument
+#include "../../include/q9_globals.h"
+
+struct q9_globals {
+    struct options options;
+    const char *mode_text;   // mode argument
+};
+Q9_GLOBALS_DEFINE;
 
 //-------------------------------------------------------------------------------------------------
 // Function:    usage
@@ -107,7 +113,7 @@ static unsigned int class_bits(int who, int read, int write, int exec)
 //-------------------------------------------------------------------------------------------------
 static int new_mode(unsigned int mode, unsigned int *result)
 {
-    const char *p = mode_text;
+    const char *p = Q9G.mode_text;
     unsigned int all = class_bits(WHO_USER | WHO_GROUP | WHO_OTHER, 1, 1, 1);
     unsigned int bits;
     int digits = 0;
@@ -188,11 +194,11 @@ static int change(const char *path, int depth)
     int status = 0;
 
     if (stat(path, &info) != 0) {
-        if (!options.quiet) u_fail("chmod", "cannot access", path, 0);
+        if (!Q9G.options.quiet) u_fail("chmod", "cannot access", path, 0);
         return 1;
     }
     if (!new_mode(info.st_mode, &mode)) {
-        fprintf(stderr, "chmod: invalid mode: '%s'" U_NL, mode_text);
+        fprintf(stderr, "chmod: invalid mode: '%s'" U_NL, Q9G.mode_text);
         return 2;
     }
     error = 0;
@@ -204,9 +210,9 @@ static int change(const char *path, int depth)
         }
     }
     if (error != 0) {
-        if (!options.quiet) u_fail("chmod", "changing permissions of", path, (int)error);
+        if (!Q9G.options.quiet) u_fail("chmod", "changing permissions of", path, (int)error);
         status = 1;
-    } else if (options.verbose || (options.changes && mode != info.st_mode)) {
+    } else if (Q9G.options.verbose || (Q9G.options.changes && mode != info.st_mode)) {
         u_mode_string(info.st_mode, before);
         u_mode_string(mode, after);
         if (mode != info.st_mode)
@@ -214,10 +220,10 @@ static int change(const char *path, int depth)
         else
             printf("mode of '%s' retained as %s" U_NL, path, before + 1);
     }
-    if (options.recursive && (info.st_mode & S_IFDIR) && depth < MAX_DEPTH) {
+    if (Q9G.options.recursive && (info.st_mode & S_IFDIR) && depth < MAX_DEPTH) {
         directory = opendir(path);
         if (directory == NULL) {
-            if (!options.quiet) u_fail("chmod", "cannot read directory", path, 0);
+            if (!Q9G.options.quiet) u_fail("chmod", "cannot read directory", path, 0);
             return 1;
         }
         while ((found = readdir(directory)) != NULL) {
@@ -247,45 +253,46 @@ int main(int argc, char **argv)
     int arg;
     int is_option;
 
-    memset(&options, 0, sizeof options);
-    mode_text = NULL;
+    memset(&Q9G, 0, sizeof Q9G);                // the tool storage is not cleared (x86, ESP32)
+    memset(&Q9G.options, 0, sizeof Q9G.options);
+    Q9G.mode_text = NULL;
     for (arg = 1; arg < argc; ++arg) {
         text = argv[arg];
         // "-w" or "-rwx" is a symbolic mode, not an option
-        is_option = text[0] == '-' && text[1] != 0 && mode_text == NULL &&
+        is_option = text[0] == '-' && text[1] != 0 && Q9G.mode_text == NULL &&
                     strchr("rwxX", text[1]) == NULL;
         if (strcmp(text, "-?") == 0) { usage(); return 0; }
         if (!is_option) {
-            if (mode_text == NULL) mode_text = text;
+            if (Q9G.mode_text == NULL) Q9G.mode_text = text;
             continue;
         }
         while (*++text) {
             switch (*text) {
-            case 'c': options.changes = 1; break;
-            case 'f': options.quiet = 1; break;
-            case 'R': options.recursive = 1; break;
-            case 'v': options.verbose = 1; break;
+            case 'c': Q9G.options.changes = 1; break;
+            case 'f': Q9G.options.quiet = 1; break;
+            case 'R': Q9G.options.recursive = 1; break;
+            case 'v': Q9G.options.verbose = 1; break;
             default: return u_bad_option("chmod", *text);
             }
         }
     }
-    if (mode_text == NULL) {
+    if (Q9G.mode_text == NULL) {
         fputs("chmod: missing operand" U_NL "Try 'chmod -?' for more information." U_NL, stderr);
         return 2;
     }
     if (!new_mode(0, &probe)) {
-        fprintf(stderr, "chmod: invalid mode: '%s'" U_NL, mode_text);
+        fprintf(stderr, "chmod: invalid mode: '%s'" U_NL, Q9G.mode_text);
         return 2;
     }
     for (arg = 1; arg < argc; ++arg) {
         text = argv[arg];
-        if (text == mode_text) continue;
+        if (text == Q9G.mode_text) continue;
         if (text[0] == '-' && text[1] != 0 && strchr("rwxX", text[1]) == NULL) continue;
         ++names;
         status |= change(text, 0);
     }
     if (names == 0) {
-        fprintf(stderr, "chmod: missing operand after '%s'" U_NL, mode_text);
+        fprintf(stderr, "chmod: missing operand after '%s'" U_NL, Q9G.mode_text);
         return 2;
     }
     return status > 1 ? 2 : status;
