@@ -237,6 +237,18 @@
       ]
     }
   },
+  "clear": {
+    "source": "UNIX/clear/clear.c",
+    "stack": 16384,
+    "warnings": {
+      "clang": [
+        "-Wno-unused-function"
+      ],
+      "gcc": [
+        "-Wno-unused-function"
+      ]
+    }
+  },
   "du": {
     "source": "UNIX/du/du.c",
     "stack": 16384,
@@ -264,7 +276,7 @@
   "man": {
     "source": "UNIX/man/man.c",
     "stack": 16384,
-    "paramblock_data": 1280,
+    "paramblock_data": 2304,
     "warnings": {
       "clang": [
         "-Wno-unused-function"

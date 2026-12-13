@@ -1,0 +1,2 @@
+MODULE = clear
+SOURCE = clear.c

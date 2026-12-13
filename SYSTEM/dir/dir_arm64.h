@@ -63,10 +63,54 @@ static void dir_attributes(unsigned char flags, char out[9])
     for(unsigned int i=0;i<8;i++) out[i]=flags&(0x80U>>i) ? letters[i] : '-';
     out[8]=0;
 }
+static int native_list_file(const char *name, path_id path, const struct native_dir_options *options)
+{
+    if (options->extended) {
+        unsigned char fd[256];
+        int os9000 = 0;
+        char attr[9];
+        unsigned char bits = 0;
+        unsigned long size = 0;
+
+        if (_os_gs_fd(path, fd) == 0) {
+            os9000 = fd[0] == 0xfd && fd[1] == 0xb0 && fd[2] == 0xb0 && fd[3] == 0xfd;
+            bits = fd[0];
+            if (os9000) {
+                unsigned int flags = (unsigned int)fd[8] | (unsigned int)fd[9] << 8;
+                bits = (flags & 4U ? 0x20U : 0U) | (flags & 2U ? 0x10U : 0U) | (flags & 1U ? 8U : 0U) |
+                       (flags & 0x400U ? 4U : 0U) | (flags & 0x200U ? 2U : 0U) | (flags & 0x100U ? 1U : 0U);
+            }
+            dir_attributes(bits, attr);
+            size = os9000
+                ? (unsigned long)fd[20] | (unsigned long)fd[21] << 8 | (unsigned long)fd[22] << 16 | (unsigned long)fd[23] << 24
+                : (unsigned long)fd[9] << 24 | (unsigned long)fd[10] << 16 | (unsigned long)fd[11] << 8 | fd[12];
+            if (os9000) printf("%3u.%-3u ", (unsigned int)fd[14] | (unsigned int)fd[15] << 8, (unsigned int)fd[16] | (unsigned int)fd[17] << 8);
+            else printf("%3u.%-3u ", fd[1], fd[2]);
+            if (os9000) dir_os9k_date(fd);
+            else if (fd[4] >= 1 && fd[4] <= 12 && fd[5] >= 1 && fd[5] <= 31 && fd[6] <= 23 && fd[7] <= 59)
+                printf("%02u/%02u/%02u %02u%02u ", fd[3] % 100U, fd[4], fd[5], fd[6], fd[7]);
+            else fputs("--/--/-- ---- ", stdout);
+            printf("%-10s %6s %10lu %s\015", attr, "-", size, name);
+        } else {
+            printf("%s\015", name);
+        }
+    } else {
+        printf("%s\015", name);
+    }
+    if (_os_close(path)) { fputs("dir: close failed\015", stderr); return 1; }
+    return 0;
+}
+
 static int native_list_depth(const char *name, const struct native_dir_options *options, int depth)
 {
     path_id path; error_code error=_os_open(name,FAM_READ|FAM_DIR|(options->execution?FAM_EXEC:0),&path);
-    if(error) { fprintf(stderr,"dir: cannot open %s (error " Q9_ERROR_FORMAT ")\015",name,Q9_ERROR_ARGS(error)); return 1; }
+    if(error) {
+        path_id file_path;
+        if (_os_open(name, FAM_READ | (options->execution ? FAM_EXEC : 0), &file_path) == 0) {
+            return native_list_file(name, file_path, options);
+        }
+        fprintf(stderr,"dir: cannot open %s (error " Q9_ERROR_FORMAT ")\015",name,Q9_ERROR_ARGS(error)); return 1;
+    }
     unsigned char dir_fd[256];
     int os9000 = 0;
     if (_os_gs_fd(path, dir_fd) == 0)

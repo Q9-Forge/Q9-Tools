@@ -1,4 +1,4 @@
-# Qmd
+# md
 
 `md` renders Markdown files (or standard input) for the terminal using standard
 16-color ANSI SGR sequences (headings, **bold**, *italic*, `code`, lists, quotes,
