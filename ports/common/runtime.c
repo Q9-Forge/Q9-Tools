@@ -184,6 +184,13 @@ error_code _os_close(path_id path)
     int64_t n = service(Q9A_I_CLOSE, path, 0).value;
     return n < 0 ? (error_code)-n : 0;
 }
+error_code _os_gs_ready(path_id path, u_int32 *count)
+{
+    int64_t n = service(Q9A_I_GETSTT, path, Q9A_SS_READY).value;
+    if (n < 0) { if (count) *count = 0; return (error_code)-n; }
+    if (count) *count = (u_int32)n;
+    return 0;
+}
 error_code _os_gs_fdinf(u_int32 path, u_int32 id, unsigned char *fd)
 {
     if (!fd) return 225;
@@ -211,6 +218,11 @@ static int out_lines(int fd)
         free(options);
     }
     return *kind == OUT_LINES;
+}
+int isatty(int fd)
+{
+    if (fd < 0 || fd >= 32) return 0;
+    return out_lines(fd);
 }
 /* One write of at most size bytes: raw, or on a terminal one line up to and including its CR.
  * Returns the number of bytes of data taken, or the negative error number. */
@@ -394,7 +406,58 @@ int ungetc(int c, FILE *file)
     return (unsigned char)c;
 }
 /* The ports have no process environment yet (see SYSTEM/printenv). */
-char *getenv(const char *name) { (void)name; return NULL; }
+void q9_runtime_set_params(const char *parameters, uint32_t param_size)
+{
+    struct q9_runtime_state *st = runtime_state();
+    st->params = parameters;
+    st->param_size = param_size;
+    st->env_buf = NULL;
+}
+
+char *getenv(const char *name)
+{
+    struct q9_runtime_state *st = runtime_state();
+    const unsigned char *p = (const unsigned char *)st->params;
+    uint32_t size = st->param_size;
+    uint32_t marker = size, arglen = 0U, envstart, i;
+    size_t nlen;
+
+    if (!p || !name || !*name || size < 8U) return NULL;
+    nlen = strlen(name);
+    for (i = 0U; i + 6U <= size; ++i) {
+        if (p[i] == 0xFCU && p[i + 1U] == 0U) {
+            uint32_t off = ((uint32_t)p[i + 2U] << 24) | ((uint32_t)p[i + 3U] << 16) |
+                           ((uint32_t)p[i + 4U] << 8) | (uint32_t)p[i + 5U];
+            if (off == i + 6U && off < size) { marker = i; break; }
+        }
+    }
+    if (marker == size) return NULL;
+    while (arglen < marker && p[arglen] != 0U && p[arglen] != '\r') ++arglen;
+    envstart = arglen;
+    if (envstart < marker && p[envstart] == 0U) ++envstart;
+    if (envstart < marker && p[envstart] == '\r') ++envstart;
+    while (envstart < marker && p[envstart] == 0U) ++envstart;
+    i = envstart;
+    while (i < marker) {
+        uint32_t start, len;
+        while (i < marker && (p[i] == ' ' || p[i] == 0U || p[i] == '\r')) ++i;
+        if (i >= marker) break;
+        start = i;
+        while (i < marker && p[i] != ' ' && p[i] != 0U && p[i] != '\r') ++i;
+        len = i - start;
+        if (len > nlen && p[start + nlen] == '=' &&
+            memcmp(p + start, name, nlen) == 0) {
+            uint32_t vlen = len - (uint32_t)nlen - 1U;
+            if (vlen >= 96U) vlen = 95U;
+            if (!st->env_buf) st->env_buf = (char *)malloc(96U);
+            if (!st->env_buf) return NULL;
+            memcpy(st->env_buf, p + start + nlen + 1U, vlen);
+            st->env_buf[vlen] = 0;
+            return st->env_buf;
+        }
+    }
+    return NULL;
+}
 
 /* Directory reading: records of classic RBF (32 bytes, name ends with bit 7, 24-bit FD address)
  * or OS-9000 RBF (64 bytes, NUL-terminated name, 32-bit LE FD address at 60). */

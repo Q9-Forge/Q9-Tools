@@ -1,4 +1,4 @@
-# Qmore
+# more
 
 `more` displays files or piped output one screen at a time.
 

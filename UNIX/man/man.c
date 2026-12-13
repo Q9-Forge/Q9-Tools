@@ -18,24 +18,30 @@
 // 26-12-13| 0.11| Q9G globals and a character table of page suffixes for x86 and ESP32    | afoe
 //---------+-----+--------------------------------------------------------------------------+------
 
+#include "../../include/q9_tool_abi.h"
 #include <ctype.h>
 #include <dir.h>
 #include <UNIX/stat.h>
+#if Q9_TOOL_RUNTIME
+#include <modes.h>
+#endif
 #include "../common/unix.h"
 #include "../common/mdrender.h"
 
-#define MAX_DIRS        16      // manual directories
+#define MAX_DIRS        32      // manual directories (including language subdirs)
 #define NAME_SCAN_LINES 12      // lines read to find the NAME line of a page
 
 extern int system(const char *command);
 
-#define Q9_TOOL_STORAGE_SIZE 1024   // globals of this tool (module data: + 256)
+#define Q9_TOOL_STORAGE_SIZE 2048   // globals of this tool (module data: + 256)
 #include "../../include/q9_globals.h"
 
 struct q9_globals {
     int dir_count;
     const char *dirs[MAX_DIRS];
-    char path_copy[512];     // copy of the directory list, split in place
+    char path_copy[512];     // copy of the base directory list, split in place
+    char dir_pool[1024];     // storage for expanded <dir>/<LANG> paths
+    size_t pool_used;
 };
 Q9_GLOBALS_DEFINE;
 
@@ -53,12 +59,13 @@ static const char page_suffixes[PAGE_SUFFIXES][5] = { ".1", ".2", ".3", ".4", ".
 //-------------------------------------------------------------------------------------------------
 static void usage(void)
 {
-    fputs("Usage:    man [-r] [-M path] [-w] [section] name ..." U_NL, stdout);
+    fputs("Usage:    man [-r] [-L lang] [-M path] [-w] [section] name ..." U_NL, stdout);
     fputs("          man -k keyword ...    (apropos)" U_NL, stdout);
     fputs("          man -f name ...       (whatis)" U_NL, stdout);
     fputs("Purpose:  display manual pages (rendered via md)" U_NL, stdout);
     fputs("     -f       show the one-line description of each name" U_NL, stdout);
     fputs("     -k       search the one-line descriptions for the keywords" U_NL, stdout);
+    fputs("     -L lang  language directory (default: LANGUAGE, fallback LANGDEFAULT or EN)" U_NL, stdout);
     fputs("     -M path  manual directories, separated by ':' (default: MANPATH" U_NL, stdout);
     fputs("              or /dd/SYS/MAN)" U_NL, stdout);
     fputs("     -r       raw text without ANSI Markdown rendering" U_NL, stdout);
@@ -74,16 +81,67 @@ static void usage(void)
 // Parameter:   const char *value                       list
 // Return:      void                                    no return
 //-------------------------------------------------------------------------------------------------
-static void set_dirs(const char *value)
+static void norm_lang(const char *raw, char out[16])
+{
+    int i = 0;
+
+    out[0] = 0;
+    if (raw == NULL) return;
+    while (*raw && *raw != '_' && *raw != '.' && *raw != ':' && i < 15) {
+        if (isalpha((unsigned char)*raw) || isdigit((unsigned char)*raw) || *raw == '-') {
+            out[i++] = (char)toupper((unsigned char)*raw);
+        }
+        ++raw;
+    }
+    out[i] = 0;
+}
+
+static void add_dir(const char *base, const char *sub)
+{
+    size_t blen;
+    size_t slen;
+    size_t need;
+    char *dst;
+
+    if (Q9G.dir_count >= MAX_DIRS || base == NULL || *base == 0) return;
+    if (sub == NULL || *sub == 0) {
+        Q9G.dirs[Q9G.dir_count++] = base;
+        return;
+    }
+    blen = strlen(base);
+    slen = strlen(sub);
+    need = blen + 1 + slen + 1;
+    if (Q9G.pool_used + need > sizeof Q9G.dir_pool) return;
+    dst = Q9G.dir_pool + Q9G.pool_used;
+    memcpy(dst, base, blen);
+    if (blen > 0 && base[blen - 1] == '/') {
+        memcpy(dst + blen, sub, slen + 1);
+        Q9G.pool_used += blen + slen + 1;
+    } else {
+        dst[blen] = '/';
+        memcpy(dst + blen + 1, sub, slen + 1);
+        Q9G.pool_used += need;
+    }
+    Q9G.dirs[Q9G.dir_count++] = dst;
+}
+
+static void set_dirs(const char *value, const char *lang, const char *fallback)
 {
     char *item;
 
     Q9G.dir_count = 0;
+    Q9G.pool_used = 0;
     strncpy(Q9G.path_copy, value, sizeof Q9G.path_copy - 1);
     Q9G.path_copy[sizeof Q9G.path_copy - 1] = 0;
     for (item = strtok(Q9G.path_copy, ": "); item != NULL && Q9G.dir_count < MAX_DIRS;
-         item = strtok(NULL, ": "))
-        Q9G.dirs[Q9G.dir_count++] = item;
+         item = strtok(NULL, ": ")) {
+        if (lang != NULL && *lang != 0) add_dir(item, lang);
+        if (fallback != NULL && *fallback != 0 &&
+            (lang == NULL || strcmp(lang, fallback) != 0)) {
+            add_dir(item, fallback);
+        }
+        add_dir(item, NULL);
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -136,6 +194,9 @@ static int show_file(const char *path, int raw)
         return 1;
     }
     if (!raw) {
+#if Q9_TOOL_RUNTIME
+        if (isatty(1)) fputs("\033[H\033[2J", stdout);
+#endif
         md_render_file(file, stdout, 1);
         fclose(file);
         return 0;
@@ -256,6 +317,8 @@ static int search_pages(const char *word, int exact)
     char path[U_PATH_MAX];
     char base[34];
     char description[256];
+    char seen[64][34];
+    int nseen = 0;
     char *dot;
     int index;
     int matches = 0;
@@ -264,13 +327,20 @@ static int search_pages(const char *word, int exact)
         directory = opendir(Q9G.dirs[index]);
         if (directory == NULL) continue;
         while ((found = readdir(directory)) != NULL) {
+            int dup = 0;
+            int s;
             if (found->d_name[0] == '.' || found->d_name[0] == 0) continue;
             strcpy(base, found->d_name);
             dot = strchr(base, '.');
             if (dot != NULL) *dot = 0;
             if (exact && !same_ci(base, word)) continue;
+            for (s = 0; s < nseen; ++s) {
+                if (same_ci(seen[s], base)) { dup = 1; break; }
+            }
+            if (dup) continue;
             if (!u_join(path, Q9G.dirs[index], found->d_name) || !name_line(path, base, description)) continue;
             if (!exact && !contains(description, word) && !contains(base, word)) continue;
+            if (nseen < 64) strcpy(seen[nseen++], base);
             printf("%s" U_NL, description);
             ++matches;
         }
@@ -304,6 +374,9 @@ int main(int argc, char **argv)
     const char *text;
     const char *section = NULL;
     const char *list = NULL;
+    const char *lang_opt = NULL;
+    char lang[16];
+    char fallback[16];
     char path[U_PATH_MAX];
     char command[U_PATH_MAX];
     int keyword = 0;
@@ -325,6 +398,14 @@ int main(int argc, char **argv)
             case 'k': keyword = 1; break;
             case 'r': raw = 1; break;
             case 'w': where = 1; break;
+            case 'L':
+                lang_opt = text[1] != 0 ? text + 1 : (arg + 1 < argc ? argv[++arg] : NULL);
+                if (lang_opt == NULL) {
+                    fputs("man: option -L needs a language code" U_NL, stderr);
+                    return 2;
+                }
+                text = " ";
+                break;
             case 'M':
                 list = text[1] != 0 ? text + 1 : (arg + 1 < argc ? argv[++arg] : NULL);
                 if (list == NULL) {
@@ -338,11 +419,15 @@ int main(int argc, char **argv)
             if (*text == ' ') break;
         }
     }
+    if (lang_opt == NULL) lang_opt = getenv("LANGUAGE");
+    norm_lang(lang_opt, lang);
+    norm_lang(getenv("LANGDEFAULT"), fallback);
+    if (fallback[0] == 0) strcpy(fallback, "EN");
     if (list == NULL) list = getenv("MANPATH");
-    set_dirs(list != NULL ? list : "/dd/SYS/MAN");
+    set_dirs(list != NULL ? list : "/dd/SYS/MAN", lang, fallback);
     for (arg = 1; arg < argc; ++arg) {
         text = argv[arg];
-        if (strcmp(text, "-M") == 0) { ++arg; continue; }
+        if (strcmp(text, "-M") == 0 || strcmp(text, "-L") == 0) { ++arg; continue; }
         if (text[0] == '-') continue;
         if (!keyword && !whatis && section == NULL && names == 0 && arg + 1 < argc && is_section(text)) {
             section = text;

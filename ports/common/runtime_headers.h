@@ -21,5 +21,8 @@ struct q9_runtime_state {
     unsigned short unget[32];           /* ungetc: character + 1, 0 = none */
     char *strtok_next;                  /* strtok: where the next call goes on */
     struct tm calendar;
+    uint32_t param_size;                /* raw fork parameter block size */
+    const char *params;                 /* raw fork parameter block (for getenv) */
+    char *env_buf;                      /* scratch buffer for getenv() return value */
 };
 #endif
