@@ -17,7 +17,7 @@ at an embedded NUL. Rebuild guest modules and their boot bundle together.
 
 The structured fork interface supports priority inheritance, a path-slot count,
 extra working-stack memory and explicit byte lengths. Kernel definitions live
-in Q9-OS `kernel/kernel_arm64/abi.h`; its ABI documentation defines layouts and
+in Q9-OS `kernel/native/abi.h`; its ABI documentation defines layouts and
 limits. Code/constants are shared; initialized data and BSS are private. The
 compiler reserves x28 as data base, and m_idata/m_idref describe native pointer
 fixups. ELF data addresses are placeholders for the actual per-process base.
@@ -56,7 +56,7 @@ The process adapter exposes actual priority and queue age alongside accounting;
 
 ## Verification
 
-From Q9-OS, run `kernel/kernel_arm64/tests/console_test.py`, `rfm_test.py`,
+From Q9-OS, run `kernel/ports/arm64/tests/console_test.py`, `rfm_test.py`,
 `report_format_test.py`, `ident_test.py`, and `sleep_test.py` with Python.
 Console/RFM tests build the actual tools and run them under QEMU; formatting
 and ident tests also use deterministic host fixtures. RFM tests require the

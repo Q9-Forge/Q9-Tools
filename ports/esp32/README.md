@@ -1,6 +1,6 @@
 # Q9-Tools on the original ESP32
 
-Q9-OS `kernel/kernel_esp32/modules.py` builds the canonical SYSTEM sources
+Q9-OS `kernel/ports/esp32/modules.py` builds the canonical SYSTEM sources
 against these adapters. Build and run instructions live in the Q9-OS ESP32
 README. Both checkouts are required; Q9_TOOLS_ROOT selects this repository.
 
@@ -26,7 +26,7 @@ outstanding SRqMem blocks; shared modules and IOMan storage are excluded.
 SCF options are translated to the existing 32-byte path options; unsupported
 paging, delete echo, null padding and bell settings are rejected. Local time is UTC.
 
-Tests are in Q9-OS `kernel/kernel_esp32/tests/system_test.py`; they compile and
+Tests are in Q9-OS `kernel/ports/esp32/tests/system_test.py`; they compile and
 exercise actual command sources, options, concurrent pipe processes, RBF writes,
 module identification, and timer preemption in Espressif QEMU.
 

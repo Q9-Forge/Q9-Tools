@@ -53,4 +53,4 @@ for the runtime adapters, build invocation and current limits.
 The original ESP32 target builds canonical SYSTEM commands through
 [ports/esp32](ports/esp32/README.md), using the existing Q9 parameter-block
 services and shared freestanding runtime. See the companion Q9-OS
-`kernel/kernel_esp32/README.md` for building and running the image.
+`kernel/ports/esp32/README.md` for building and running the image.

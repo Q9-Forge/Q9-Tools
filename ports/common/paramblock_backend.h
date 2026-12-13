@@ -8,7 +8,7 @@
 #include "q9k_osglob.h"
 #include "q9k_osproc.h"
 #include "q9k_config.h"
-#include "q9module_x86.h"
+#include "q9module_32.h"
 static struct q9_runtime_state *runtime_state(void);
 void *q9e_tool_storage(void) { return (unsigned char *)runtime_state()+256; }
 static uint32_t word(const void *data, unsigned int offset)
@@ -21,7 +21,7 @@ static uint16_t half(const void *data, unsigned int offset)
 static void pb(uint32_t *b, uint16_t code)
 { memset(b,0,40); b[0]=code|0x10000U; b[2]=40; }
 /* Pass opaque device handles through the service block. */
-#include "q9iosvc_x86.h"
+#include "q9iosvc_32.h"
 _Static_assert(FAM_ATTACH_LOOKUP == Q9_IO_ATTACH_LOOKUP &&
                FAM_ATTACH_ENSURE == Q9_IO_ATTACH_ENSURE, "attach modes");
 
