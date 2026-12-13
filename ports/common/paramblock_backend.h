@@ -265,7 +265,10 @@ struct result q9_program_service(unsigned op,uint64_t a,uint64_t b,uint64_t c,ui
         if(rc<0)return (struct result){rc,0};
         return (struct result){(uint32_t)(seconds*100U+(ticks&65535U)),0};
     }
-    if(op==Q9A_I_GETSTT && (b==Q9A_SS_WSIZE || b==Q9A_SS_READY)) {
+    if(op==Q9A_I_GETSTT && (b==Q9A_SS_WSIZE || b==Q9A_SS_READY ||
+        b==Q9A_SS_SND_MASTER || b==Q9A_SS_SND_FORMAT || b==Q9A_SS_SND_VOLUME ||
+        b==Q9A_SS_SND_OUTPUTS || b==Q9A_SS_SND_CONNECTED || b==Q9A_SS_SND_OUTPUT ||
+        b==Q9A_SS_SND_SPACE || b==Q9A_SS_SND_PENDING)) {
         uint32_t value=0;
         int rc=q9_getstat(a,b,&value);
         return (struct result){rc<0?(int64_t)rc:(int64_t)value,0};
