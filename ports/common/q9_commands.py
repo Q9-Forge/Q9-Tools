@@ -115,7 +115,8 @@ def documentation():
     def listing(names):
         return ', '.join(f'`{name}`' for name in sorted(names))
     lines.append(f'| All four ports ({len(base)}) | {listing(base)} |')
-    lines.append(f'| ARM64 and RV64 additions ({len(native)-len(base)}) | {listing(native.keys()-base.keys())} |')
+    if native.keys() != base.keys():
+        lines.append(f'| ARM64 and RV64 additions ({len(native)-len(base)}) | {listing(native.keys()-base.keys())} |')
     lines.extend(['', '## Specialized programs', '', '| Image | Commands |', '|---|---|'])
     for role, label in [('shared','PC and Pi 400'), ('graphical','Graphical distributions'),
                         ('native','ARM64'), ('pi400','Pi 400'), ('pc','PC')]:

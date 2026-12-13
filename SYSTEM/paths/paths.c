@@ -20,7 +20,7 @@
 #include <string.h>
 #include <modes.h>
 #include <sg_codes.h>
-#ifdef __Q9_NATIVE64__
+#ifdef Q9_HAS_PATH_REPORT
 #include "abi.h"
 
 static int list_paths(int hex)
@@ -29,9 +29,8 @@ static int list_paths(int hex)
     int cursor = 0;
     fputs("System  Device      Mode  Refs\015", stdout);
     while ((cursor = q9_path_report(cursor, &p, Q9A_PATH_NEXT, 0)) > 0) {
-        const char *mode = p.mode == 3 ? "rw" : p.mode == 2 ? "-w" : p.mode == 1 ? "r-" : "--";
         printf(hex ? "  %04x  %-10s  %-4s  %04x\015" : "%6u  %-10s  %-4s  %4u\015",
-               p.system, p.device, mode, p.references);
+               (unsigned)p.system, p.device, q9_path_mode(p.mode), (unsigned)p.references);
     }
     if (cursor < 0) fprintf(stderr, "paths: query failed, error %d\015", -cursor);
     return cursor < 0;
@@ -47,7 +46,7 @@ static int list_paths(int hex)
 static void usage(void)
 {
     fputs("Usage:   paths [<opts>] {<path>}\015", stdout);
-#ifdef __Q9_NATIVE64__
+#ifdef Q9_HAS_PATH_REPORT
     fputs("         With no names, list open system paths. Use pd <number> for details.\015", stdout);
 #endif
     fputs("Purpose: show path number, device, file offset and size\015", stdout);
@@ -72,11 +71,11 @@ static int inspect(const char *name, int hex)
 
     e = _os_open(name, FAM_READ, &path);
     if (e) {
-        fprintf(stderr, "can't open '%s' - Error #%03d\015", name, e);
+        fprintf(stderr, "can't open '%s' - Error #%03d\015", name, (int)e);
         return 1;
     }
     dev[0] = 0;
-#ifdef __Q9_NATIVE64__
+#ifdef Q9_HAS_PATH_REPORT
     struct q9a_path_info info;
     int result = q9_path_report(path, &info, Q9A_PATH_LOCAL, 0);
     if (result <= 0) {
@@ -124,7 +123,7 @@ int main(int argc, char **argv)
         ++names;
         if (inspect(*argv, hex)) status = 1;
     }
-#ifdef __Q9_NATIVE64__
+#ifdef Q9_HAS_PATH_REPORT
     if (!names) return list_paths(hex);
 #else
     if (!names) { fputs("no paths specified\015", stderr); return 1; }

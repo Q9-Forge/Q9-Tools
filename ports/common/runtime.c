@@ -55,6 +55,14 @@ error_code _os_rdalst(char *out,u_int32 *count)
     *count=(u_int32)rc;
     return 0;
 }
+error_code _os_gs_size(u_int32 path, u_int32 *size)
+{
+    if (!size) return 225;
+    int64_t n = service(Q9A_I_GETSTT, path, Q9A_SS_SIZE).value;
+    if (n < 0) return (error_code)-n;
+    *size = (u_int32)n;
+    return 0;
+}
 error_code q9_get_directories(struct q9_directory_paths *paths)
 {
     _Static_assert(sizeof(*paths)==sizeof(struct q9a_directories),"directory snapshot ABI");

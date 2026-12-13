@@ -17,13 +17,11 @@
   },
   "paths": {
     "source": "SYSTEM/paths/paths.c",
-    "stack": 16384,
-    "native_only": true
+    "stack": 16384
   },
   "pd": {
     "source": "SYSTEM/pd/pd.c",
-    "stack": 16384,
-    "native_only": true
+    "stack": 16384
   },
   "procs": {
     "source": "SYSTEM/procs/procs.c",

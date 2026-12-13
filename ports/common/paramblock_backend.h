@@ -59,6 +59,20 @@ int q9_device_next(u_int32 cursor, struct q9a_device_info *record)
     return error ? -error : (int)q9_getle32(block, Q9_IO_GETDL_CURSOR);
 }
 
+int q9_path_report(u_int32 path, struct q9a_path_info *record, u_int32 kind, u_int32 after)
+{
+    uint8_t block[Q9_IO_GETPD_REPORT_SIZE] = {0};
+    q9_putle16(block, Q9_PB_CODE, Q9_IO_GETPD);
+    q9_putle16(block, Q9_PB_EDITION, Q9_IO_GETPD_REPORT);
+    q9_putle32(block, Q9_PB_PARAM_SIZE, sizeof(block));
+    q9_putle32(block, Q9_IO_GETPD_PATH, path);
+    q9_putle32(block, Q9_IO_GETPD_BUFFER, (uintptr_t)record);
+    q9_putle32(block, Q9_IO_GETPD_KIND, kind);
+    q9_putle32(block, Q9_IO_GETPD_AFTER, after);
+    int error = q9rt_syscall(block);
+    return error ? -error : (int)q9_getle32(block, Q9_IO_GETPD_PATH);
+}
+
 static int system_value(uint32_t offset, uint32_t size, uint32_t *value)
 {
     uint32_t block[10];
