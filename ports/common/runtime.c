@@ -42,10 +42,11 @@ static void fd_to_stat(const unsigned char *fd, struct stat *out)
 }
 int q9_stat_mode(const char *name, u_int32 mode, struct stat *out)
 {
+    u_int32 open_mode = mode ? mode : FAM_READ;
     memset(out,0,sizeof(*out));
-    struct result opened=service(Q9A_I_OPEN,(uintptr_t)name,mode|Q9A_MODE_DIR);
+    struct result opened=service(Q9A_I_OPEN,(uintptr_t)name,open_mode|Q9A_MODE_DIR);
     if (opened.value>=0) out->st_mode=S_IFDIR;
-    else opened=service(Q9A_I_OPEN,(uintptr_t)name,mode);
+    else opened=service(Q9A_I_OPEN,(uintptr_t)name,open_mode);
     if (opened.value<0) return -1;
     /* The descriptor gives type, permissions, owner and time; it decides, because some managers
      * also open a plain file in directory mode. A manager without it (a device, FAT through DHF)

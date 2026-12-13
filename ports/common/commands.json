@@ -274,6 +274,30 @@
       ]
     }
   },
+  "md": {
+    "source": "UNIX/md/md.c",
+    "stack": 16384,
+    "warnings": {
+      "clang": [
+        "-Wno-unused-function"
+      ],
+      "gcc": [
+        "-Wno-unused-function"
+      ]
+    }
+  },
+  "more": {
+    "source": "UNIX/more/more.c",
+    "stack": 16384,
+    "warnings": {
+      "clang": [
+        "-Wno-unused-function"
+      ],
+      "gcc": [
+        "-Wno-unused-function"
+      ]
+    }
+  },
   "rm": {
     "source": "UNIX/rm/rm.c",
     "stack": 16384,

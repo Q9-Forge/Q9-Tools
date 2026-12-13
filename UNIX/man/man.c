@@ -22,6 +22,7 @@
 #include <dir.h>
 #include <UNIX/stat.h>
 #include "../common/unix.h"
+#include "../common/mdrender.h"
 
 #define MAX_DIRS        16      // manual directories
 #define NAME_SCAN_LINES 12      // lines read to find the NAME line of a page
@@ -52,14 +53,15 @@ static const char page_suffixes[PAGE_SUFFIXES][5] = { ".1", ".2", ".3", ".4", ".
 //-------------------------------------------------------------------------------------------------
 static void usage(void)
 {
-    fputs("Usage:    man [-M path] [-w] [section] name ..." U_NL, stdout);
+    fputs("Usage:    man [-r] [-M path] [-w] [section] name ..." U_NL, stdout);
     fputs("          man -k keyword ...    (apropos)" U_NL, stdout);
     fputs("          man -f name ...       (whatis)" U_NL, stdout);
-    fputs("Purpose:  display manual pages" U_NL, stdout);
+    fputs("Purpose:  display manual pages (rendered via md)" U_NL, stdout);
     fputs("     -f       show the one-line description of each name" U_NL, stdout);
     fputs("     -k       search the one-line descriptions for the keywords" U_NL, stdout);
     fputs("     -M path  manual directories, separated by ':' (default: MANPATH" U_NL, stdout);
     fputs("              or /dd/SYS/MAN)" U_NL, stdout);
+    fputs("     -r       raw text without ANSI Markdown rendering" U_NL, stdout);
     fputs("     -w       print the location of the page instead of displaying it" U_NL, stdout);
     fputs("A page is a text file name.section, name or name.txt. Without a page the" U_NL,
           stdout);
@@ -123,7 +125,7 @@ static int find_page(const char *name, const char *section, char *path)
 // Parameter:   const char *path                        page file
 // Return:      int                                     0 on success, 1 on error
 //-------------------------------------------------------------------------------------------------
-static int show_file(const char *path)
+static int show_file(const char *path, int raw)
 {
     int value;
     int previous = 0;
@@ -132,6 +134,11 @@ static int show_file(const char *path)
     if (file == NULL) {
         u_fail("man", "cannot open", path, 0);
         return 1;
+    }
+    if (!raw) {
+        md_render_file(file, stdout, 1);
+        fclose(file);
+        return 0;
     }
     // pages may have LF or CR LF line ends: the terminal gets CR
     while ((value = fgetc(file)) != EOF) {
@@ -154,15 +161,17 @@ static int show_file(const char *path)
 //              char *out                               receives the line (256 bytes)
 // Return:      int                                     1 if found
 //-------------------------------------------------------------------------------------------------
-static int name_line(const char *path, char *out)
+static int name_line(const char *path, const char *base, char *out)
 {
     char line[256];
+    char fallback[256];
     char *start;
     char *end;
     int after_name = 0;
     int lines = 0;
     FILE *file = fopen(path, "r");
 
+    fallback[0] = 0;
     if (file == NULL) return 0;
     while (lines++ < NAME_SCAN_LINES && fgets(line, sizeof line, file) != NULL) {
         end = line + strlen(line);
@@ -181,8 +190,20 @@ static int name_line(const char *path, char *out)
             fclose(file);
             return 1;
         }
+        if (fallback[0] == 0 && *start != 0 && *start != '#' && *start != '-' &&
+            *start != '`' && strncmp(start, "German version:", 15) != 0) {
+            strncpy(fallback, start, sizeof fallback - 1);
+            fallback[sizeof fallback - 1] = 0;
+        }
     }
     fclose(file);
+    if (fallback[0] != 0) {
+        if (base != NULL && strlen(base) + strlen(fallback) + 4 < 256)
+            sprintf(out, "%s - %s", base, fallback);
+        else
+            strcpy(out, fallback);
+        return 1;
+    }
     return 0;
 }
 
@@ -218,6 +239,16 @@ static int contains(const char *text, const char *word)
 //              int exact                               1: -f (name), 0: -k (keyword)
 // Return:      int                                     number of matches
 //-------------------------------------------------------------------------------------------------
+static int same_ci(const char *a, const char *b)
+{
+    while (*a && *b) {
+        if (tolower((unsigned char)*a) != tolower((unsigned char)*b)) return 0;
+        ++a;
+        ++b;
+    }
+    return *a == *b;
+}
+
 static int search_pages(const char *word, int exact)
 {
     DIR *directory;
@@ -237,8 +268,8 @@ static int search_pages(const char *word, int exact)
             strcpy(base, found->d_name);
             dot = strchr(base, '.');
             if (dot != NULL) *dot = 0;
-            if (exact && strcmp(base, word) != 0) continue;
-            if (!u_join(path, Q9G.dirs[index], found->d_name) || !name_line(path, description)) continue;
+            if (exact && !same_ci(base, word)) continue;
+            if (!u_join(path, Q9G.dirs[index], found->d_name) || !name_line(path, base, description)) continue;
             if (!exact && !contains(description, word) && !contains(base, word)) continue;
             printf("%s" U_NL, description);
             ++matches;
@@ -278,6 +309,7 @@ int main(int argc, char **argv)
     int keyword = 0;
     int whatis = 0;
     int where = 0;
+    int raw = 0;
     int names = 0;
     int status = 0;
     int arg;
@@ -291,6 +323,7 @@ int main(int argc, char **argv)
             case '?': usage(); return 0;
             case 'f': whatis = 1; break;
             case 'k': keyword = 1; break;
+            case 'r': raw = 1; break;
             case 'w': where = 1; break;
             case 'M':
                 list = text[1] != 0 ? text + 1 : (arg + 1 < argc ? argv[++arg] : NULL);
@@ -322,7 +355,7 @@ int main(int argc, char **argv)
         }
         if (find_page(text, section, path)) {
             if (where) printf("%s" U_NL, path);
-            else if (show_file(path) != 0) status = 1;
+            else if (show_file(path, raw) != 0) status = 1;
             continue;
         }
         if (where || strlen(text) + 4 >= sizeof command || strchr(text, ' ') != NULL) {
