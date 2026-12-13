@@ -20,7 +20,7 @@
 #include <string.h>
 #include <modes.h>
 #include <sg_codes.h>
-#ifdef __Q9_ARM64__
+#ifdef __Q9_NATIVE64__
 #include "abi.h"
 
 static int list_paths(int hex)
@@ -47,7 +47,7 @@ static int list_paths(int hex)
 static void usage(void)
 {
     fputs("Usage:   paths [<opts>] {<path>}\015", stdout);
-#ifdef __Q9_ARM64__
+#ifdef __Q9_NATIVE64__
     fputs("         With no names, list open system paths. Use pd <number> for details.\015", stdout);
 #endif
     fputs("Purpose: show path number, device, file offset and size\015", stdout);
@@ -76,7 +76,7 @@ static int inspect(const char *name, int hex)
         return 1;
     }
     dev[0] = 0;
-#ifdef __Q9_ARM64__
+#ifdef __Q9_NATIVE64__
     struct q9a_path_info info;
     int result = q9_path_report(path, &info, Q9A_PATH_LOCAL, 0);
     if (result <= 0) {
@@ -124,7 +124,7 @@ int main(int argc, char **argv)
         ++names;
         if (inspect(*argv, hex)) status = 1;
     }
-#ifdef __Q9_ARM64__
+#ifdef __Q9_NATIVE64__
     if (!names) return list_paths(hex);
 #else
     if (!names) { fputs("no paths specified\015", stderr); return 1; }

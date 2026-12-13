@@ -4,10 +4,28 @@
     "extra": false,
     "stack": 16384
   },
+  "devs": {
+    "source": "SYSTEM/devs/devs.c",
+    "extra": false,
+    "stack": 16384,
+    "native_only": true
+  },
   "mdir": {
     "source": "SYSTEM/mdir/mdir.c",
     "extra": false,
     "stack": 16384
+  },
+  "paths": {
+    "source": "SYSTEM/paths/paths.c",
+    "extra": false,
+    "stack": 16384,
+    "native_only": true
+  },
+  "pd": {
+    "source": "SYSTEM/pd/pd.c",
+    "extra": false,
+    "stack": 16384,
+    "native_only": true
   },
   "procs": {
     "source": "SYSTEM/procs/procs.c",
@@ -193,5 +211,17 @@
     "source": "SYSTEM/debug/debug.c",
     "extra": false,
     "stack": 32768
+  },
+  "iniz": {
+    "source": "SYSTEM/iniz/iniz.c",
+    "extra": false,
+    "stack": 16384,
+    "native_only": true
+  },
+  "deiniz": {
+    "source": "SYSTEM/deiniz/deiniz.c",
+    "extra": false,
+    "stack": 16384,
+    "native_only": true
   }
 }

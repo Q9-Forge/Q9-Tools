@@ -1,5 +1,7 @@
-#ifndef Q9_ESP32_TYPES_H
-#define Q9_ESP32_TYPES_H
+/* The 32-bit ports use unsigned int for the Q9 API even on ILP32
+ * compilers that use unsigned long for uint32_t. */
+#ifndef Q9_TOOLS_PARAMBLOCK_TYPES_H
+#define Q9_TOOLS_PARAMBLOCK_TYPES_H
 #include <stdint.h>
 #include <stddef.h>
 typedef unsigned int u_int32;

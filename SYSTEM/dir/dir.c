@@ -21,7 +21,7 @@
 
 #include <stdio.h>
 #include "../../include/q9_error.h"
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+#if defined(__Q9_NATIVE64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
 #include "dir_arm64.h"
 #else
 #include <dir.h>
@@ -513,4 +513,4 @@ int main(int argc, char **argv)
     return status;
 }
 
-#endif /* __Q9_ARM64__ */
+#endif /* __Q9_NATIVE64__ */

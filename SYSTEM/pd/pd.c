@@ -21,7 +21,7 @@
 #include <sg_codes.h>
 extern int _gs_devn(int, char *);
 
-#ifdef __Q9_ARM64__
+#ifdef __Q9_NATIVE64__
 #include <modes.h>
 #include "abi.h"
 

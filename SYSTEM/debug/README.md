@@ -41,7 +41,7 @@ processes. Shared module instructions are never patched. Continuing from a
 breakpoint steps over that instruction before re-enabling the breakpoint.
 Fault stops report PC, ESR and FAR. Unknown instructions are shown as `.word`.
 
-The native `q9_debug` API is declared in `ports/arm64/include/debug.h`; the
+The native `q9_debug` API is declared in `ports/common/include/debug.h`; the
 versioned structures and operations live in Q9-OS `debug_abi.h`. Requests are
 limited to the debugger's child. Only its private data/stack/allocated blocks
 can be edited; readable memory also includes its primary module image.

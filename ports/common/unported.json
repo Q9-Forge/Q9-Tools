@@ -3,14 +3,9 @@
   "SYSTEM/break": "Kernel debugger entry service is not implemented.",
   "SYSTEM/chown": "File ownership update service is not implemented.",
   "SYSTEM/dcheck": "Requires raw RBF disk and allocation-map APIs.",
-  "SYSTEM/deiniz": "User device attach/detach API is not exposed.",
-  "SYSTEM/devs": "Device-table query service is not exposed.",
   "SYSTEM/events": "native event-table services are not implemented.",
   "SYSTEM/free": "Requires raw device geometry/allocation-map or filesystem free-space APIs.",
   "SYSTEM/hostname": "System hostname/network configuration API is not implemented.",
-  "SYSTEM/iniz": "User device attach/detach API is not exposed.",
-  "SYSTEM/paths": "Per-path device metadata adapter is missing.",
-  "SYSTEM/pd": "Per-path device metadata adapter is missing.",
   "SYSTEM/printenv": "Process environment API is not implemented.",
   "SYSTEM/qid": "Native module/directory descriptor compatibility adapter is not implemented.",
   "SYSTEM/touch": "File timestamp update API is not implemented.",
@@ -47,5 +42,7 @@
   "MEDIA/modplay": "Existing media programs target 68k hardware/assembly, not these native targets.",
   "MEDIA/mp3play": "Existing media programs target 68k hardware/assembly, not these native targets.",
   "MEDIA/opmplay": "Existing media programs target 68k hardware/assembly, not these native targets.",
-  "DEVELOPMENT/xiz": "Requires host archive/filesystem APIs not provided by the native runtime."
+  "DEVELOPMENT/xiz": "Requires host archive/filesystem APIs not provided by the native runtime.",
+  "DEVELOPMENT/qlib": "ROF tool outside the current guest command profiles.",
+  "DEVELOPMENT/rdump": "ROF tool outside the current guest command profiles."
 }

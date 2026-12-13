@@ -31,7 +31,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <process.h>
-#if !defined(__Q9_ARM64__) && !defined(__Q9_XTENSA__) && !defined(__Q9_X86__)
+#if !defined(__Q9_NATIVE64__) && !defined(__Q9_XTENSA__) && !defined(__Q9_X86__)
 #include <stdint.h>
 #include <module.h>
 #include <setsys.h>
@@ -59,12 +59,12 @@ static void usage(void)
     fputs("     -a    show alternate process information\015", stdout);
     fputs("     -e    include all active processes\015", stdout);
     fputs("     -b    show regular and alternate information\015", stdout);
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+#if defined(__Q9_NATIVE64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
     fputs("     -x    show extended tick/preemption accounting\015", stdout);
 #endif
 }
 
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+#if defined(__Q9_NATIVE64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
 #include "procs_snapshot.h"
 #else
 

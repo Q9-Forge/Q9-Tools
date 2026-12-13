@@ -1,5 +1,5 @@
-#ifndef Q9_ARM64_MODES_H
-#define Q9_ARM64_MODES_H
+#ifndef Q9_TOOLS_MODES_H
+#define Q9_TOOLS_MODES_H
 #include <types.h>
 typedef u_int32 path_id;
 #define FAM_READ 1U

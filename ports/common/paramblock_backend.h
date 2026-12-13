@@ -9,17 +9,8 @@
 #include "q9k_osproc.h"
 #include "q9k_config.h"
 #include "q9module_x86.h"
-static struct q9_runtime_state *q9e_state(void)
-{
-#ifdef __Q9_X86__
-    uint32_t id=0, bytes=64, record[16];uint16_t priority;
-    if(q9_id(&id,&priority)<0 || q9_gprdsc(id,2,record,&bytes)<0)for(;;){}
-    return (void *)(uintptr_t)record[Q9X_PDA_STATICS/4];
-#else
-    struct q9_runtime_state *p;__asm__("mov %0,a12":"=a"(p));return p;
-#endif
-}
-void *q9e_tool_storage(void) { return (unsigned char *)q9e_state()+256; }
+static struct q9_runtime_state *runtime_state(void);
+void *q9e_tool_storage(void) { return (unsigned char *)runtime_state()+256; }
 static uint32_t word(const void *data, unsigned int offset)
 {
     const unsigned char *p=(const unsigned char *)data+offset;

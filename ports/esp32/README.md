@@ -6,7 +6,7 @@ README. Both checkouts are required; Q9_TOOLS_ROOT selects this repository.
 
 The port shares the common freestanding formatter in `ports/common`, strings, file API,
 calendar conversion, argv parser, and portable command implementations. It does
-not execute ARM64 code or use ARM64 system calls. `backend.h` translates the
+not execute ARM64 code or use ARM64 system calls. `../common/paramblock_backend.h` translates the
 runtime's internal requests into Q9's existing parameter-block ABI.
 
 Modules use Xtensa call0 with a12 reserved for each process's private runtime

@@ -49,7 +49,7 @@ static void usage(void)
     fputs("     -s       show memory totals summary\015", stdout);
 }
 
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+#if defined(__Q9_NATIVE64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
 static void print_memory_size(u_int32 bytes)
 {
     /* Binary units, matching the allocator's byte counts. Split the quotient
@@ -119,7 +119,7 @@ int main(int argc, char **argv)
                 Q9_ERROR_ARGS(error));
         return 1;
     }
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+#if defined(__Q9_NATIVE64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
     if (extended || summary) {
         fputs("Minimum allocation size:    ", stdout); print_memory_size(map_info.minimum_block);
         printf("Number of memory segments: %u\015", map_info.fragments);

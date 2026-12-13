@@ -1,5 +1,5 @@
-#ifndef Q9_ARM64_MODULE_H
-#define Q9_ARM64_MODULE_H
+#ifndef Q9_TOOLS_MODULE_H
+#define Q9_TOOLS_MODULE_H
 #include <types.h>
 struct q9a_device_info;
 int q9_device_next(u_int32, struct q9a_device_info *);

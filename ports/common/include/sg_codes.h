@@ -1,5 +1,5 @@
-#ifndef Q9_ARM64_SG_CODES_H
-#define Q9_ARM64_SG_CODES_H
+#ifndef Q9_TOOLS_SG_CODES_H
+#define Q9_TOOLS_SG_CODES_H
 #include <types.h>
 #include <scf.h>
 /* Native Q9 status code; do not infer Microware binary compatibility. */

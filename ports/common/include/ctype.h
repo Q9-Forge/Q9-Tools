@@ -1,5 +1,5 @@
-#ifndef Q9_ARM64_CTYPE_H
-#define Q9_ARM64_CTYPE_H
+#ifndef Q9_TOOLS_CTYPE_H
+#define Q9_TOOLS_CTYPE_H
 static inline int isspace(int c) { return c==' ' || (c>=9 && c<=13); }
 static inline int isdigit(int c) { return c>='0' && c<='9'; }
 static inline int islower(int c) { return c>='a' && c<='z'; }

@@ -1,18 +1,15 @@
 # Q9-Tools ARM64 runtime adapters
 
-The Q9-OS ARM64 build compiles canonical `SYSTEM/` command sources with these
-freestanding headers, `start.c`, and `runtime.c`. `commands.json` is the
-build/install manifest: 37 system utilities and two C source converters.
-Q9-OS builds them as independent modules and installs them in `/dd/CMDS`.
-`unsupported.json` records tools that need missing native services or another
-CPU architecture; these are not installed as placeholder commands.
-Set `Q9_TOOLS_ROOT` there to select this checkout.
+The ARM64 build uses the [shared tool runtime](../common/README.md) and
+the ARM64 system call binding from Q9-OS. The local include path and C entry
+files forward to the common sources for existing Q9-Games builds.
+Set `Q9_TOOLS_ROOT` to select the tools checkout.
 
 ## Startup and execution ABI
 
 Execution ABI 0xa647 passes a `q9a_fork_params` record to the raw module entry.
 The assembly trampoline supplies `q9a_program(parameters, startup)`, and
-`start.c` converts text into `main(argc, argv)`. It supports up to 4096 bytes
+`native_start.c` converts text into `main(argc, argv)`. It supports up to 4096 bytes
 of parameter text, 32 arguments after argv[0], quoting and escapes. Too many
 arguments or unmatched quotes are reported. Binary parameter payloads remain
 available to native entries through the startup record; C argv processing stops
@@ -30,9 +27,8 @@ fixups. ELF data addresses are placeholders for the actual per-process base.
 The adapters provide integer formatting, strings, memory primitives, console
 and read/write stdio file opens, module/memory/process snapshots, directory
 queries, SCF path options, sleep and file deletion. This is a small runtime
-for these tools, not a complete C library. ARM64 shares its portable runtime
-and standard headers with ESP32 and x86 through `ports/common`; each target
-supplies its own entry and service adapter.
+for these tools, not a complete C library. ARM64 and RV64 share the native adapter. All four ports use the same
+standard headers and portable runtime.
 
 `_os_open` accepts mode zero for metadata-only access and `FAM_SHARE` (0x40)
 for non-sharable RFM access. `FAM_EXEC` (0x04) checks host execute permission

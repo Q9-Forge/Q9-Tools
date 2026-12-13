@@ -1,5 +1,5 @@
-#ifndef Q9_ARM64_STAT_H
-#define Q9_ARM64_STAT_H
+#ifndef Q9_TOOLS_STAT_H
+#define Q9_TOOLS_STAT_H
 #include <types.h>
 #define S_IREAD 1U
 #define S_IWRITE 2U

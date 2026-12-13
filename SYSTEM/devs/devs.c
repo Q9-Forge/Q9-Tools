@@ -25,14 +25,14 @@
 #include <string.h>
 #include <stdint.h>
 #include <module.h>
-#ifdef __Q9_ARM64__
+#ifdef __Q9_NATIVE64__
 #include "abi.h"
 #else
 #include <setsys.h>
 #endif
 #include "../../include/q9_error.h"
 
-#if !defined(__Q9_X86__) && !defined(__Q9_ARM64__)
+#if !defined(__Q9_X86__) && !defined(__Q9_NATIVE64__)
 #define GETSYS_READ     0x80000000U  // _getsys(): read (not set) the system global
 #define GETSYS_WORD     2            // _getsys(): size of a word value
 #define GETSYS_LONG     4            // _getsys(): size of a long value
@@ -66,7 +66,7 @@ static unsigned char table_copy[TABLE_BYTES];
 static void usage(void)
 {
     fputs("Usage:    devs [<opts>]\015", stdout);
-#ifdef __Q9_ARM64__
+#ifdef __Q9_NATIVE64__
     fputs("Purpose:  list initialized devices\015", stdout);
     fputs("Options:\015     -a  include idle descriptors and selectors\015", stdout);
     fputs("     -?  show this help message\015", stdout);
@@ -76,7 +76,7 @@ static void usage(void)
 #endif
 }
 
-#ifdef __Q9_ARM64__
+#ifdef __Q9_NATIVE64__
 static int list_devices(int all)
 {
     struct q9a_device_info device;
@@ -223,12 +223,12 @@ static int list_devices(void)
 //-------------------------------------------------------------------------------------------------
 int main(int argc, char **argv)
 {
-#ifdef __Q9_ARM64__
+#ifdef __Q9_NATIVE64__
     int all = 0;
 #endif
     while (--argc > 0) {
         ++argv;
-#ifdef __Q9_ARM64__
+#ifdef __Q9_NATIVE64__
         if (strcmp(*argv, "-a") == 0) {
             all = 1;
             continue;
@@ -256,7 +256,7 @@ int main(int argc, char **argv)
         printf("Device list address: $%08x\015", (unsigned int)address);
         return 0;
     }
-#elif defined(__Q9_ARM64__)
+#elif defined(__Q9_NATIVE64__)
     return list_devices(all);
 #else
     return list_devices();

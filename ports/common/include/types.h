@@ -1,5 +1,5 @@
-#ifndef Q9_ARM64_TYPES_H
-#define Q9_ARM64_TYPES_H
+#ifndef Q9_TOOLS_TYPES_H
+#define Q9_TOOLS_TYPES_H
 #include <stdint.h>
 #include <stddef.h>
 typedef uint32_t u_int32;

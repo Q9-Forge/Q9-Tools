@@ -57,7 +57,7 @@ static int count_one(const char *path, const struct options *options)
     FILE *input;
     long lines, words, chars;
     int value, in_word;
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+#if defined(__Q9_NATIVE64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
     int previous_cr = 0;
 #endif
 
@@ -69,7 +69,7 @@ static int count_one(const char *path, const struct options *options)
     while ((value = fgetc(input)) != EOF) {
         ++chars;
         /* Q9 lines end with CR (\015); LF is counted as well for foreign files. */
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+#if defined(__Q9_NATIVE64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
         if (value == '\015' || (value == '\012' && !previous_cr)) ++lines;
         previous_cr = value == '\015';
 #else

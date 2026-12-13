@@ -20,7 +20,7 @@
 
 #include <stdio.h>
 #include <string.h>
-#ifdef __Q9_ARM64__
+#ifdef __Q9_NATIVE64__
 #include <modes.h>
 #endif
 
@@ -47,7 +47,7 @@ static void usage(void)
 //-------------------------------------------------------------------------------------------------
 static int list_one(const char *path)
 {
-#ifdef __Q9_ARM64__
+#ifdef __Q9_NATIVE64__
     path_id input;
     char buffer[512];
     int status = 0;

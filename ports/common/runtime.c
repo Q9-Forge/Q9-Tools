@@ -193,8 +193,13 @@ int printf(const char *s, ...)
 { va_list ap; va_start(ap,s); int n=vfprintf(stdout,s,ap); va_end(ap); return n; }
 int fputs(const char *s, FILE *f)
 { return fprintf(f,"%s",s); }
-int fputc(int c, FILE *f) { return fprintf(f,"%c",c) < 0 ? EOF : (unsigned char)c; }
-int putchar(int c) { return fputc(c,stdout); }
+/* Byte streams such as tr must preserve CR, even on redirected stdout. */
+int fputc(int c, FILE *f)
+{
+    unsigned char byte = (unsigned char)c;
+    return fwrite(&byte, 1, 1, f) == 1 ? byte : EOF;
+}
+int putchar(int c) { return fprintf(stdout,"%c",c) < 0 ? EOF : (unsigned char)c; }
 FILE *fopen(const char *path, const char *mode)
 {
     if(!mode || (mode[0]!='r' && mode[0]!='w' && mode[0]!='a'))return NULL;

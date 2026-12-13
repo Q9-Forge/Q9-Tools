@@ -33,7 +33,7 @@
 #define MD_ADDR_RULE "----------------"
 #endif
 #define MD_ADDR_GAP " "
-#if !defined(__Q9_ARM64__) && !defined(__Q9_XTENSA__) && !defined(__Q9_X86__)
+#if !defined(__Q9_NATIVE64__) && !defined(__Q9_XTENSA__) && !defined(__Q9_X86__)
 #include <stdint.h>
 #endif
 
@@ -45,7 +45,7 @@ struct options {
     const char *names[16];
 };
 
-#if !defined(__Q9_ARM64__) && !defined(__Q9_XTENSA__) && !defined(__Q9_X86__)
+#if !defined(__Q9_NATIVE64__) && !defined(__Q9_XTENSA__) && !defined(__Q9_X86__)
 #define DIR_ENTRIES     256     // module directory entries copied with Q$GModDr
 #define MAX_NAMES       16      // module names accepted on the command line
 #define NAME_SIZE       32      // buffer for a module name read from its header (with NUL)
@@ -136,7 +136,7 @@ static const char *language_word(unsigned int language)
 static void usage(void)
 {
     fputs("Usage:   mdir [<opts>] [<mod names>] [<opts>]\015Purpose: list entries of the resident module directory\015", stdout);
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+#if defined(__Q9_NATIVE64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
     fputs("     -u        unformatted module names, one per line\015     -a        show language instead of type in an extended listing\015     -e        show address, size, owner, permissions and revisions\015     -t=<type> filter entries by module type <type>\015", stdout);
 #else
     fputs("     -u        unformatted module names, one per line\015", stdout);
@@ -164,7 +164,7 @@ static int same_name(const char *a, const char *b)
     return *a == *b;
 }
 
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+#if defined(__Q9_NATIVE64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
 static int selected(const struct mod_dir *entry, const struct options *options)
 {
     int i;
@@ -208,7 +208,7 @@ static void print_module(struct mod_dir *entry, struct options *options)
 }
 #endif
 
-#if !defined(__Q9_ARM64__) && !defined(__Q9_XTENSA__) && !defined(__Q9_X86__)
+#if !defined(__Q9_NATIVE64__) && !defined(__Q9_XTENSA__) && !defined(__Q9_X86__)
 //-------------------------------------------------------------------------------------------------
 // Function:    terminate_name
 // Description: Terminate a module name copied from memory. The name ends with a NUL byte or with
@@ -386,7 +386,7 @@ static int parse_options(int argc, char **argv, struct options *options)
 // Return:      int                                     0 on success, 1 on error
 //-------------------------------------------------------------------------------------------------
 
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+#if defined(__Q9_NATIVE64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
 /* Reference display: names by default; -e shows header metadata, name last. */
 static int arm64_main(int argc, char **argv)
 {
@@ -449,7 +449,7 @@ static int arm64_main(int argc, char **argv)
 
 int main(int argc, char **argv)
 {
-#if defined(__Q9_ARM64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+#if defined(__Q9_NATIVE64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
     return arm64_main(argc, argv);
 #else
     struct options options;

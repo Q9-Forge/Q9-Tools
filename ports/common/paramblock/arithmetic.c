@@ -1,4 +1,4 @@
-/* call0 helpers: the Espressif toolchain's bundled libgcc uses windowed ABI. */
+/* Freestanding 64-bit arithmetic for 32-bit targets without a compatible libgcc. */
 #include <stdint.h>
 static uint64_t divide(uint64_t n,uint64_t d,uint64_t *remainder)
 {
@@ -27,7 +27,7 @@ uint32_t __bswapsi2(uint32_t value)
 {
     uint32_t out=0;
     for(unsigned int i=0;i<4;i++) {
-        __asm__ volatile("" : "+a"(value));
+        __asm__ volatile("" : "+r"(value));
         out=(out<<8)|(value&255U);value>>=8;
     }
     return out;
