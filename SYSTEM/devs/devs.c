@@ -25,14 +25,15 @@
 #include <string.h>
 #include <stdint.h>
 #include <module.h>
-#ifdef __Q9_NATIVE64__
+#if defined(__Q9_NATIVE64__) || defined(__Q9_X86__) || defined(__Q9_XTENSA__)
+#define Q9_DEVICE_REPORT
 #include "abi.h"
 #else
 #include <setsys.h>
 #endif
 #include "../../include/q9_error.h"
 
-#if !defined(__Q9_X86__) && !defined(__Q9_NATIVE64__)
+#ifndef Q9_DEVICE_REPORT
 #define GETSYS_READ     0x80000000U  // _getsys(): read (not set) the system global
 #define GETSYS_WORD     2            // _getsys(): size of a word value
 #define GETSYS_LONG     4            // _getsys(): size of a long value
@@ -64,7 +65,7 @@ static unsigned char table_copy[TABLE_BYTES];
 static void usage(void)
 {
     fputs("Usage:    devs [<opts>]\015", stdout);
-#ifdef __Q9_NATIVE64__
+#ifdef Q9_DEVICE_REPORT
     fputs("Purpose:  list initialized devices\015", stdout);
     fputs("Options:\015     -a  include idle descriptors and selectors\015", stdout);
     fputs("     -?  show this help message\015", stdout);
@@ -74,7 +75,7 @@ static void usage(void)
 #endif
 }
 
-#ifdef __Q9_NATIVE64__
+#ifdef Q9_DEVICE_REPORT
 static int list_devices(int all)
 {
     struct q9a_device_info device;
@@ -84,7 +85,7 @@ static int list_devices(int all)
         if (!all && !device.active) continue;
         printf("%-10s %-10s %-10s %5u %5u %7u  %s\015",
                device.name, device.driver[0] ? device.driver : "-", device.manager,
-               device.paths, device.references, device.attachments,
+               (unsigned)device.paths, (unsigned)device.references, (unsigned)device.attachments,
                device.selector ? "Selector" : device.active ? "Active" : "Idle");
     }
     if (cursor < 0) {
@@ -93,7 +94,7 @@ static int list_devices(int all)
     }
     return 0;
 }
-#elif !defined(__Q9_X86__)
+#else
 #include "../../include/q9_bytes.h"
 #define get_long(p) ((uint32_t)q9_mget32((p), 0))
 
@@ -181,20 +182,19 @@ static int list_devices(void)
 
 //-------------------------------------------------------------------------------------------------
 // Function:    main
-// Description: Print the address of the device list (Q9/x86) or the entries of the device
-//              table (Q9/68k).
+// Description: List initialized devices.
 // Parameter:   int argc                                number of command line arguments
 //              char **argv                             command line arguments
 // Return:      int                                     0 on success, 1 on error
 //-------------------------------------------------------------------------------------------------
 int main(int argc, char **argv)
 {
-#ifdef __Q9_NATIVE64__
+#ifdef Q9_DEVICE_REPORT
     int all = 0;
 #endif
     while (--argc > 0) {
         ++argv;
-#ifdef __Q9_NATIVE64__
+#ifdef Q9_DEVICE_REPORT
         if (strcmp(*argv, "-a") == 0) {
             all = 1;
             continue;
@@ -210,19 +210,7 @@ int main(int argc, char **argv)
             fprintf(stderr, "devs: unexpected argument '%s'\015", *argv);
         return 1;
     }
-#ifdef __Q9_X86__
-    {
-        u_int32 address;
-        error_code error = q9_x86_device_list(&address);
-        if (error) {
-            fprintf(stderr, "devs: can't get device list - Error #" Q9_ERROR_FORMAT "\015",
-                    Q9_ERROR_ARGS(error));
-            return 1;
-        }
-        printf("Device list address: $%08x\015", (unsigned int)address);
-        return 0;
-    }
-#elif defined(__Q9_NATIVE64__)
+#ifdef Q9_DEVICE_REPORT
     return list_devices(all);
 #else
     return list_devices();

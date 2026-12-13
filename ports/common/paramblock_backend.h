@@ -47,6 +47,18 @@ int detach(void *device)
     return -(int)q9rt_syscall(block);
 }
 
+int q9_device_next(u_int32 cursor, struct q9a_device_info *record)
+{
+    uint8_t block[Q9_IO_GETDL_REPORT_SIZE] = {0};
+    q9_putle16(block, Q9_PB_CODE, Q9_IO_GETDL);
+    q9_putle16(block, Q9_PB_EDITION, Q9_IO_GETDL_REPORT);
+    q9_putle32(block, Q9_PB_PARAM_SIZE, sizeof(block));
+    q9_putle32(block, Q9_IO_GETDL_CURSOR, cursor);
+    q9_putle32(block, Q9_IO_GETDL_BUFFER, (uintptr_t)record);
+    int error = q9rt_syscall(block);
+    return error ? -error : (int)q9_getle32(block, Q9_IO_GETDL_CURSOR);
+}
+
 static int system_value(uint32_t offset, uint32_t size, uint32_t *value)
 {
     uint32_t block[10];

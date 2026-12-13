@@ -9,8 +9,7 @@
   },
   "devs": {
     "source": "SYSTEM/devs/devs.c",
-    "stack": 16384,
-    "native_only": true
+    "stack": 16384
   },
   "mdir": {
     "source": "SYSTEM/mdir/mdir.c",
