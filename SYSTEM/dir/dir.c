@@ -4,7 +4,7 @@
 // Description: List the entries of RBF directories, optionally recursive or with file
 //              details.
 // Owner:       afoe / cla
-// Version:     0.14
+// Version:     0.15
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //
@@ -17,6 +17,7 @@
 // 26-11-25| 0.12| Header layout as in all files, function headers completed                | cla
 // 26-11-26| 0.13| Check combined path length before formatting into buffer in make_path    | gud
 // 26-11-26| 0.14| Reword usage lines                                                       | gud
+// 26-12-12| 0.15| OS-9000 entries: date from fd_mtime in the extended listing (dir_arm64.h)| cla
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <stdio.h>

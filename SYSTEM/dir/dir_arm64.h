@@ -4,7 +4,7 @@
 #include <modes.h>
 #include <sg_codes.h>
 #define DIR_CAPACITY 512U
-struct native_entry { char name[30]; u_int32 id; };
+struct native_entry { char name[44]; u_int32 id; };
 #if defined(__Q9_XTENSA__) || defined(__Q9_X86__)
 /* ESP32 modules keep writable storage private to each invocation. */
 extern void *q9e_tool_storage(void);
@@ -13,6 +13,30 @@ extern void *q9e_tool_storage(void);
 static struct native_entry entries[DIR_CAPACITY];
 #endif
 struct native_dir_options { int all, plain, sorted, extended, mark, execution; };
+#define DIR_SECS_PER_DAY     86400UL
+#define DIR_SECS_PER_HOUR    3600UL
+#define DIR_SECS_PER_MIN     60UL
+#define DIR_DAYS_0000_1970   719468L    /* days from 0000-03-01 to 1970-01-01 */
+#define DIR_DAYS_PER_ERA     146097L    /* 400 Gregorian years */
+#define DIR_OS9K_FD_MTIME    32U        /* OS-9000 fd_mtime: u32 LE seconds since 1970 */
+/* Print an OS-9000 time stamp as YY/MM/DD HHMM (UTC), without static data. */
+static void dir_os9k_date(const unsigned char *fd)
+{
+    unsigned long t=(unsigned long)fd[DIR_OS9K_FD_MTIME] | (unsigned long)fd[DIR_OS9K_FD_MTIME+1]<<8 |
+                    (unsigned long)fd[DIR_OS9K_FD_MTIME+2]<<16 | (unsigned long)fd[DIR_OS9K_FD_MTIME+3]<<24;
+    unsigned long rest=t%DIR_SECS_PER_DAY, doe, yoe, doy, mp, day, month;
+    long z=(long)(t/DIR_SECS_PER_DAY)+DIR_DAYS_0000_1970, era=z/DIR_DAYS_PER_ERA, year;
+    if(!t) { fputs("--/--/-- ---- ",stdout); return; }
+    doe=(unsigned long)(z-era*DIR_DAYS_PER_ERA);                  /* day of the era */
+    yoe=(doe-doe/1460UL+doe/36524UL-doe/146096UL)/365UL;          /* year of the era */
+    doy=doe-(365UL*yoe+yoe/4UL-yoe/100UL);                        /* day of the year from March */
+    mp=(5UL*doy+2UL)/153UL;
+    day=doy-(153UL*mp+2UL)/5UL+1UL;
+    month=mp<10UL ? mp+3UL : mp-9UL;
+    year=(long)yoe+era*400L+(month<=2UL ? 1L : 0L);
+    printf("%02u/%02u/%02u %02u%02u ",(unsigned int)(year%100L),(unsigned int)month,(unsigned int)day,
+           (unsigned int)(rest/DIR_SECS_PER_HOUR),(unsigned int)(rest/DIR_SECS_PER_MIN%DIR_SECS_PER_MIN));
+}
 static void dir_usage(void)
 {
     fputs("Usage: dir [-aused] [absolute-directory ...]\015",stdout);
@@ -21,14 +45,14 @@ static void dir_usage(void)
     fputs("-e details; -d mark directories; -? help\015",stdout);
     fputs("Recursive and path-list modes are unavailable.\015",stdout);
 }
-static int directory_record(path_id path, unsigned char record[32])
+static int directory_record(path_id path, unsigned char *record, unsigned int size)
 {
     unsigned int used=0;
-    while (used<32) {
-        u_int32 count=32-used;
+    while (used<size) {
+        u_int32 count=size-used;
         error_code error=_os_read(path,record+used,&count);
         if(error==211 && !count) return used ? -1 : 0;
-        if(error || !count || count>32-used) return -1;
+        if(error || !count || count>size-used) return -1;
         used+=count;
     }
     return 1;
@@ -43,22 +67,35 @@ static int native_list(const char *name, const struct native_dir_options *option
 {
     path_id path; error_code error=_os_open(name,FAM_READ|FAM_DIR|(options->execution?FAM_EXEC:0),&path);
     if(error) { fprintf(stderr,"dir: cannot open %s (error " Q9_ERROR_FORMAT ")\015",name,Q9_ERROR_ARGS(error)); return 1; }
+    unsigned char dir_fd[256];
+    int os9000 = 0;
+    if (_os_gs_fd(path, dir_fd) == 0)
+        os9000 = dir_fd[0] == 0xfd && dir_fd[1] == 0xb0 && dir_fd[2] == 0xb0 && dir_fd[3] == 0xfd;
     unsigned int count=0; int failed=0;
     for(;;) {
-        unsigned char raw[32]; int n=directory_record(path,raw);
+        unsigned char raw[64]; int n=directory_record(path,raw,os9000 ? 64U : 32U);
         if(!n) break;
         if(n<0) { fputs("dir: incomplete directory record\015",stderr); failed=1; break; }
         if(!raw[0]) continue;
         struct native_entry entry; memset(&entry,0,sizeof(entry));
         unsigned int i;
-        for(i=0;i<29;i++) {
-            unsigned char c=raw[i]&127U;
-            if(c<32 || c=='/' || c==127) break;
-            entry.name[i]=(char)c;
-            if(raw[i]&128U) break;
+        if (os9000) {
+            for(i=0;i<43 && raw[i];i++) {
+                if(raw[i]<32 || raw[i]>=127 || raw[i]=='/') break;
+                entry.name[i]=(char)raw[i];
+            }
+            if(!entry.name[0] || raw[i]) { fputs("dir: invalid directory name\015",stderr); failed=1; break; }
+            entry.id=(u_int32)raw[60] | (u_int32)raw[61]<<8 | (u_int32)raw[62]<<16 | (u_int32)raw[63]<<24;
+        } else {
+            for(i=0;i<29;i++) {
+                unsigned char c=raw[i]&127U;
+                if(c<32 || c=='/' || c==127) break;
+                entry.name[i]=(char)c;
+                if(raw[i]&128U) break;
+            }
+            if(i==29 || !(raw[i]&128U) || !entry.name[i]) { fputs("dir: invalid directory name\015",stderr); failed=1; break; }
+            entry.id=(u_int32)raw[29]<<16 | (u_int32)raw[30]<<8 | raw[31];
         }
-        if(i==29 || !(raw[i]&128U) || !entry.name[i]) { fputs("dir: invalid directory name\015",stderr); failed=1; break; }
-        entry.id=(u_int32)raw[29]<<16 | (u_int32)raw[30]<<8 | raw[31];
         if(!entry.id) { fputs("dir: invalid directory entry ID\015",stderr); failed=1; break; }
         if(!options->all && entry.name[0]=='.') continue;
         if(count==DIR_CAPACITY) { fputs("dir: directory exceeds 512 visible entries\015",stderr); failed=1; break; }
@@ -83,13 +120,21 @@ static int native_list(const char *name, const struct native_dir_options *option
             if(options->extended || options->mark) {
                 error=_os_gs_fdinf(path,entries[i].id,fd);
                 if(error) { fprintf(stderr,"dir: metadata read failed (error " Q9_ERROR_FORMAT ")\015",Q9_ERROR_ARGS(error));failed=1;break; }
-                directory=(fd[0]&0x80U)!=0;
+                directory=os9000 ? (fd[9]&0x80U)!=0 : (fd[0]&0x80U)!=0;
             }
             if(options->extended) {
-                char attr[9];dir_attributes(fd[0],attr);
-                unsigned long size=(unsigned long)fd[9]<<24 | (unsigned long)fd[10]<<16 | (unsigned long)fd[11]<<8 | fd[12];
-                printf("%3u.%-3u ",fd[1],fd[2]);
-                if(fd[4]>=1 && fd[4]<=12 && fd[5]>=1 && fd[5]<=31 && fd[6]<=23 && fd[7]<=59) printf("%02u/%02u/%02u %02u%02u ",fd[3]%100U,fd[4],fd[5],fd[6],fd[7]);
+                char attr[9];
+                unsigned char bits=fd[0];
+                if(os9000) {
+                    unsigned int flags=(unsigned int)fd[8] | (unsigned int)fd[9]<<8;
+                    bits=(directory ? 0x80U : 0U) | (flags&4U ? 0x20U : 0U) | (flags&2U ? 0x10U : 0U) | (flags&1U ? 8U : 0U) | (flags&0x400U ? 4U : 0U) | (flags&0x200U ? 2U : 0U) | (flags&0x100U ? 1U : 0U);
+                }
+                dir_attributes(bits,attr);
+                unsigned long size=os9000 ? (unsigned long)fd[20] | (unsigned long)fd[21]<<8 | (unsigned long)fd[22]<<16 | (unsigned long)fd[23]<<24 : (unsigned long)fd[9]<<24 | (unsigned long)fd[10]<<16 | (unsigned long)fd[11]<<8 | fd[12];
+                if (os9000) printf("%3u.%-3u ",(unsigned int)fd[14] | (unsigned int)fd[15]<<8,(unsigned int)fd[16] | (unsigned int)fd[17]<<8);
+                else printf("%3u.%-3u ",fd[1],fd[2]);
+                if(os9000) dir_os9k_date(fd);
+                else if(fd[4]>=1 && fd[4]<=12 && fd[5]>=1 && fd[5]<=31 && fd[6]<=23 && fd[7]<=59) printf("%02u/%02u/%02u %02u%02u ",fd[3]%100U,fd[4],fd[5],fd[6],fd[7]);
                 else fputs("--/--/-- ---- ",stdout);
                 printf("%-10s %6lX %10lu %s%s\015",attr,(unsigned long)entries[i].id,size,entries[i].name,options->mark&&directory?"/":"");
             } else if(options->plain) {
