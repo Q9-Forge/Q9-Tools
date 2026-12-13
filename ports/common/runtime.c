@@ -123,6 +123,36 @@ error_code _os_gs_fdinf(u_int32 path, u_int32 id, unsigned char *fd)
 #define file_error (runtime_state()->errors)
 #define file_eof (runtime_state()->eof)
 static int descriptor(FILE *file) { uintptr_t f = (uintptr_t)file; return f >= 1 && f <= 32 ? (int)f - 1 : -1; }
+/* Output as the OS-9 C library writes it: to an SCF path (a terminal) line by line with
+ * I$WritLn, so SCF adds the line feed after CR as PD.ALF says; to files and pipes unchanged, so
+ * an OS-9 text file holds CR only. The kind of each path is looked up once; the marker values
+ * make a not yet initialised cell count as unknown. */
+#define OUT_RAW   0x5AU
+#define OUT_LINES 0xA5U
+static int out_lines(int fd)
+{
+    unsigned char *kind = &runtime_state()->out_kind[fd];
+    if (*kind != OUT_RAW && *kind != OUT_LINES) {
+        /* The full option record is large (560 bytes): not on the stack of a printf. */
+        scf_path_opts *options = malloc(sizeof(*options));
+        *kind = options && _os_gs_popt((u_int32)fd, options) == 0 ? OUT_LINES : OUT_RAW;
+        free(options);
+    }
+    return *kind == OUT_LINES;
+}
+/* One write of at most size bytes: raw, or on a terminal one line up to and including its CR.
+ * Returns the number of bytes of data taken, or the negative error number. */
+static int64_t put_out(int fd, const unsigned char *data, size_t size)
+{
+    size_t n = 0;
+    if (!out_lines(fd)) return service3(Q9A_I_WRITE, (uint64_t)fd, (uintptr_t)data, size).value;
+    while (n < size && data[n] != '\r') n++;
+    if (n < size) n++;
+#ifdef Q9A_MAX_IO
+    if (n > Q9A_MAX_IO) n = Q9A_MAX_IO;
+#endif
+    return service3(Q9A_I_WRITLN, (uint64_t)fd, (uintptr_t)data, n).value;
+}
 size_t strlen(const char *s) { size_t n = 0; while (s[n]) n++; return n; }
 int strcmp(const char *a, const char *b)
 { while (*a && *a == *b) { a++; b++; } return (unsigned char)*a - (unsigned char)*b; }
@@ -138,7 +168,7 @@ static void flush(struct output *out)
 {
     size_t sent=0;
     while(sent<out->used) {
-        int64_t n=service3(Q9A_I_WRITE,descriptor(out->file),(uintptr_t)(out->data+sent),out->used-sent).value;
+        int64_t n=put_out(descriptor(out->file),(const unsigned char *)out->data+sent,out->used-sent);
         if(n<=0 || (uint64_t)n>out->used-sent){out->error=1;break;}
         sent+=(size_t)n;
     }
@@ -152,7 +182,7 @@ static void byte(struct output *out, char c)
 }
 static void emit(struct output *out, char c)
 {
-    byte(out, c); if (c == '\r' && !out->memory) byte(out, '\n'); out->count++;
+    byte(out, c); out->count++;          /* the terminal adds the line feed (PD.ALF) */
 }
 static int format_output(FILE *file, char *destination, size_t capacity, const char *format, va_list args)
 {
@@ -249,7 +279,7 @@ FILE *fopen(const char *path, const char *mode)
     }
     if(fd<0)return NULL;
     if(fd>=32){service(Q9A_I_CLOSE,fd,0);return NULL;}
-    file_error[fd]=file_eof[fd]=runtime_state()->skip_lf[fd]=0;
+    file_error[fd]=file_eof[fd]=runtime_state()->skip_lf[fd]=runtime_state()->out_kind[fd]=0;
     return (FILE *)(uintptr_t)(fd+1);
 }
 int fclose(FILE *file)
@@ -477,7 +507,7 @@ size_t fwrite(const void *buffer,size_t size,size_t count,FILE *file)
     if(count>SIZE_MAX/size){file_error[fd]=1;return 0;}
     size_t done=0,total=size*count;
     while(done<total) {
-        int64_t n=service3(Q9A_I_WRITE,fd,(uintptr_t)((const unsigned char *)buffer+done),total-done).value;
+        int64_t n=put_out(fd,(const unsigned char *)buffer+done,total-done);
         if(n<=0){file_error[fd]=1;break;}done+=(size_t)n;
     }
     return done/size;

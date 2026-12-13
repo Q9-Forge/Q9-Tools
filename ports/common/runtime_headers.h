@@ -16,6 +16,7 @@
 
 struct q9_runtime_state {
     unsigned char errors[32], eof[32], skip_lf[32];
+    unsigned char out_kind[32];         /* output kind of each path, see out_lines() */
     struct tm calendar;
 };
 #endif
