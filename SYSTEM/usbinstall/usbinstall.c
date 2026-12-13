@@ -5,7 +5,7 @@
 #else
 #include <programs/user.h>
 #endif
-#include "scf_options.h"
+#include "q9scf_options.h"
 #ifndef Q9_INSTALL_TEST
 /* Freestanding program: aggregate initialization can emit this helper. */
 void *memset(void *destination,int value,size_t size)
