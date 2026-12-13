@@ -1,0 +1,51 @@
+# Install the RBF image tool rbf (Python 3) into the host tool directory of qmake.conf
+# (DEVTOOLS/<host>/BIN), where the image builds of Q9-OS find it.
+[global]
+TOOLCHAIN_FILE = ../../../Q9-QCC/Q9-Make/toolchains/qmake.conf
+PROGRAM = rbf
+
+check-sdk:
+	test -n "$(Q9SDK)" || { echo "Set Q9SDK to the SDK root first" >&2; exit 2; }
+	test -d "$(Q9SDK)" || { echo "Q9SDK directory does not exist: $(Q9SDK)" >&2; exit 2; }
+
+[ACA]
+all: $(HOST_OUTPUT_DIR)/$(PROGRAM)
+$(HOST_OUTPUT_DIR)/$(PROGRAM): check-sdk rbf q9makefile
+	mkdir -p "$(HOST_OUTPUT_DIR)" && cp rbf "$(HOST_OUTPUT_DIR)/$(PROGRAM)" && chmod 755 "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
+clean:
+	rm -f "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
+
+[ACI]
+all: $(HOST_OUTPUT_DIR)/$(PROGRAM)
+$(HOST_OUTPUT_DIR)/$(PROGRAM): check-sdk rbf q9makefile
+	mkdir -p "$(HOST_OUTPUT_DIR)" && cp rbf "$(HOST_OUTPUT_DIR)/$(PROGRAM)" && chmod 755 "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
+clean:
+	rm -f "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
+
+[ICI]
+all: $(HOST_OUTPUT_DIR)/$(PROGRAM)
+$(HOST_OUTPUT_DIR)/$(PROGRAM): check-sdk rbf q9makefile
+	mkdir -p "$(HOST_OUTPUT_DIR)" && cp rbf "$(HOST_OUTPUT_DIR)/$(PROGRAM)" && chmod 755 "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
+clean:
+	rm -f "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
+
+[LGL]
+all: $(HOST_OUTPUT_DIR)/$(PROGRAM)
+$(HOST_OUTPUT_DIR)/$(PROGRAM): check-sdk rbf q9makefile
+	mkdir -p "$(HOST_OUTPUT_DIR)" && cp rbf "$(HOST_OUTPUT_DIR)/$(PROGRAM)" && chmod 755 "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
+clean:
+	rm -f "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
+
+[RGR]
+all: $(HOST_OUTPUT_DIR)/$(PROGRAM)
+$(HOST_OUTPUT_DIR)/$(PROGRAM): check-sdk rbf q9makefile
+	mkdir -p "$(HOST_OUTPUT_DIR)" && cp rbf "$(HOST_OUTPUT_DIR)/$(PROGRAM)" && chmod 755 "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
+clean:
+	rm -f "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
+
+[HGH]
+all: $(HOST_OUTPUT_DIR)/$(PROGRAM)
+$(HOST_OUTPUT_DIR)/$(PROGRAM): check-sdk rbf q9makefile
+	mkdir -p "$(HOST_OUTPUT_DIR)" && cp rbf "$(HOST_OUTPUT_DIR)/$(PROGRAM)" && chmod 755 "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
+clean:
+	rm -f "$(HOST_OUTPUT_DIR)/$(PROGRAM)"

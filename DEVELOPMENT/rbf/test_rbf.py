@@ -60,4 +60,25 @@ class RbfTest(unittest.TestCase):
             self.assertNotEqual(p.returncode, 0)
             self.assertEqual(image.read_bytes(), before)
 
+    def test_place(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = Path(tmp) / 'tree'
+            (tree / 'CMDS').mkdir(parents=True)
+            boot = bytes(range(256)) * 9          # 2304 bytes = 5 sectors of 512
+            (tree / 'Q9Boot').write_bytes(boot)
+            for i in range(30): (tree / 'CMDS' / f'c{i:02}').write_bytes(bytes([i]) * 700)
+            image = Path(tmp) / 'disk.img'
+            run('create', image, '--format', 'os9-68k', '--sector-size', '512', '--size', '2M',
+                '--tree', tree, '--place', 'Q9Boot=16')
+            data = image.read_bytes()
+            self.assertEqual(data[16 * 512:16 * 512 + len(boot)], boot)   # contiguous at LSN 16
+            out = Path(tmp) / 'out'
+            run('extract', image, out)                                    # nothing overwrote it
+            for source in tree.rglob('*'):
+                if source.is_file():
+                    self.assertEqual(source.read_bytes(), (out / source.relative_to(tree)).read_bytes())
+            bad = subprocess.run([str(TOOL), 'create', str(Path(tmp) / 'x.img'), '--format', 'os9-68k',
+                                  '--size', '1M', '--tree', str(tree), '--place', 'nofile=20'], capture_output=True)
+            self.assertNotEqual(bad.returncode, 0)
+
 if __name__ == '__main__': unittest.main()

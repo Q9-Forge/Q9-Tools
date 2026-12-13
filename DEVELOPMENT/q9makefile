@@ -1,38 +1,39 @@
 # Q9 development tools: tools that run on the Q9-System and on the cross-build hosts
 # (macOS, Linux, Windows), and the host-side source converters iso2kr and kr2iso.
-# xiz builds for the host profiles and for Q9/68k; iso2kr and kr2iso build for the host profiles.
+# xiz builds for the host profiles and for Q9/68k; iso2kr and kr2iso build for the host profiles;
+# rbf (Python) is installed for the POSIX host profiles.
 [global]
 TOOLCHAIN_FILE = ../../Q9-QCC/Q9-Make/toolchains/qmake.conf
 
 [ACA]
-SUBDIRS = xiz iso2kr kr2iso
+SUBDIRS = xiz iso2kr kr2iso rbf
 all: macCla
 macCla:
 clean:
 
 [ACI]
-SUBDIRS = xiz iso2kr kr2iso
+SUBDIRS = xiz iso2kr kr2iso rbf
 all: macX64
 macX64:
 clean:
 
 [ICI]
-SUBDIRS = iso2kr kr2iso
+SUBDIRS = iso2kr kr2iso rbf
 all:
 clean:
 
 [LGL]
-SUBDIRS = xiz iso2kr kr2iso
+SUBDIRS = xiz iso2kr kr2iso rbf
 all:
 clean:
 
 [RGR]
-SUBDIRS = iso2kr kr2iso
+SUBDIRS = iso2kr kr2iso rbf
 all:
 clean:
 
 [HGH]
-SUBDIRS = iso2kr kr2iso
+SUBDIRS = iso2kr kr2iso rbf
 all:
 clean:
 
