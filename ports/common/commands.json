@@ -49,7 +49,7 @@
   "dir": {
     "source": "SYSTEM/dir/dir.c",
     "stack": 16384,
-    "paramblock_data": 18700
+    "paramblock_data": 25000
   },
   "pwd": {
     "source": "SYSTEM/pwd/pwd.c",
