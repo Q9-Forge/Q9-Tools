@@ -58,6 +58,11 @@ def programs(*profiles):
     return result
 
 
+def esp32_programs():
+    shared = programs('shared')
+    return {name: shared[name] for name in ('ddsync', 'reboot')}
+
+
 def unavailable():
     return {path:g['reason'] for g in _load('profiles')['groups']
             if g['role']=='unavailable' for path in g['paths']}
@@ -121,6 +126,7 @@ def documentation():
     for role, label in [('shared','PC and Pi 400'), ('graphical','Graphical distributions'),
                         ('native','ARM64'), ('pi400','Pi 400'), ('pc','PC')]:
         lines.append(f'| {label} | {listing(programs(role))} |')
+    lines.append(f'| ESP32 | {listing(esp32_programs())} |')
     lines.extend(['', 'These are build selections. Runtime test coverage varies by platform.', ''])
     return '\n'.join(lines)
 
