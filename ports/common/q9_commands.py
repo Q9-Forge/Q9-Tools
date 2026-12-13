@@ -58,6 +58,11 @@ def programs(*profiles):
     return result
 
 
+def esp32_programs():
+    shared = programs('shared')
+    return {name: shared[name] for name in ('ddsync', 'reboot')}
+
+
 def unavailable():
     return {path:g['reason'] for g in _load('profiles')['groups']
             if g['role']=='unavailable' for path in g['paths']}
@@ -115,11 +120,13 @@ def documentation():
     def listing(names):
         return ', '.join(f'`{name}`' for name in sorted(names))
     lines.append(f'| All four ports ({len(base)}) | {listing(base)} |')
-    lines.append(f'| ARM64 and RV64 additions ({len(native)-len(base)}) | {listing(native.keys()-base.keys())} |')
+    if native.keys() != base.keys():
+        lines.append(f'| ARM64 and RV64 additions ({len(native)-len(base)}) | {listing(native.keys()-base.keys())} |')
     lines.extend(['', '## Specialized programs', '', '| Image | Commands |', '|---|---|'])
     for role, label in [('shared','PC and Pi 400'), ('graphical','Graphical distributions'),
                         ('native','ARM64'), ('pi400','Pi 400'), ('pc','PC')]:
         lines.append(f'| {label} | {listing(programs(role))} |')
+    lines.append(f'| ESP32 | {listing(esp32_programs())} |')
     lines.extend(['', 'These are build selections. Runtime test coverage varies by platform.', ''])
     return '\n'.join(lines)
 

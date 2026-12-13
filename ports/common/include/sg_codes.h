@@ -12,6 +12,16 @@ error_code _os_gs_fd(u_int32, unsigned char *);
 error_code _os_gs_fdinf(u_int32, u_int32, unsigned char *);
 error_code _os_gs_popt(u_int32, scf_path_opts *);
 error_code _os_ss_popt(u_int32, const scf_path_opts *);
+#define Q9_HAS_PATH_REPORT 1
+/* The low two bits encode read/write. Directory and execution paths can
+ * have neither bit set. */
+static inline const char *q9_path_mode(unsigned mode)
+{
+    if ((mode & 3U) == 3U) return "rw";
+    if (mode & 2U) return "-w";
+    if (mode & 1U) return "r-";
+    return mode & 4U ? "-x" : "--";
+}
 struct q9a_path_info;
 int q9_path_report(u_int32, struct q9a_path_info *, u_int32, u_int32);
 error_code _os_gs_size(u_int32, u_int32 *);

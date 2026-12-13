@@ -21,7 +21,7 @@
 #include <sg_codes.h>
 extern int _gs_devn(int, char *);
 
-#ifdef __Q9_NATIVE64__
+#ifdef Q9_HAS_PATH_REPORT
 #include <modes.h>
 #include "abi.h"
 
@@ -37,19 +37,22 @@ static int detail(unsigned number)
         }
         if (!rc) return 0;
         if (!after) {
-            printf("System path %u  Device %s  Mode %c%c  Refs %u\015", p.system,
-                   p.device, p.mode & 1 ? 'r' : '-', p.mode & 2 ? 'w' : '-', p.references);
+            printf("System path %u  Device %s  Mode %s  Refs %u\015", (unsigned)p.system,
+                   p.device, q9_path_mode(p.mode), (unsigned)p.references);
             if (p.scf) {
                 printf("SCF  Echo %u  Auto-LF %u  Case %u  Backspace %u  Delete %u\015",
                        p.echo, p.auto_lf, p.uppercase, p.backspace, p.delete_line);
                 printf("     Page %u  Column %u  EOR $%02X  EOF $%02X\015",
-                       p.page, p.column, p.eor, p.eof);
+                       p.page, (unsigned)p.column, p.eor, p.eof);
             }
             fputs("  PID  Program           Local paths\015", stdout);
         }
-        printf("%5u  %-16s ", p.pid, p.program);
+        if (!p.pid) return 0;
+        printf("%5u  %-16s ", (unsigned)p.pid, p.program[0] ? p.program : "-");
         for (unsigned i=0; i<32; ++i)
             if (p.locals & (UINT32_C(1)<<i)) printf(" %u", i);
+        if (p.data_dir) fputs(" data", stdout);
+        if (p.exec_dir) fputs(" exec", stdout);
         fputs("\015", stdout);
         after = p.pid;
     }

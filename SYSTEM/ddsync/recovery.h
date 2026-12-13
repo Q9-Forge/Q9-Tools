@@ -1,28 +1,9 @@
-/* Raw serial transport and disk policy for a system with a RAM recovery bank. */
+/* Disk policy for a system with a RAM recovery bank. */
 #include "q9boot_devices.h"
 #define ROOT Q9_SATA_VOLUME
 #define PERMS 0x3f
 #define STAGE_ALL 0
-static int emit(const char *s) { q9_puts(1,s); return 0; }
-static int file_size(int fd,unsigned *size) { return q9_getstat(fd,Q9A_SS_SIZE,size); }
-static int rename_entry(int fd,struct q9a_rename *r) { return q9_setstat(fd,Q9A_SS_RENAME,r); }
-static int receive(uint8_t *p,unsigned n)
-{
-    unsigned idle=0,got=0;
-    while(got<n) {
-        unsigned avail=0;
-        if(q9_getstat(0,1,&avail)<0 || !avail) {
-            if(++idle>300) return -1;
-            q9_sleep(2); /* One tick only yields in user state. */
-            continue;
-        }
-        int k=q9_read(0,p+got,n-got);
-        if(k<=0) return -1;
-        got+=k;
-        idle=0;
-    }
-    return 0;
-}
+#include "raw.h"
 /* Compare a staged stream with the recovery bank. This also prevents a
  * truncated primary at a clean module boundary displacing a good backup. */
 static int inventory(const char *path,uint8_t *buf,const uint8_t *candidate,unsigned left)
@@ -56,10 +37,3 @@ static int reuse(struct workspace *w,const char *target,unsigned size,unsigned s
 }
 static int allowed(const char *target,unsigned size)
 { (void)target; (void)size; return 1; }
-static int commit(void) { return 0; }
-int32_t q9_main(void *state,const Q9X_ForkParam *fp)
-{
-    struct workspace *w=state;
-    if(!fp || fp->owner || fp->mem_size<sizeof(*w)) return 203;
-    return session(w);
-}

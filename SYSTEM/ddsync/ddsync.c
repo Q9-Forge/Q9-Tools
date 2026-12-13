@@ -3,7 +3,13 @@
 #include "q9endian.h"
 #include "q9io_abi.h"
 #include "q9boot_slots.h"
-#define LIMIT (2U<<20)
+#ifndef Q9_SYNC_LIMIT
+#define Q9_SYNC_LIMIT (2U<<20)
+#endif
+#define LIMIT Q9_SYNC_LIMIT
+#ifndef Q9_SYNC_BLOCK
+#define Q9_SYNC_BLOCK FRAME
+#endif
 #define FRAME 4096U
 struct workspace {
     uint8_t packed[LIMIT], data[LIMIT], buf[FRAME+4];
@@ -23,6 +29,8 @@ static int read_file(const char *,uint8_t *,unsigned,unsigned *);
 static int file_matches(const char *,uint8_t *,unsigned,unsigned);
 #ifdef Q9_INSTALL_IMAGE
 #include "removable.h"
+#elif defined(Q9_SYNC_FIXED_BOOT)
+#include "fixed.h"
 #else
 #include "recovery.h"
 #endif
@@ -116,17 +124,27 @@ static int publish(int dir,const char *path,unsigned leaf,int boot,int valid)
     if(boot) return q9_boot_publish(dir,valid,path,old,remove_file,move_file);
     char temp[64];
     suffix(temp,path+leaf,".new");
+#ifndef Q9_SYNC_FIXED_BOOT
     if(remove_file(old)) return -1;
+#endif
     int moved=move_file(dir,path+leaf,old+leaf);
     if(moved && moved!=-Q9_ERR_PNNF) return -1;
-    if(!move_file(dir,temp,path+leaf)) return 0;
+    if(!move_file(dir,temp,path+leaf)) {
+#ifdef Q9_SYNC_FIXED_BOOT
+        if(!moved) return remove_file(old);
+#endif
+        return 0;
+    }
     if(!moved && move_file(dir,old+leaf,path+leaf)) return -2;
     return -1;
 }
+#ifndef PARENT_MODE
+#define PARENT_MODE Q9_READ
+#endif
 static int open_parent(char *path,unsigned leaf)
 {
     path[leaf-1]=0;
-    int dir=q9_open(path,Q9_DIR|Q9_READ);
+    int dir=q9_open(path,Q9_DIR|PARENT_MODE);
     path[leaf-1]='/';
     return dir;
 }
@@ -137,6 +155,13 @@ static int store(struct workspace *w,char *name,unsigned leaf,int boot,unsigned 
     suffix(dest,name,staged?".new":"");
     int valid=boot?valid_previous(w,size):0;
     if(valid<0) return -1;
+#ifdef Q9_SYNC_FIXED_BOOT
+    /* Never overwrite a pre-existing sibling or an interrupted update. */
+    if(!absent(dest)) return -1;
+    char old[104];
+    suffix(old,name,".old");
+    if(!absent(old)) return -1;
+#endif
     int fd=q9_create(dest,Q9_WRITE,PERMS);
     if(fd<0) return -1;
     unsigned at=0;
@@ -201,7 +226,7 @@ static int sync_file(struct workspace *w)
     if(!reuse(w,target,size,sum)) {
         for(unsigned at=0;at<packed;) {
             unsigned n=packed-at;
-            if(n>FRAME) n=FRAME;
+            if(n>Q9_SYNC_BLOCK) n=Q9_SYNC_BLOCK;
             if(packet(b,n,"B")) return -1;
             memcpy(w->packed+at,b,n);
             at+=n;
@@ -215,7 +240,11 @@ static int sync_file(struct workspace *w)
 }
 static int session(struct workspace *w)
 {
+#ifdef Q9_SYNC_FIXED_BOOT
+    if(emit("Q9FIXED Q9SYNC1")) return 244;
+#else
     if(emit("Q9SLOTS Q9SYNC1")) return 244;
+#endif
     while(!packet(w->buf,108,"H")) {
         if(!q9_getle32(w->buf,0)) return emit("K");
         int result=sync_file(w);

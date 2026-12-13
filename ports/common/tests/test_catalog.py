@@ -15,8 +15,11 @@ class CatalogTests(unittest.TestCase):
     def test_selection(self):
         base = catalog.commands(native=False)
         native = catalog.commands(native=True)
-        self.assertEqual(native.keys() - base.keys(), {'devs', 'paths', 'pd'})
-        self.assertEqual(catalog.data_size(base['dir']), 18700)
+        self.assertEqual(native, base)
+        self.assertTrue({'devs', 'paths', 'pd'} <= base.keys())
+        for selection in (base, native):
+            self.assertEqual(selection['alias']['source'], 'SYSTEM/alias/alias.c')
+        self.assertEqual(catalog.data_size(base['dir']), 25000)
         self.assertEqual(catalog.data_size(base['debug']), 4096)
         self.assertEqual(catalog.data_size(base['echo']), 512)
         self.assertFalse(any('extra' in entry for entry in native.values()))
