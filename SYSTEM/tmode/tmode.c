@@ -22,6 +22,8 @@ static struct field field(unsigned int i)
     case 8: FIELD("bse", pd_bspch, 0);
     case 9: FIELD("eof", pd_eofch, 0);
     case 10: FIELD("eor", pd_eorch, -1);
+    case 11: FIELD("intr", pd_intr, 0);
+    case 12: FIELD("quit", pd_quit, 0);
     default: FIELD("pause", pd_pause, 1);
     }
 }
@@ -57,7 +59,7 @@ static void usage(void)
 {
     fputs("Usage: tmode [-w=path] [option ...]\015", stdout);
     fputs("Flags: upc bsb bsl echo lf (prefix no to disable)\015", stdout);
-    fputs("Values: null page bell bse eof; eor is read-only\015", stdout);
+    fputs("Values: null page bell bse eof intr quit; eor is read-only\015", stdout);
     fputs("Values accept decimal, 0x hex, ^character, or ASCII mnemonic.\015", stdout);
     fputs("Mappings: delchrl=^H deline=^U endofile=^D; no mapped strings.\015", stdout);
     fputs("Paging and other unimplemented settings are rejected.\015", stdout);
@@ -79,7 +81,7 @@ static int apply(scf_path_opts *p, const char *arg)
         if (p->pd_inmap[index].type == Q9A_MAP_EDIT && p->pd_inmap[index].func_code == Q9A_EDIT_ENDOREC) return 1;
         p->pd_inmap[index] = (struct q9a_inmap){Q9A_MAP_EDIT, (uint16_t)code, 0, 0}; return 0;
     }
-    for (unsigned int i = 0; i < 12; i++) {
+    for (unsigned int i = 0; i < 14; i++) {
         struct field f = field(i);
         int on = 1, match = same(arg,n,f.name);
         if (!match && n > 2 && lower(arg[0]) == 'n' && lower(arg[1]) == 'o' && f.flag == 1) {
@@ -131,7 +133,7 @@ int main(int argc, char **argv)
         error = _os_ss_popt(path, &options);
         if (error) { fprintf(stderr,"tmode: options unchanged (error " Q9_ERROR_FORMAT ")\015",Q9_ERROR_ARGS(error)); return 1; }
     } else {
-        for (unsigned int i = 0; i < 12; i++) {
+        for (unsigned int i = 0; i < 14; i++) {
             struct field f = field(i); unsigned int n = ((unsigned char *)&options)[f.offset];
             if (i) putchar(' ');
             if (f.flag == 1) printf("%s%s", n ? "" : "no", f.name);

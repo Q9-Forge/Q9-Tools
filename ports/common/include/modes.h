@@ -11,6 +11,8 @@ typedef u_int32 path_id;
 #define FAM_DIR 0x80U
 #define FAM_SIZE 0x2000U
 struct q9_directory_paths { char data[256], execution[256]; };
+error_code _os_alias(const char *,const char *);
+error_code _os_rdalst(char *,u_int32 *);
 error_code q9_get_directories(struct q9_directory_paths *);
 error_code _os_chgdir(const char *, u_int32);
 error_code _os_seek(path_id, u_int32);

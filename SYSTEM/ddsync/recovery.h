@@ -61,5 +61,13 @@ int32_t q9_main(void *state,const Q9X_ForkParam *fp)
 {
     struct workspace *w=state;
     if(!fp || fp->owner || fp->mem_size<sizeof(*w)) return 203;
-    return session(w);
+    /* Raw Read bypasses line editing. Disable signal keys on this path
+     * for the duration of the binary transfer, even across a failed sync. */
+    char saved[32], raw[32];
+    if(q9_getopt(0,saved)<0) return 225;
+    memcpy(raw,saved,sizeof(raw));
+    raw[1]=raw[4]=raw[5]=raw[6]=raw[7]=raw[16]=raw[17]=0;
+    if(q9_setopt(0,raw)<0) return 225;
+    int rc=session(w);
+    return q9_setopt(0,saved)<0 ? 225 : rc;
 }

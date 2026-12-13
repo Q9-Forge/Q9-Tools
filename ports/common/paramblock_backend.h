@@ -119,33 +119,6 @@ static int process_at(unsigned int index, struct q9a_process *out)
     }
     return -221;
 }
-static int options_get(unsigned int path, scf_path_opts *p)
-{
-    unsigned char raw[32]; int rc=q9_getstat(path,0,raw); if(rc<0)return rc;
-    memset(p,0,sizeof(*p)); p->pd_optsize=sizeof(*p);
-    p->pd_case=raw[1];p->pd_backsp=raw[2];p->pd_delete=raw[3];p->pd_echo=raw[4];p->pd_alf=raw[5];
-    p->pd_nulls=raw[6];p->pd_pause=raw[7];p->pd_page=raw[8];p->pd_bspch=raw[12];p->pd_eorch=raw[14];p->pd_eofch=raw[15];
-    unsigned int keys[]={raw[12],raw[13],raw[14],raw[15]};
-    unsigned int codes[]={Q9A_EDIT_DELCHRL,Q9A_EDIT_DELINE,Q9A_EDIT_ENDOREC,Q9A_EDIT_ENDOFILE};
-    for(unsigned int i=0;i<4;i++)if(keys[i] && (keys[i]<=31 || keys[i]==127)) {
-        unsigned int at=keys[i]==127?31:keys[i]-1;
-        p->pd_inmap[at].type=Q9A_MAP_EDIT;p->pd_inmap[at].func_code=codes[i];
-    }
-    return 0;
-}
-static int options_set(unsigned int path,const scf_path_opts *p)
-{
-    unsigned char raw[32];int rc=q9_getstat(path,0,raw);if(rc<0)return rc;
-    if(p->pd_pause || p->pd_nulls || p->pd_bellch || p->pd_page || p->pd_delete || p->pd_eorch!=raw[14])return -225;
-    raw[1]=p->pd_case;raw[2]=p->pd_backsp;raw[3]=p->pd_delete;raw[4]=p->pd_echo;raw[5]=p->pd_alf;
-    raw[8]=p->pd_page;raw[12]=p->pd_bspch;raw[15]=p->pd_eofch;
-    for(unsigned int i=0;i<32;i++)if(p->pd_inmap[i].type==Q9A_MAP_EDIT) {
-        unsigned int code=p->pd_inmap[i].func_code;
-        if(code==Q9A_EDIT_DELCHRL)raw[12]=i==31?127:i+1;
-        else if(code==Q9A_EDIT_DELINE)raw[13]=i==31?127:i+1;
-    }
-    return q9_setstat(path,0,raw);
-}
 /* Prefer IOMan's resolved path. Older systems can walk RBF parent records. */
 static int directory_path(unsigned mode,char out[256])
 {
@@ -215,6 +188,14 @@ static struct result service4(unsigned int code,uint64_t a,uint64_t b,uint64_t c
     case Q9A_I_DELETE: rc=q9_delete((void *)(uintptr_t)a,b);break;
     case Q9A_I_CHDIR: rc=q9_chgdir((void *)(uintptr_t)a,b);break;
     case Q9A_I_MAKDIR: rc=q9_makdir((void *)(uintptr_t)a,b,c);break;
+    case Q9A_ALIAS: case Q9A_RDALST: {
+        uint32_t block[10];
+        pb(block,code==Q9A_ALIAS?Q9_IO_ALIAS:Q9_IO_RDALST);
+        block[3]=a;block[4]=b;
+        rc=-(int)q9rt_syscall(block);
+        if(!rc && code==Q9A_RDALST) rc=block[4];
+        break;
+    }
     case Q9A_DIRECTORIES: {
         struct q9a_directories *paths=(void *)(uintptr_t)a;
         rc=directory_path(0,paths->data);
@@ -236,12 +217,12 @@ static struct result service4(unsigned int code,uint64_t a,uint64_t b,uint64_t c
     }
     case Q9A_SLEEP: rc=q9_sleep(a);break;
     case Q9A_I_GETSTT:
-        if(b==0)rc=options_get(a,(void *)(uintptr_t)c);
+        if(b==0)rc=q9_getstat(a,Q9A_SS_SCFOPT,(void *)(uintptr_t)c);
         else if(b==2 || b==5) { uint32_t v=0;rc=q9_getstat(a,b,&v);if(!rc)rc=v; }
         else rc=q9_getstat(a,b,(void *)(uintptr_t)c);
         break;
     case Q9A_I_SETSTT:
-        if(b==0) rc=options_set(a,(void *)(uintptr_t)c);
+        if(b==0) rc=q9_setstat(a,Q9A_SS_SCFOPT,(void *)(uintptr_t)c);
         else if(b==Q9A_SS_SIZE) {uint32_t size=c;rc=q9_setstat(a,b,&size);}
         else rc=q9_setstat(a,b,(void *)(uintptr_t)c);
         break;

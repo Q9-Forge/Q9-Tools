@@ -43,6 +43,18 @@ error_code _os_ss_popt(u_int32 path, const scf_path_opts *options)
     int64_t n = service4(Q9A_I_SETSTT, path, Q9A_SS_PATHOPT, (uintptr_t)options, sizeof(*options)).value;
     return n < 0 ? (error_code)-n : 0;
 }
+error_code _os_alias(const char *name,const char *target)
+{
+    int64_t rc=service(Q9A_ALIAS,(uintptr_t)name,(uintptr_t)target).value;
+    return rc<0?(error_code)-rc:0;
+}
+error_code _os_rdalst(char *out,u_int32 *count)
+{
+    int64_t rc=service(Q9A_RDALST,(uintptr_t)out,*count).value;
+    if(rc<0) return (error_code)-rc;
+    *count=(u_int32)rc;
+    return 0;
+}
 error_code q9_get_directories(struct q9_directory_paths *paths)
 {
     _Static_assert(sizeof(*paths)==sizeof(struct q9a_directories),"directory snapshot ABI");
