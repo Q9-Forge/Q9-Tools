@@ -50,6 +50,7 @@
 
 #include <errno.h>
 #include <stdio.h>
+#include "../../include/q9_bytes.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -222,8 +223,7 @@ static const uint8_t clen_order[DEFLATE_NCLEN] = {   // order of the code length
 //-------------------------------------------------------------------------------------------------
 static uint32_t le32(const uint8_t *p)
 {
-    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) |
-           ((uint32_t)p[3] << 24);
+    return (uint32_t)q9_mget32(p, 1);
 }
 
 //-------------------------------------------------------------------------------------------------

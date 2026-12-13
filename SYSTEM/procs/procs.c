@@ -26,12 +26,13 @@
 //         |     | instead of wrapping around (review)                                      |
 //---------+-----+--------------------------------------------------------------------------+------
 
+#include "../../include/q9_tool_abi.h"
 #include <stdio.h>
 #include "../../include/q9_error.h"
 #include <stdlib.h>
 #include <string.h>
 #include <process.h>
-#if !defined(__Q9_NATIVE64__) && !defined(__Q9_XTENSA__) && !defined(__Q9_X86__)
+#if !Q9_TOOL_RUNTIME
 #include <stdint.h>
 #include <module.h>
 #include <setsys.h>
@@ -59,12 +60,12 @@ static void usage(void)
     fputs("     -a    show alternate process information\015", stdout);
     fputs("     -e    include all active processes\015", stdout);
     fputs("     -b    show regular and alternate information\015", stdout);
-#if defined(__Q9_NATIVE64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+#if Q9_TOOL_RUNTIME
     fputs("     -x    show extended tick/preemption accounting\015", stdout);
 #endif
 }
 
-#if defined(__Q9_NATIVE64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+#if Q9_TOOL_RUNTIME
 #include "procs_snapshot.h"
 #else
 
@@ -77,8 +78,6 @@ static void usage(void)
 #define MAX_PIDS        16      // process IDs accepted on the command line
 #define NAME_SIZE       32      // buffer for a module name (with NUL)
 #define DEVICE_SIZE     64      // buffer for a device name (with NUL)
-#define NAME_END_BIT    0x80    // high bit set: last character of a module name
-#define NAME_CHAR_MASK  0x7f    // character bits of a module name byte
 #define SYSTEM_MEMORY   0       // owner process ID 0 makes Q$CpyMem read system memory
 #define GETSYS_READ     0x80000000U // _getsys(): read (not set) the system global
 #define GETSYS_WORD     2       // _getsys(): size of a word value
@@ -200,48 +199,16 @@ static uint32_t get_word(const unsigned char *p)
     return ((uint32_t)p[0] << 8) | p[1];
 }
 
-//-------------------------------------------------------------------------------------------------
-// Function:    get_long
-// Description: Read a big-endian 32-bit value from a copied memory area.
-// Parameter:   const unsigned char *p                  first of the 4 bytes
-// Return:      uint32_t                                value
-//-------------------------------------------------------------------------------------------------
-static uint32_t get_long(const unsigned char *p)
-{
-    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
-}
+#include "../../include/q9_bytes.h"
+#define get_long(p) ((uint32_t)q9_mget32((p), 0))
 
-//-------------------------------------------------------------------------------------------------
-// Function:    terminate_name
-// Description: Terminate a name copied from memory. The name ends with a NUL byte or with
-//              a character that has the high bit set (its low 7 bits are the last character),
-//              whichever comes first; without either the name is cut after length bytes.
-// Parameter:   char *name                              copied name bytes, NUL is written here
-//              u_int32 length                          number of copied bytes
-// Return:      void                                    no return
-//-------------------------------------------------------------------------------------------------
-static void terminate_name(char *name, u_int32 length)
-{
-    u_int32 index;
-    unsigned char byte;
-
-    for (index = 0; index < length; ++index) {
-        byte = (unsigned char)name[index];
-        if (byte == 0) return;
-        if (byte & NAME_END_BIT) {
-            name[index] = (char)(byte & NAME_CHAR_MASK);
-            name[index + 1] = 0;
-            return;
-        }
-    }
-    name[length] = 0;
-}
+#include "../../include/q9_copy_name.h"
 
 //-------------------------------------------------------------------------------------------------
 // Function:    module_name
 // Description: Copy the name of a module in system memory: the header gives the offset of the
 //              name, which is read up to the end of the module at most and terminated
-//              by terminate_name().
+//              by q9_terminate_name().
 // Parameter:   uint32_t address                        address of the module header (0 = none)
 //              char *name                              receives the name, "<none>" without a
 //                                                      module, "?" if unreadable
@@ -265,7 +232,7 @@ static void module_name(uint32_t address, char *name)
         strcpy(name, "?");
         return;
     }
-    terminate_name(name, length);
+    q9_terminate_name(name, length);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -340,7 +307,7 @@ static int device_name(uint32_t path, char *name)
 {
     memset(name, 0, DEVICE_SIZE);
     if (_procs_devname((u_int16)path, name) != 0) return DEVNAME_FAILED;
-    terminate_name(name, DEVICE_SIZE - 1);
+    q9_terminate_name(name, DEVICE_SIZE - 1);
     return 0;
 }
 

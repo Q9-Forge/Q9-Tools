@@ -1,11 +1,28 @@
 # Building Q9 utilities
 
-All four builds use [commands.json](commands.json). Use
-`q9_commands.commands(native=True)` for ARM64 and RV64 and
-`commands(native=False)` for x86 and ESP32. Both profiles compile the
-same 41 base utilities, including `iniz` and `deiniz`. The native profile
-also includes `devs`, `paths` and `pd`, marked `native_only`. See
-[unported.json](unported.json) for utilities outside both profiles.
+See [the generated command list](COMMANDS.md) for the programs selected by
+each image builder. [commands.json](commands.json) defines standard tools,
+stack requirements, parameter-block storage overrides and compiler exceptions.
+Use `q9_commands.commands(native=True)` on ARM64 and RV64 and
+`commands(native=False)` on x86 and ESP32.
+
+[profiles.json](profiles.json) defines specialized programs and their entry
+variants. It also records why each remaining directory provides support code,
+belongs to a legacy build or needs an unavailable service. Each directory
+containing sources under SYSTEM, UNIX, NETWORK, MEDIA and DEVELOPMENT must
+have exactly one classification, including directories with nested sources.
+From the Q9-Tools root, validate the catalog and refresh the list with
+
+```sh
+python3 ports/common/q9_commands.py --write-docs
+python3 -m unittest discover -s ports/common/tests
+```
+
+The QCC diagnostic builder in `tools/build_x86_tools.py` produces ROF
+and link reports for its own selection of inputs. The OS builders determine
+which programs ship on disk.
+
+## Runtime
 
 The common runtime implements formatting, streams, file operations,
 memory allocation and argument parsing. The build selects one service ABI.
@@ -20,21 +37,13 @@ memory allocation and argument parsing. The build selects one service ABI.
 Build with the matching Q9-OS checkout. It supplies the SCF fields,
 service numbers, process layouts and CPU-specific register bindings.
 
-## Commands selected by the OS image builders
+Use `include/q9_tool_abi.h` to select shared runtime features or
+parameter-block behavior. The x86 runtime locates private storage through
+the process descriptor. Xtensa reserves a register. Q9-Games builds directly
+against the common native sources and headers.
 
-The matching Q9-OS checkout provides `lib/q9rt/` and the target ABI.
-The builders select these additional programs separately from the standard
-C command manifest because they have distinct entry points or device requirements.
-
-| Sources | Consumers |
-| --- | --- |
-| `SYSTEM/{window,display,gplist,play,volume,ddsync}` | Pi 400 and PC distributions |
-| `SYSTEM/{wgfx,gfxbench}` | Pi 400 |
-| `SYSTEM/merge` | Pi 400 and PC |
-| `SYSTEM/{diskinfo,q9format}` and `SYSTEM/reboot/x86` | PC |
-| `SYSTEM/power/power.c` | ARM64 halt and reboot, plus Pi update, usbstat and sdinfo |
-| `UNIX/{uptime,version}` | ARM64 uses the native console entry with `Q9_NATIVE_PROGRAM` |
-| `SYSTEM/tmode/68k` and `SYSTEM/mkdatmod` | QCC builds tmode, xmode and mkdatmod |
+Specialized programs use Q9-OS `lib/q9rt`. The shared power command passes
+an operation to the kernel. Hardware reset belongs in the platform module.
 
 For an explicit device hold, `iniz -k` reuses an existing hold and
 `deiniz` releases one. The runtime passes an opaque device handle between

@@ -1,5 +1,6 @@
 /* Raw serial transport and disk policy for a system with a RAM recovery bank. */
-#define ROOT "/q9"
+#include "q9boot_devices.h"
+#define ROOT Q9_SATA_VOLUME
 #define PERMS 0x3f
 #define STAGE_ALL 0
 static int emit(const char *s) { q9_puts(1,s); return 0; }
@@ -44,13 +45,13 @@ static int inventory(const char *path,uint8_t *buf,const uint8_t *candidate,unsi
 }
 
 static int valid_boot(struct workspace *w,unsigned size)
-{ return inventory("/ram/" Q9_BOOT_PRIMARY,w->packed,w->data,size)==1; }
+{ return inventory(Q9_RECOVERY_VOLUME "/" Q9_BOOT_PRIMARY,w->packed,w->data,size)==1; }
 static int valid_previous(struct workspace *w,unsigned size)
 { return inventory(ROOT "/" Q9_BOOT_PRIMARY,w->packed,w->data,size); }
 static int reuse(struct workspace *w,const char *target,unsigned size,unsigned sum)
 {
-    char local[101]="/ram/";
-    memcpy(local+5,target,q9_strlen(target)+1);
+    char local[101]=Q9_RECOVERY_VOLUME "/";
+    memcpy(local+sizeof(Q9_RECOVERY_VOLUME),target,q9_strlen(target)+1);
     return file_matches(local,w->data,size,sum)==1;
 }
 static int allowed(const char *target,unsigned size)

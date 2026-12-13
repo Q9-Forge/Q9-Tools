@@ -28,8 +28,8 @@ relative ASCII path. A smaller transmitted size indicates one raw LZ4 block.
 * An all-zero header ends the file list. The receiver replies `K`.
 
 The recovery profile uses raw frames and can reuse identical files from
-`/ram`. It stages the bootfile and writes ordinary files directly under
-`/q9`. The removable profile uses printable hex lines of up to 120 bytes
+`/r0`. It stages the bootfile and writes ordinary files directly under
+`/h0`. The removable profile uses printable hex lines of up to 120 bytes
 each, acknowledged with `A`. It stages each file under `/dd` and requests
 `COMMIT` with `V` after readback. The host ends the session with `DONE` or
 `BOOT`, waits for `K` and sends `GO` before RAM boot.

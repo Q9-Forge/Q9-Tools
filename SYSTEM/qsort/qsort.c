@@ -16,11 +16,12 @@
 // 26-11-26| 0.12| Reword usage and diagnostic messages                                     | gud
 //---------+-----+--------------------------------------------------------------------------+------
 
+#include "../../include/q9_tool_abi.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#if defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+#if Q9_TOOL_PARAMBLOCK
 extern void *q9e_tool_storage(void);
 #define field_number (((int *)q9e_tool_storage())[0])
 #define separator (((int *)q9e_tool_storage())[1])

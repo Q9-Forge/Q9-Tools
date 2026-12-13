@@ -18,7 +18,9 @@
 //         |     | size 0 = 256), messages in English, named offsets, fixed-width types      |
 //---------+-----+--------------------------------------------------------------------------+------
 
+#include "../../include/q9_tool_abi.h"
 #include <stdio.h>
+#include "../../include/q9_bytes.h"
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -115,7 +117,7 @@
 #define CONTROL_MULTI     0x0002        // control: multi-sector I/O
 #define CONTROL_AUTOSIZE  0x0008        // control: take the geometry from the medium (PCF)
 
-#if defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+#if Q9_TOOL_PARAMBLOCK
 extern void *q9e_tool_storage(void);
 #define module ((unsigned char *)q9e_tool_storage())
 #else
@@ -141,10 +143,7 @@ static uint32_t u16le(const unsigned char *p)
 //-------------------------------------------------------------------------------------------------
 static uint32_t u32le(const unsigned char *p)
 {
-    return (uint32_t)p[0]
-         | ((uint32_t)p[1] << 8)
-         | ((uint32_t)p[2] << 16)
-         | ((uint32_t)p[3] << 24);
+    return (uint32_t)q9_mget32(p, 1);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -207,10 +206,7 @@ static void put16be(unsigned char *p, uint32_t v)
 //-------------------------------------------------------------------------------------------------
 static void put32be(unsigned char *p, uint32_t v)
 {
-    p[0] = (unsigned char)(v >> 24);
-    p[1] = (unsigned char)(v >> 16);
-    p[2] = (unsigned char)(v >> 8);
-    p[3] = (unsigned char)v;
+    q9_mput32(p, v, 0);
 }
 
 //-------------------------------------------------------------------------------------------------

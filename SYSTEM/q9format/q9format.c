@@ -1,13 +1,14 @@
 /* Initial format only. Require the full unique partition GUID as confirmation. */
 #include "q9rt.h"
 #include "q9media.h"
+#include "q9boot_devices.h"
 
 static int format(const char *args, unsigned len)
 {
     while (len && (*args==' ' || *args=='\t')) { ++args;--len; }
     unsigned n=0;
     while (n<len && args[n] && args[n]!='\r' && args[n]!='\n') ++n;
-    int fd=q9_open("/q9@",n?Q9_WRITE:Q9_READ);
+    int fd=q9_open(Q9_SATA_VOLUME "@",n?Q9_WRITE:Q9_READ);
     if (fd<0) return -fd;
     struct q9_volume_id id;
     int rc=q9_getstat(fd,Q9_SS_VOLUME_ID,&id);
@@ -22,7 +23,7 @@ static int format(const char *args, unsigned len)
         }
         text[k]=0;
         if (!n) {
-            q9_puts(1,"/q9 partition ID ");
+            q9_puts(1,Q9_SATA_VOLUME " partition ID ");
             q9_puts(1,text);
             q9_puts(1,"\rNo changes. Initial FAT32 format requires this ID as the argument.\r");
         } else {
@@ -33,7 +34,7 @@ static int format(const char *args, unsigned len)
                 if (c!=text[i]) rc=-225;
             }
             if (!rc) rc=q9_setstat(fd,Q9_SS_FORMAT_Q9,&id);
-            if (!rc) q9_puts(1,"FAT32 mounted on /q9\r");
+            if (!rc) q9_puts(1,"FAT32 mounted on " Q9_SATA_VOLUME "\r");
             else q9_puts(1,"Format failed or refused\r");
         }
     }

@@ -16,8 +16,8 @@ additional 512-entry directory buffer. Linker checks reject unadapted writable
 globals. `arithmetic.c` supplies call0 integer helpers because the Espressif
 compiler's libgcc uses the windowed ABI.
 
-Supported commands: echo, mdir, mfree, procs, date, tmode, dir, list, copy, del,
-makdir, ident, sleep. Read/write stdio and allocation support copy's verification
+The [generated command list](../common/COMMANDS.md) shows which programs
+the parameter-block profile builds. Read/write stdio and allocation support copy's verification
 mode. Line input accepts CR and CRLF. Unknown runtime services return errors.
 The ESP32 backend reports available process fields; unavailable preemption,
 age and byte accounting fields display `-`, as do unknown last-service names.

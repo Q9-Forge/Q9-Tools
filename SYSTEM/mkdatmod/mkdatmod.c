@@ -24,6 +24,7 @@
 // Only 68k targets are supported. The option values and texts stay as the tool chains expect.
 
 #include <stdio.h>
+#include "../../include/q9_bytes.h"
 #include <string.h>
 
 #define BUF             4096        // copy buffer
@@ -106,10 +107,7 @@ static void crc_add(unsigned char *p, long n)
 //-------------------------------------------------------------------------------------------------
 static void put_l(unsigned char *p, long v)
 {
-    p[0] = (unsigned char)(v >> 24);
-    p[1] = (unsigned char)(v >> 16);
-    p[2] = (unsigned char)(v >> 8);
-    p[3] = (unsigned char)v;
+    q9_mput32(p, (unsigned long)v, 0);
 }
 
 //-------------------------------------------------------------------------------------------------

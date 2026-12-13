@@ -19,9 +19,10 @@
 // 26-11-26| 0.14| Reword usage lines                                                       | gud
 //---------+-----+--------------------------------------------------------------------------+------
 
+#include "../../include/q9_tool_abi.h"
 #include <stdio.h>
 #include "../../include/q9_error.h"
-#if defined(__Q9_NATIVE64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+#if Q9_TOOL_RUNTIME
 #include "dir_arm64.h"
 #else
 #include <dir.h>

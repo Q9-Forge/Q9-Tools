@@ -1,8 +1,8 @@
 # Q9-Tools ARM64 runtime adapters
 
 The ARM64 build uses the [shared tool runtime](../common/README.md) and
-the ARM64 system call binding from Q9-OS. The local include path and C entry
-files forward to the common sources for existing Q9-Games builds.
+the ARM64 system call binding from Q9-OS. Q9-Games also uses the shared
+headers, native startup and runtime directly.
 Set `Q9_TOOLS_ROOT` to select the tools checkout.
 
 ## Startup and execution ABI
@@ -35,9 +35,8 @@ for non-sharable RFM access. `FAM_EXEC` (0x04) checks host execute permission
 and selects the execution directory for relative names. `fopen` supports r/w/a, optional +, and binary modes. Block reads/writes preserve
 bytes; text fgetc/fgets treat CRLF as one line ending. Native rename uses the
 parent directory's SS.Rename service; moves across directories use the canonical
-copy/verify/delete fallback. Larger utilities link `extra.c`, providing a private
-256 KiB heap with reuse/coalescing, sorting and additional C helpers. Heap
-exhaustion returns NULL. qsort and the source converters receive a 64 KiB stack.
+copy/verify/delete fallback. The shared runtime provides allocation and sorting.
+Allocation failure returns NULL. The command catalog specifies stack sizes.
 The kernel's module snapshot API lets save write modules without exposing
 arbitrary kernel memory. File-size/position limits remain those of native IOMan. The runtime
 keeps `feof` separate from `ferror`, recognizing EOS_EOF (211); zero-length

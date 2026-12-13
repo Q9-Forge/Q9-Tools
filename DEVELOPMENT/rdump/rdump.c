@@ -7,7 +7,7 @@ static int show_record(FILE *file, long end, int little, const char *label)
     unsigned char record[6];
     if (ftell(file) < 0 || end - ftell(file) < 6 || fread(record, 1, 6, file) != 6) return 1;
     printf("  %s type=$%04x offset=$%08lx\015", label,
-           q9_rof_u16(record, little), q9_rof_u32(record + 2, little));
+           q9_mget16(record, little), q9_mget32(record + 2, little));
     return 0;
 }
 

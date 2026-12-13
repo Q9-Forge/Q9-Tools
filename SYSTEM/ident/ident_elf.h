@@ -1,9 +1,5 @@
 /* Shared ELF identification. All multibyte fields are read from bytes. */
-static unsigned int ident_elf_u16(const unsigned char *p, int little)
-{
-    if (little) return (unsigned int)p[0] | ((unsigned int)p[1] << 8);
-    return ((unsigned int)p[0] << 8) | p[1];
-}
+#include "../../include/q9_bytes.h"
 
 static const char *ident_elf_machine(unsigned int machine, unsigned int elf_class)
 {
@@ -57,8 +53,8 @@ static int ident_elf(FILE *file, const char *path, int quiet)
         return 1;
     }
     little = b[5] == 1;
-    type = ident_elf_u16(b + 16, little);
-    machine = ident_elf_u16(b + 18, little);
+    type = q9_mget16(b + 16, little);
+    machine = q9_mget16(b + 18, little);
     if (quiet)
         printf("%s ELF%u %s %s\015", path, b[4] == 1 ? 32 : 64,
                ident_elf_machine(machine, b[4]), ident_elf_type(type));

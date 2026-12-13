@@ -16,6 +16,7 @@
 // 26-11-26| 0.12| Reword usage and diagnostic messages                                     | gud
 //---------+-----+--------------------------------------------------------------------------+------
 
+#include "../../include/q9_tool_abi.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -59,7 +60,7 @@ static int make_one(const char *path, const struct options *options)
 {
     struct stat info;
 
-#if defined(__Q9_NATIVE64__) || defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+#if Q9_TOOL_RUNTIME
     if (q9_stat_mode(path,options->execution_dir?FAM_EXEC:0,&info)==0) {
 #else
     if (stat(path, &info) == 0) {

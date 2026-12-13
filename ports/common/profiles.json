@@ -1,0 +1,242 @@
+{
+  "programs": {
+    "display": {
+      "source": "SYSTEM/display/display.c",
+      "profile": "graphical"
+    },
+    "window": {
+      "source": "SYSTEM/window/window.c",
+      "profile": "graphical"
+    },
+    "play": {
+      "source": "SYSTEM/play/play.c",
+      "profile": "graphical"
+    },
+    "volume": {
+      "source": "SYSTEM/volume/volume.c",
+      "profile": "graphical"
+    },
+    "gplist": {
+      "source": "SYSTEM/gplist/gplist.c",
+      "profile": "graphical"
+    },
+    "merge": {
+      "source": "SYSTEM/merge/merge.c",
+      "profile": "shared"
+    },
+    "ddsync": {
+      "source": "SYSTEM/ddsync/ddsync.c",
+      "profile": "shared"
+    },
+    "diskinfo": {
+      "source": "SYSTEM/diskinfo/diskinfo.c",
+      "profile": "pc"
+    },
+    "q9format": {
+      "source": "SYSTEM/q9format/q9format.c",
+      "profile": "pc"
+    },
+    "wgfx": {
+      "source": "SYSTEM/wgfx/wgfx.c",
+      "profile": "pi400"
+    },
+    "gfxbench": {
+      "source": "SYSTEM/gfxbench/gfxbench.c",
+      "profile": "pi400"
+    },
+    "version": {
+      "source": "UNIX/version/version.c",
+      "profile": "native"
+    },
+    "uptime": {
+      "source": "UNIX/uptime/uptime.c",
+      "profile": "native"
+    },
+    "power": {
+      "source": "SYSTEM/power/power.c",
+      "operations": {
+        "halt": [
+          0,
+          "native"
+        ],
+        "reboot": [
+          1,
+          "shared"
+        ],
+        "update": [
+          2,
+          "pi400"
+        ],
+        "usbstat": [
+          3,
+          "pi400"
+        ],
+        "sdinfo": [
+          4,
+          "pi400"
+        ]
+      }
+    }
+  },
+  "groups": [
+    {
+      "role": "support",
+      "reason": "Shared UNIX utility headers and service bindings.",
+      "paths": [
+        "UNIX/common"
+      ]
+    },
+    {
+      "role": "legacy",
+      "reason": "QCC program outside the current guest profiles.",
+      "paths": [
+        "SYSTEM/mkdatmod",
+        "UNIX/banner",
+        "UNIX/calendar",
+        "UNIX/cat",
+        "UNIX/chmod",
+        "UNIX/df",
+        "UNIX/du",
+        "UNIX/ls",
+        "UNIX/man",
+        "UNIX/ps",
+        "UNIX/rm",
+        "UNIX/tree",
+        "UNIX/uniq",
+        "UNIX/wc",
+        "UNIX/whereis",
+        "UNIX/who"
+      ]
+    },
+    {
+      "role": "unavailable",
+      "reason": "Native chmod and complete attribute metadata adapter are missing.",
+      "paths": [
+        "SYSTEM/attr"
+      ]
+    },
+    {
+      "role": "unavailable",
+      "reason": "Kernel debugger entry service is not implemented.",
+      "paths": [
+        "SYSTEM/break"
+      ]
+    },
+    {
+      "role": "unavailable",
+      "reason": "File ownership update service is not implemented.",
+      "paths": [
+        "SYSTEM/chown"
+      ]
+    },
+    {
+      "role": "unavailable",
+      "reason": "Requires raw RBF disk and allocation-map APIs.",
+      "paths": [
+        "SYSTEM/dcheck"
+      ]
+    },
+    {
+      "role": "unavailable",
+      "reason": "native event-table services are not implemented.",
+      "paths": [
+        "SYSTEM/events"
+      ]
+    },
+    {
+      "role": "unavailable",
+      "reason": "Requires raw device geometry/allocation-map or filesystem free-space APIs.",
+      "paths": [
+        "SYSTEM/free"
+      ]
+    },
+    {
+      "role": "unavailable",
+      "reason": "System hostname/network configuration API is not implemented.",
+      "paths": [
+        "SYSTEM/hostname"
+      ]
+    },
+    {
+      "role": "unavailable",
+      "reason": "Process environment API is not implemented.",
+      "paths": [
+        "SYSTEM/printenv"
+      ]
+    },
+    {
+      "role": "unavailable",
+      "reason": "Native module/directory descriptor compatibility adapter is not implemented.",
+      "paths": [
+        "SYSTEM/qid"
+      ]
+    },
+    {
+      "role": "unavailable",
+      "reason": "File timestamp update API is not implemented.",
+      "paths": [
+        "SYSTEM/touch"
+      ]
+    },
+    {
+      "role": "unavailable",
+      "reason": "native socket/RPC stack and associated headers are not implemented.",
+      "paths": [
+        "NETWORK/beam",
+        "NETWORK/bootptest",
+        "NETWORK/bootpwait",
+        "NETWORK/host",
+        "NETWORK/hostconf",
+        "NETWORK/ifconfig",
+        "NETWORK/inetd",
+        "NETWORK/intent",
+        "NETWORK/mrecv",
+        "NETWORK/msend",
+        "NETWORK/netstat",
+        "NETWORK/ping",
+        "NETWORK/proto",
+        "NETWORK/rdir",
+        "NETWORK/rmsg",
+        "NETWORK/route",
+        "NETWORK/routectl",
+        "NETWORK/rpcinfo",
+        "NETWORK/rpcmap",
+        "NETWORK/rpcnull",
+        "NETWORK/rpcport",
+        "NETWORK/rpcscan",
+        "NETWORK/rpcudp",
+        "NETWORK/rsort",
+        "NETWORK/service",
+        "NETWORK/tcprecv",
+        "NETWORK/tcpsend",
+        "NETWORK/telnet",
+        "NETWORK/tftp"
+      ]
+    },
+    {
+      "role": "unavailable",
+      "reason": "Existing media programs target 68k hardware/assembly, not these native targets.",
+      "paths": [
+        "MEDIA/mixer",
+        "MEDIA/modplay",
+        "MEDIA/mp3play",
+        "MEDIA/opmplay"
+      ]
+    },
+    {
+      "role": "unavailable",
+      "reason": "Requires host archive/filesystem APIs not provided by the native runtime.",
+      "paths": [
+        "DEVELOPMENT/xiz"
+      ]
+    },
+    {
+      "role": "unavailable",
+      "reason": "ROF tool outside the current guest command profiles.",
+      "paths": [
+        "DEVELOPMENT/qlib",
+        "DEVELOPMENT/rdump"
+      ]
+    }
+  ]
+}
