@@ -128,7 +128,7 @@ static int options_set(unsigned int path,const scf_path_opts *p)
     }
     return q9_setstat(path,0,raw);
 }
-/* Reconstruct a directory path from its parent entries without changing cwd. */
+/* Prefer IOMan's resolved path. Older systems can walk RBF parent records. */
 static int directory_path(unsigned mode,char out[256])
 {
     char relative[256]=".", suffix[256]="", device[256];
@@ -138,6 +138,11 @@ static int directory_path(unsigned mode,char out[256])
         unsigned char record[32];uint32_t self=0,parent=0;
         if(fd<0)return fd;
         if(!depth) {
+#ifdef Q9A_SS_DIRPATH
+            rc=q9_getstat(fd,Q9A_SS_DIRPATH,out);
+            if(!rc){q9_close(fd);return 0;}
+            if(rc!=-208){q9_close(fd);return rc;}
+#endif
             uint32_t parameter=(uintptr_t)device;
             rc=q9_getstat(fd,0x0e,&parameter);
             if(rc<0){q9_close(fd);return rc;}
@@ -199,6 +204,7 @@ static struct result service4(unsigned int code,uint64_t a,uint64_t b,uint64_t c
         break;
     }
     case Q9A_EXIT: q9_exit(a);break;
+    case Q9A_I_WRITLN: rc=q9_writln(a,(void *)(uintptr_t)b,c);break;
     case Q9A_I_READLN: rc=q9_readln(a,(void *)(uintptr_t)b,c);break;
     case Q9A_LINK: {const void *head;rc=q9_link((void *)(uintptr_t)a,0,&head);break;}
     case Q9A_LOAD: rc=q9_load((void *)(uintptr_t)a,(uint32_t)b&255U);break;
@@ -258,3 +264,22 @@ static struct result service(unsigned int code,uint64_t a,uint64_t b)
 { return service4(code,a,b,0,0); }
 static struct result service3(unsigned int code,uint64_t a,uint64_t b,uint64_t c)
 { return service4(code,a,b,c,0); }
+
+/* Entry for programs sharing the native file/window service vocabulary. */
+struct result q9_program_service(unsigned op,uint64_t a,uint64_t b,uint64_t c,uint64_t d)
+{
+    if(op==Q9A_TICKS) {
+        uint32_t seconds,ticks;
+        int rc=q9_time(&seconds,&ticks);
+        if(rc<0)return (struct result){rc,0};
+        return (struct result){(uint32_t)(seconds*100U+(ticks&65535U)),0};
+    }
+    if(op==Q9A_I_GETSTT && (b==Q9A_SS_WSIZE || b==Q9A_SS_READY)) {
+        uint32_t value=0;
+        int rc=q9_getstat(a,b,&value);
+        return (struct result){rc<0?(int64_t)rc:(int64_t)value,0};
+    }
+    return service4(op,a,b,c,d);
+}
+
+#include "line_io.h"

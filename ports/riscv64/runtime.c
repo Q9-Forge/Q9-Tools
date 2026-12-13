@@ -31,3 +31,4 @@ static struct result service4(unsigned int code, uint64_t a, uint64_t b,
 static struct q9_runtime_state state;
 static struct q9_runtime_state *runtime_state(void) { return &state; }
 #include "../common/runtime.c"
+#include "../common/native_io.h"

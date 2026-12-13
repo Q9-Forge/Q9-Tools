@@ -54,17 +54,18 @@ static void ident_number(const char *label, uint32_t value, int hex)
 // Parameter:    unsigned int language                language code
 // Return:       const char *                         language name
 //-------------------------------------------------------------------------------------------------
-static const char *ident_language(unsigned int language)
+static const char *ident_language(unsigned int language, unsigned int sync)
 {
     switch (language) {
     case 0: return "Unspecified";
-#if defined(Q9_IDENT_RISCV64)
-    case 1: return "RISC-V 64 obj"; /* all resident code uses the RV64 Q9 boot ABI */
-#elif defined(__Q9_XTENSA__)
-    case 1: return "Xtensa obj";
-#else
-    case 1: return "AArch64 obj"; /* all resident code was validated for the Q9 boot ABI */
-#endif
+    case 1:
+        switch (sync) {
+        case 0x4afc: return "x86 obj";
+        case 0x5652: return "RISC-V 64 obj";
+        case 0x5854: return "Xtensa obj";
+        case 0xff79: return "AArch64 obj";
+        default: return "Native obj";
+        }
     case 2: return "Basic I-code";
     case 3: return "Pascal P-code";
     case 4: return "C I-code";
@@ -94,13 +95,9 @@ static int identify_resident(const char *path, const struct ident_options *optio
     if (size < sizeof(header) + 4 || size > UINT32_MAX ||
         q9_module_read(index, 0, header, sizeof(header))) goto invalid;
     if (q9_ident_parse(ident_resident_read, &index, (uint32_t)size, &parsed)) goto invalid;
-#if defined(Q9_IDENT_RISCV64)
-    if (header[0] != 0x52 || header[1] != 0x56 || get32(header + 4, 1) != size) goto invalid;
-#elif defined(__Q9_XTENSA__)
-    if (header[0] != 0x54 || header[1] != 0x58 || get32(header + 4, 1) != size) goto invalid;
-#else
-    if (header[0] != 0x79 || header[1] != 0xff || get32(header + 4, 1) != size) goto invalid;
-#endif
+    /* The common parser already validated the format and sync bytes. */
+    if (!parsed.little || parsed.header_size != sizeof(header) || parsed.size != size)
+        goto invalid;
     uint32_t name_offset = get32(header + 12, 1);
     if (name_offset < sizeof(header) || name_offset >= size - 4) goto invalid;
     unsigned int length = 0;
@@ -146,7 +143,7 @@ static int identify_resident(const char *path, const struct ident_options *optio
             ident_number("Init. data off:", get32(header + 52, 1), options->hex);
             ident_number("Data ref. off:", get32(header + 56, 1), options->hex);
         }
-        printf("%s mod, %s", type_name(type_lang >> 8), ident_language(type_lang & 255));
+        printf("%s mod, %s", type_name(type_lang >> 8), ident_language(type_lang & 255, get16(header, 1)));
         if (attr_rev & 0x8000) fputs(", Sharable", stdout);
         if (attr_rev & 0x4000) fputs(", Sticky", stdout);
         if (attr_rev & 0x2000) fputs(", System state", stdout);
