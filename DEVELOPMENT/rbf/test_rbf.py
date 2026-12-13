@@ -81,4 +81,96 @@ class RbfTest(unittest.TestCase):
                                   '--size', '1M', '--tree', str(tree), '--place', 'nofile=20'], capture_output=True)
             self.assertNotEqual(bad.returncode, 0)
 
+    def check(self, image, *extra):
+        r = subprocess.run([str(TOOL), 'check', str(image), *extra], capture_output=True, text=True)
+        return r.returncode, r.stdout
+
+    def test_check_x86(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); tree = root / 'tree'
+            (tree / 'sub').mkdir(parents=True)
+            (tree / 'sub' / 'data').write_bytes(bytes(range(256)) * 8)
+            (tree / 'small').write_bytes(b'abc')
+            image = root / 'disk.img'
+            run('create', image, '--format', 'os9000-x86', '--size', '1M', '--tree', tree)
+            self.assertEqual(self.check(image)[0], 0)
+            clean = image.read_bytes()
+            s = 512
+            ident = clean[:s]
+            root_fd = struct.unpack_from('<I', ident, 40)[0]
+            def fd_of(lsn): return bytearray(clean[lsn * s:(lsn + 1) * s])
+            def put(data, lsn, block):
+                data[lsn * s:(lsn + 1) * s] = block
+            def reparity(fd):
+                struct.pack_into('<I', fd, 4, 0)
+                p = 0xffffffff
+                for w in struct.iter_unpack('<I', fd): p ^= w[0]
+                struct.pack_into('<I', fd, 4, p)
+            bitmap = 3 * s                          # bitmap data of the tool's layout
+            # lost block: marked but unused; --fix frees it
+            data = bytearray(clean); data[bitmap + 1000 // 8] |= 0x80 >> 1000 % 8
+            image.write_bytes(data)
+            code, out = self.check(image)
+            self.assertEqual(code, 1); self.assertIn('lost: 1 blocks', out)
+            code, out = self.check(image, '--fix')
+            self.assertEqual(code, 0); self.assertIn('fixed: 1', out)
+            self.assertEqual(image.read_bytes(), clean)
+            # used block free in the bitmap; --fix refuses to touch anything
+            data = bytearray(clean); data[bitmap + root_fd // 8] &= ~(0x80 >> root_fd % 8)
+            data[bitmap + 1000 // 8] |= 0x80 >> 1000 % 8
+            image.write_bytes(data)
+            code, out = self.check(image, '--fix')
+            self.assertEqual(code, 1); self.assertIn(f'block {root_fd} is in use', out)
+            self.assertNotIn('fixed', out)
+            # parity error
+            data = bytearray(clean); data[root_fd * s + 26] ^= 1
+            image.write_bytes(data)
+            self.assertIn('parity error', self.check(image)[1])
+            # wrong link count
+            data = bytearray(clean); fd = fd_of(root_fd)
+            struct.pack_into('<H', fd, 18, 7); reparity(fd); put(data, root_fd, fd)
+            image.write_bytes(data)
+            self.assertIn('link count 7', self.check(image)[1])
+            # two files share a block
+            listing = {}
+            fd = fd_of(root_fd)
+            start, count = struct.unpack_from('<II', fd, 48)
+            dirdata = clean[start * s:(start + count) * s]
+            for off in range(0, struct.unpack_from('<I', fd, 20)[0], 64):
+                listing[dirdata[off:off + 44].split(b'\0')[0]] = struct.unpack_from('<I', dirdata, off + 60)[0]
+            sub = fd_of(listing[b'sub'])
+            start, _ = struct.unpack_from('<II', sub, 48)
+            subdir = clean[start * s:(start + 1) * s]
+            data_fd = [struct.unpack_from('<I', subdir, off + 60)[0] for off in range(0, 192, 64)
+                       if subdir[off:off + 4] == b'data'][0]
+            small = fd_of(listing[b'small'])
+            other = fd_of(data_fd)
+            struct.pack_into('<II', small, 48, *struct.unpack_from('<II', other, 48))
+            struct.pack_into('<I', small, 8, 0x777); struct.pack_into('<I', small, 20, 3)
+            reparity(small)
+            data = bytearray(clean); put(data, listing[b'small'], small)
+            image.write_bytes(data)
+            self.assertIn('used twice', self.check(image)[1])
+
+    def test_check_classic(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); tree = root / 'tree'
+            (tree / 'sub').mkdir(parents=True)
+            (tree / 'sub' / 'data').write_bytes(bytes(range(256)) * 8)
+            image = root / 'disk.img'
+            run('create', image, '--format', 'os9-68k', '--size', '1M', '--tree', tree)
+            self.assertEqual(self.check(image)[0], 0)
+            clean = image.read_bytes()
+            data = bytearray(clean); data[256 + 300 // 8] |= 0x80 >> 300 % 8
+            image.write_bytes(data)
+            code, out = self.check(image, '--fix')
+            self.assertIn('lost: 1 clusters', out); self.assertEqual(code, 0)
+            self.assertEqual(image.read_bytes(), clean)
+            rootfd = int.from_bytes(clean[8:11], 'big')
+            data = bytearray(clean); data[256 + rootfd // 8] &= ~(0x80 >> rootfd % 8)
+            image.write_bytes(data)
+            code, out = self.check(image)
+            self.assertEqual(code, 1); self.assertIn(f'block {rootfd} is in use', out)
+
+
 if __name__ == '__main__': unittest.main()
