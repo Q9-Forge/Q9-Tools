@@ -702,6 +702,7 @@ static void md_render_file_ex(FILE *in, FILE *out, int ansi, const struct md_hea
     memset(ctx, 0, sizeof(*ctx));
 
     if (hdr && hdr->left) {
+        fputc('\015', out);
         md_emit_bar(hdr->left, MD_H1, hdr->right, MD_H2, content_w, out, ansi);
         md_emit_rule(content_w, out, ansi);
         fputc('\015', out);
@@ -879,6 +880,7 @@ static void md_render_file_ex(FILE *in, FILE *out, int ansi, const struct md_hea
         md_emit_rule(content_w, out, ansi);
         md_emit_bar(hdr->footer ? hdr->footer : "Q9-OS", MD_DIM,
                     hdr->left, MD_DIM, content_w, out, ansi);
+        fputc('\015', out);
     }
 
     free(ctx);
