@@ -5,9 +5,10 @@
 //              16-color ANSI SGR (bold, dim, italic, underline, colors) compatible with macOS
 //              Terminal, Windows Terminal, Linux, and tmux. Supports headings, inline styles,
 //              fenced code blocks, lists, blockquotes, rules, aligned/wrapped Markdown tables,
-//              and dynamic paragraph/table reflow using TERMCOLS (or COLUMNS, fallback 80).
+//              optional man-page header/footer bars, left/right margins, and dynamic reflow
+//              using live ANSI DSR width (on a TTY) or TERMCOLS / COLUMNS (fallback 80).
 // Owner:       afoe
-// Version:     0.12
+// Version:     0.13
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //-------------------------------------------------------------------------------------------------
@@ -37,17 +38,94 @@
 #define MD_CELL_REND    256
 #define MD_PARA_MAX     2048
 #define MD_REND_MAX     3072
+#define MD_MARGIN_STR   "  "
+#define MD_MARGIN_W     2
+
+struct md_header {
+    const char *left;    // e.g. "MAN(1)" (NULL = no header/footer bar)
+    const char *right;   // e.g. "Systemkommandos (Kapitel 1)"
+    const char *footer;  // e.g. "Q9-OS"
+    int skip_first_h1;   // 1 = omit leading "# ..." when header bar already shows title
+};
 
 static void md_puts(const char *s, FILE *out)
 {
     fputs(s, out);
 }
 
-static int md_term_cols(void)
+#if defined(Q9_TOOL_RUNTIME) && Q9_TOOL_RUNTIME
+static int md_tty_getch_timeout(path_id path, int max_ticks)
 {
-    const char *env = getenv("TERMCOLS");
+    int tries;
+
+    for (tries = 0; tries < max_ticks; tries++) {
+        u_int32 avail = 0;
+        if (_os_gs_ready(path, &avail) == 0 && avail > 0) {
+            unsigned char ch = 0;
+            u_int32 count = 1;
+            if (_os_read(path, &ch, &count) == 0 && count > 0) return (int)ch;
+            return -1;
+        }
+        {
+            u_int32 one = 1;
+            _os_sleep(&one);
+        }
+    }
+    return -1;
+}
+
+// Query live terminal width via ANSI DSR when stdout is a TTY.
+static int md_query_tty_cols(FILE *out)
+{
+    const char *term;
+    const char *dev;
+    path_id path = 0;
+    int ch;
+    int cols = 0;
+
+    if (!isatty(1)) return 0;
+    term = getenv("TERM");
+    dev = (term && *term == '/') ? term : "/term";
+    if (_os_open(dev, FAM_READ, &path) != 0) {
+        if (strcmp(dev, "/term") == 0 || _os_open("/term", FAM_READ, &path) != 0) return 0;
+    }
+
+    fputs("\0337\033[999;999H\033[6n\0338", out);
+    fflush(out);
+    ch = md_tty_getch_timeout(path, 25);
+    if (ch == 27) {
+        ch = md_tty_getch_timeout(path, 10);
+        if (ch == '[') {
+            while ((ch = md_tty_getch_timeout(path, 10)) >= '0' && ch <= '9') {
+                // skip rows
+            }
+            if (ch == ';') {
+                while ((ch = md_tty_getch_timeout(path, 10)) >= '0' && ch <= '9') {
+                    cols = cols * 10 + (ch - '0');
+                }
+                if (ch != 'R') cols = 0;
+            }
+        }
+    }
+    _os_close(path);
+    return (cols >= 20 && cols <= 400) ? cols : 0;
+}
+#endif
+
+static int md_term_cols(FILE *out)
+{
+    const char *env;
     long v;
 
+#if defined(Q9_TOOL_RUNTIME) && Q9_TOOL_RUNTIME
+    {
+        int live = md_query_tty_cols(out);
+        if (live >= 20 && live <= 400) return live;
+    }
+#else
+    (void)out;
+#endif
+    env = getenv("TERMCOLS");
     if (!env || !*env) env = getenv("COLUMNS");
     if (env && *env) {
         v = strtol(env, NULL, 10);
@@ -383,6 +461,42 @@ static int md_display_len(const char *s)
     return cols;
 }
 
+static void md_emit_rule(int content_w, FILE *out, int ansi)
+{
+    int i;
+
+    md_puts(MD_MARGIN_STR, out);
+    if (ansi) md_puts(MD_DIM, out);
+    for (i = 0; i < content_w; i++) fputc('-', out);
+    if (ansi) md_puts(MD_RST, out);
+    fputc('\015', out);
+}
+
+static void md_emit_bar(const char *left, const char *left_sgr,
+                        const char *right, const char *right_sgr,
+                        int content_w, FILE *out, int ansi)
+{
+    int lw = left ? md_display_len(left) : 0;
+    int rw = right ? md_display_len(right) : 0;
+    int gap = content_w - lw - rw;
+    int i;
+
+    if (gap < 2) gap = 2;
+    md_puts(MD_MARGIN_STR, out);
+    if (left && *left) {
+        if (ansi && left_sgr) md_puts(left_sgr, out);
+        md_puts(left, out);
+        if (ansi && left_sgr) md_puts(MD_RST, out);
+    }
+    if (right && *right) {
+        for (i = 0; i < gap; i++) fputc(' ', out);
+        if (ansi && right_sgr) md_puts(right_sgr, out);
+        md_puts(right, out);
+        if (ansi && right_sgr) md_puts(MD_RST, out);
+    }
+    fputc('\015', out);
+}
+
 static int md_is_rule(const char *s)
 {
     int count = 0;
@@ -482,7 +596,7 @@ static void md_table_fit(struct md_table *tbl, int max_cols)
     if (tbl->ncols <= 0) return;
     for (;;) {
         int widest = -1;
-        total = 2 + (tbl->ncols - 1) * 3;
+        total = (MD_MARGIN_W + 2) + (tbl->ncols - 1) * 3;
         for (c = 0; c < tbl->ncols; c++) {
             total += tbl->col_w[c];
             if (tbl->col_w[c] > 8 && (widest < 0 || tbl->col_w[c] > tbl->col_w[widest])) {
@@ -512,7 +626,7 @@ static void md_table_flush(struct md_ctx *ctx, int max_cols, FILE *out, int ansi
         int any_left;
 
         if (tbl->is_sep[r]) {
-            md_puts("  ", out);
+            md_puts(MD_MARGIN_STR "  ", out);
             if (ansi) md_puts(MD_DIM, out);
             for (c = 0; c < tbl->ncols; c++) {
                 if (c > 0) md_puts("-+-", out);
@@ -532,7 +646,7 @@ static void md_table_flush(struct md_ctx *ctx, int max_cols, FILE *out, int ansi
 
         do {
             any_left = 0;
-            md_puts("  ", out);
+            md_puts(MD_MARGIN_STR "  ", out);
             for (c = 0; c < tbl->ncols; c++) {
                 int w;
                 int pad;
@@ -563,21 +677,31 @@ static void md_para_flush(struct md_ctx *ctx, int max_cols, FILE *out, int ansi)
 {
     if (ctx->para_len == 0) return;
     md_render_inline_buf(ctx->para, ctx->rendered, MD_REND_MAX, ansi);
-    md_wrap_emit(ctx->rendered, max_cols, NULL, 0, NULL, 0, NULL, out, ansi);
+    md_wrap_emit(ctx->rendered, max_cols, MD_MARGIN_STR, MD_MARGIN_W,
+                 MD_MARGIN_STR, MD_MARGIN_W, NULL, out, ansi);
     ctx->para_len = 0;
     ctx->para[0] = 0;
 }
 
-static void md_render_file(FILE *in, FILE *out, int ansi)
+static void md_render_file_ex(FILE *in, FILE *out, int ansi, const struct md_header *hdr)
 {
     char line[512];
     int in_code = 0;
-    int term_cols = md_term_cols();
-    int max_cols = (term_cols > 2) ? (term_cols - 1) : term_cols;
+    int term_cols = md_term_cols(out);
+    int content_w = (term_cols > MD_MARGIN_W * 2 + 12) ? (term_cols - MD_MARGIN_W * 2) : (term_cols - 1);
+    int max_cols = MD_MARGIN_W + content_w;
+    int skip_h1 = (hdr && hdr->skip_first_h1) ? 1 : 0;
+    int skip_blank_after_h1 = 0;
     struct md_ctx *ctx = (struct md_ctx *)malloc(sizeof(*ctx));
 
     if (!ctx) return;
     memset(ctx, 0, sizeof(*ctx));
+
+    if (hdr && hdr->left) {
+        md_emit_bar(hdr->left, MD_H1, hdr->right, MD_H2, content_w, out, ansi);
+        md_emit_rule(content_w, out, ansi);
+        fputc('\015', out);
+    }
 
     while (fgets(line, sizeof line, in) != NULL) {
         size_t n = strlen(line);
@@ -591,13 +715,15 @@ static void md_render_file(FILE *in, FILE *out, int ansi)
 
         // Fenced code block: ```
         if (p[0] == '`' && p[1] == '`' && p[2] == '`') {
+            skip_h1 = 0;
+            skip_blank_after_h1 = 0;
             md_para_flush(ctx, max_cols, out, ansi);
             md_table_flush(ctx, max_cols, out, ansi);
             in_code = !in_code;
             continue;
         }
         if (in_code) {
-            md_puts("    ", out);
+            md_puts(MD_MARGIN_STR "  ", out);
             if (ansi) md_puts(MD_BLOCK, out);
             md_puts(line, out);
             if (ansi) md_puts(MD_RST, out);
@@ -607,6 +733,8 @@ static void md_render_file(FILE *in, FILE *out, int ansi)
 
         // Markdown pipe table: | col1 | col2 |
         if (md_is_table_line(p)) {
+            skip_h1 = 0;
+            skip_blank_after_h1 = 0;
             md_para_flush(ctx, max_cols, out, ansi);
             if (ctx->tbl.nrows >= MD_TBL_MAX_ROWS) {
                 md_table_flush(ctx, max_cols, out, ansi);
@@ -619,6 +747,10 @@ static void md_render_file(FILE *in, FILE *out, int ansi)
 
         // Blank line
         if (*p == 0) {
+            if (skip_blank_after_h1) {
+                skip_blank_after_h1 = 0;
+                continue;
+            }
             md_para_flush(ctx, max_cols, out, ansi);
             fputc('\015', out);
             continue;
@@ -626,12 +758,10 @@ static void md_render_file(FILE *in, FILE *out, int ansi)
 
         // Horizontal rule
         if (md_is_rule(p)) {
-            int i;
+            skip_h1 = 0;
+            skip_blank_after_h1 = 0;
             md_para_flush(ctx, max_cols, out, ansi);
-            if (ansi) md_puts(MD_DIM, out);
-            for (i = 0; i < max_cols; i++) fputc('-', out);
-            if (ansi) md_puts(MD_RST, out);
-            fputc('\015', out);
+            md_emit_rule(content_w, out, ansi);
             continue;
         }
 
@@ -641,13 +771,24 @@ static void md_render_file(FILE *in, FILE *out, int ansi)
             while (p[level] == '#' && level < 6) level++;
             if (p[level] == ' ' || p[level] == '\t') {
                 const char *hsgr = (level == 1) ? MD_H1 : (level == 2 ? MD_H2 : MD_H3);
+                if (skip_h1 && level == 1) {
+                    skip_h1 = 0;
+                    skip_blank_after_h1 = 1;
+                    continue;
+                }
+                skip_h1 = 0;
+                skip_blank_after_h1 = 0;
                 md_para_flush(ctx, max_cols, out, ansi);
                 p += level;
                 while (*p == ' ' || *p == '\t') p++;
-                md_wrap_emit(p, max_cols, NULL, 0, NULL, 0, hsgr, out, ansi);
+                md_wrap_emit(p, max_cols, MD_MARGIN_STR, MD_MARGIN_W,
+                             MD_MARGIN_STR, MD_MARGIN_W, hsgr, out, ansi);
                 continue;
             }
         }
+
+        skip_h1 = 0;
+        skip_blank_after_h1 = 0;
 
         // Blockquote: > ...
         if (p[0] == '>' && (p[1] == ' ' || p[1] == 0)) {
@@ -655,8 +796,10 @@ static void md_render_file(FILE *in, FILE *out, int ansi)
             p += (p[1] == ' ') ? 2 : 1;
             md_render_inline_buf(p, ctx->rendered, MD_REND_MAX, ansi);
             md_wrap_emit(ctx->rendered, max_cols,
-                         ansi ? (MD_QUOTE "  | ") : "  | ", 4,
-                         ansi ? (MD_QUOTE "  | ") : "  | ", 4,
+                         ansi ? (MD_MARGIN_STR MD_QUOTE "  | ") : (MD_MARGIN_STR "  | "),
+                         MD_MARGIN_W + 4,
+                         ansi ? (MD_MARGIN_STR MD_QUOTE "  | ") : (MD_MARGIN_STR "  | "),
+                         MD_MARGIN_W + 4,
                          ansi ? MD_QUOTE : NULL, out, ansi);
             continue;
         }
@@ -671,7 +814,9 @@ static void md_render_file(FILE *in, FILE *out, int ansi)
             size_t i;
 
             md_para_flush(ctx, max_cols, out, ansi);
-            if (indent > 32) indent = 32;
+            if (indent > 28) indent = 28;
+            md_buf_puts(fpfx, &fi, sizeof fpfx, MD_MARGIN_STR);
+            md_buf_puts(cpfx, &ci, sizeof cpfx, MD_MARGIN_STR);
             for (i = 0; i < indent; i++) {
                 md_buf_putc(fpfx, &fi, sizeof fpfx, ' ');
                 md_buf_putc(cpfx, &ci, sizeof cpfx, ' ');
@@ -682,24 +827,25 @@ static void md_render_file(FILE *in, FILE *out, int ansi)
             md_buf_puts(cpfx, &ci, sizeof cpfx, "    ");
 
             md_render_inline_buf(p + 2, ctx->rendered, MD_REND_MAX, ansi);
-            md_wrap_emit(ctx->rendered, max_cols, fpfx, (int)indent + 4,
-                         cpfx, (int)indent + 4, NULL, out, ansi);
+            md_wrap_emit(ctx->rendered, max_cols, fpfx, MD_MARGIN_W + (int)indent + 4,
+                         cpfx, MD_MARGIN_W + (int)indent + 4, NULL, out, ansi);
             continue;
         }
 
         // Explicitly indented plain-text line: flush paragraph and preserve indent
         if (line[0] == ' ' || line[0] == '\t') {
             size_t indent = (size_t)(p - line);
-            char pfx[40];
+            char pfx[48];
+            size_t pi = 0;
             size_t i;
 
             md_para_flush(ctx, max_cols, out, ansi);
-            if (indent > 32) indent = 32;
-            for (i = 0; i < indent; i++) pfx[i] = ' ';
-            pfx[indent] = 0;
+            if (indent > 28) indent = 28;
+            md_buf_puts(pfx, &pi, sizeof pfx, MD_MARGIN_STR);
+            for (i = 0; i < indent; i++) md_buf_putc(pfx, &pi, sizeof pfx, ' ');
             md_render_inline_buf(p, ctx->rendered, MD_REND_MAX, ansi);
-            md_wrap_emit(ctx->rendered, max_cols, pfx, (int)indent,
-                         pfx, (int)indent, NULL, out, ansi);
+            md_wrap_emit(ctx->rendered, max_cols, pfx, MD_MARGIN_W + (int)indent,
+                         pfx, MD_MARGIN_W + (int)indent, NULL, out, ansi);
             continue;
         }
 
@@ -723,7 +869,17 @@ static void md_render_file(FILE *in, FILE *out, int ansi)
 
     md_para_flush(ctx, max_cols, out, ansi);
     md_table_flush(ctx, max_cols, out, ansi);
+
+    if (hdr && hdr->left) {
+        fputc('\015', out);
+        md_emit_rule(content_w, out, ansi);
+        md_emit_bar(hdr->footer ? hdr->footer : "Q9-OS", MD_DIM,
+                    hdr->left, MD_DIM, content_w, out, ansi);
+    }
+
     free(ctx);
 }
+
+#define md_render_file(in, out, ansi) md_render_file_ex((in), (out), (ansi), NULL)
 
 #endif

@@ -183,6 +183,68 @@ static int find_page(const char *name, const char *section, char *path)
 // Parameter:   const char *path                        page file
 // Return:      int                                     0 on success, 1 on error
 //-------------------------------------------------------------------------------------------------
+static const char *section_title(char sec, int is_de)
+{
+    if (is_de) {
+        switch (sec) {
+        case '1': return "Systemkommandos (Kapitel 1)";
+        case '2': return "Systemaufrufe (Kapitel 2)";
+        case '3': return "Bibliotheksfunktionen (Kapitel 3)";
+        case '4': return "Ger\xc3\xa4te & Treiber (Kapitel 4)";
+        case '5': return "Dateiformate (Kapitel 5)";
+        case '6': return "Spiele (Kapitel 6)";
+        case '7': return "Allgemeines (Kapitel 7)";
+        case '8': return "Systemverwaltung (Kapitel 8)";
+        case '9': return "Kernel-Schnittstellen (Kapitel 9)";
+        default:  return "Q9-OS Handbuch";
+        }
+    }
+    switch (sec) {
+    case '1': return "System Commands (Section 1)";
+    case '2': return "System Calls (Section 2)";
+    case '3': return "Library Functions (Section 3)";
+    case '4': return "Devices & Drivers (Section 4)";
+    case '5': return "File Formats (Section 5)";
+    case '6': return "Games (Section 6)";
+    case '7': return "Miscellaneous (Section 7)";
+    case '8': return "System Administration (Section 8)";
+    case '9': return "Kernel Internals (Section 9)";
+    default:  return "Q9-OS Manual";
+    }
+}
+
+static void build_man_header(const char *path, char left_buf[64], struct md_header *hdr)
+{
+    const char *base = strrchr(path, '/');
+    const char *dot;
+    char sec = 0;
+    int is_de = (strstr(path, "/DE/") != NULL || strstr(path, "/de/") != NULL);
+    size_t i = 0;
+
+    base = base ? (base + 1) : path;
+    dot = strrchr(base, '.');
+    if (dot && dot[1] >= '1' && dot[1] <= '9' && dot[2] == 0) {
+        sec = dot[1];
+    } else {
+        dot = base + strlen(base);
+    }
+    while (base + i < dot && i < 56) {
+        left_buf[i] = (char)toupper((unsigned char)base[i]);
+        i++;
+    }
+    if (sec) {
+        left_buf[i++] = '(';
+        left_buf[i++] = sec;
+        left_buf[i++] = ')';
+    }
+    left_buf[i] = 0;
+
+    hdr->left = left_buf;
+    hdr->right = section_title(sec, is_de);
+    hdr->footer = "Q9-OS";
+    hdr->skip_first_h1 = 1;
+}
+
 static int show_file(const char *path, int raw)
 {
     int value;
@@ -194,10 +256,13 @@ static int show_file(const char *path, int raw)
         return 1;
     }
     if (!raw) {
+        char left_buf[64];
+        struct md_header hdr;
+        build_man_header(path, left_buf, &hdr);
 #if Q9_TOOL_RUNTIME
         if (isatty(1)) fputs("\033[H\033[2J", stdout);
 #endif
-        md_render_file(file, stdout, 1);
+        md_render_file_ex(file, stdout, 1, &hdr);
         fclose(file);
         return 0;
     }

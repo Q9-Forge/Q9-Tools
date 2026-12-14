@@ -9,6 +9,10 @@
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //-------------------------------------------------------------------------------------------------
 
+#include "../../include/q9_tool_abi.h"
+#if Q9_TOOL_RUNTIME
+#include <modes.h>
+#endif
 #include "../common/unix.h"
 #include "../common/mdrender.h"
 
