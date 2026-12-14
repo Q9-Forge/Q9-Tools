@@ -19,6 +19,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#if defined(Q9_TOOL_RUNTIME) && Q9_TOOL_RUNTIME
+#include <modes.h>
+#include <signal.h>
+#endif
 
 #define MD_RST      "\033[0m"
 #define MD_BOLD     "\033[1m"
