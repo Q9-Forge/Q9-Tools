@@ -60,7 +60,7 @@ static const char page_suffixes[PAGE_SUFFIXES][5] = { ".1", ".2", ".3", ".4", ".
 //-------------------------------------------------------------------------------------------------
 static void usage(void)
 {
-    fputs("Usage:    man [-r] [-L lang] [-M path] [-w] [section] name ..." U_NL, stdout);
+    fputs("Usage:    man [-p] [-r] [-L lang] [-M path] [-w] [section] name ..." U_NL, stdout);
     fputs("          man -k keyword ...    (apropos)" U_NL, stdout);
     fputs("          man -f name ...       (whatis)" U_NL, stdout);
     fputs("Purpose:  display manual pages (rendered via md)" U_NL, stdout);
@@ -69,6 +69,7 @@ static void usage(void)
     fputs("     -L lang  language directory (default: LANGUAGE, fallback LANGDEFAULT or EN)" U_NL, stdout);
     fputs("     -M path  manual directories, separated by ':' (default: MANPATH" U_NL, stdout);
     fputs("              or /dd/SYS/MAN)" U_NL, stdout);
+    fputs("     -p       disable built-in pager (print directly)" U_NL, stdout);
     fputs("     -r       raw text without ANSI Markdown rendering" U_NL, stdout);
     fputs("     -w       print the location of the page instead of displaying it" U_NL, stdout);
     fputs("A page is a text file name.section, name or name.txt. Without a page the" U_NL,
@@ -253,7 +254,7 @@ static int pager_disabled(void)
     return (strcmp(p, "cat") == 0 || strcmp(p, "none") == 0 || strcmp(p, "0") == 0);
 }
 
-static int show_file(const char *path, int raw)
+static int show_file(const char *path, int raw, int no_pager)
 {
     int value;
     int previous = 0;
@@ -268,7 +269,7 @@ static int show_file(const char *path, int raw)
         struct md_header hdr;
         build_man_header(path, left_buf, &hdr);
 #if Q9_TOOL_RUNTIME
-        if (isatty(1) && !pager_disabled()) {
+        if (isatty(1) && !no_pager && !pager_disabled()) {
             struct pager_tty tty;
             int rows = 0;
             int cols = 0;
@@ -300,6 +301,8 @@ static int show_file(const char *path, int raw)
             pager_tty_close(&tty);
         }
         if (isatty(1)) fputs("\033[H\033[2J", stdout);
+#else
+        (void)no_pager;
 #endif
         md_render_file_ex(file, stdout, 1, &hdr);
         fclose(file);
@@ -487,6 +490,7 @@ int main(int argc, char **argv)
     int whatis = 0;
     int where = 0;
     int raw = 0;
+    int no_pager = 0;
     int names = 0;
     int status = 0;
     int arg;
@@ -500,6 +504,7 @@ int main(int argc, char **argv)
             case '?': usage(); return 0;
             case 'f': whatis = 1; break;
             case 'k': keyword = 1; break;
+            case 'p': no_pager = 1; break;
             case 'r': raw = 1; break;
             case 'w': where = 1; break;
             case 'L':
@@ -544,7 +549,7 @@ int main(int argc, char **argv)
         }
         if (find_page(text, section, path)) {
             if (where) printf("%s" U_NL, path);
-            else if (show_file(path, raw) != 0) status = 1;
+            else if (show_file(path, raw, no_pager) != 0) status = 1;
             continue;
         }
         if (where || strlen(text) + 4 >= sizeof command || strchr(text, ' ') != NULL) {
