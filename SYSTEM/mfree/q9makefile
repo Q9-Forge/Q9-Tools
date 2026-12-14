@@ -7,6 +7,9 @@ TOOLCHAIN_FILE = ../../../Q9-QCC/Q9-Make/toolchains/qmake.conf
 APP = Qmfree
 MODULE = mfree
 SOURCE = mfree.c q9_gblkmp.a
+MAN_SECTION = 1
+MAN_EN = mfree_EN.md
+MAN_DE = mfree_DE.md
 CSOURCE = mfree.c
 ASM = q9_gblkmp.a
 STACK = 16K
@@ -89,3 +92,6 @@ $(TARGET_OUTPUT_DIR)/$(APP): mfree.c
 	mkdir -p "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) --target Q9-x86 $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" mfree.c
 clean:
 	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
+
+man:
+	mkdir -p "$(TARGET_MAN_DIR)/EN" "$(TARGET_MAN_DIR)/DE" && cp "$(MAN_EN)" "$(TARGET_MAN_DIR)/EN/$(MODULE).$(MAN_SECTION)" && cp "$(MAN_DE)" "$(TARGET_MAN_DIR)/DE/$(MODULE).$(MAN_SECTION)"

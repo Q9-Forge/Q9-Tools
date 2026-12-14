@@ -4,6 +4,9 @@ TOOLCHAIN_FILE = ../../../Q9-QCC/Q9-Make/toolchains/qmake.conf
 APP = Qls
 MODULE = ls
 SOURCE = ls.c
+MAN_SECTION = 1
+MAN_EN = ls_EN.md
+MAN_DE = ls_DE.md
 STACK = 16K
 
 [AQQ]
@@ -47,3 +50,6 @@ $(TARGET_OUTPUT_DIR)/$(APP): $(SOURCE)
 	$(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) --stack $(STACK) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" $(SOURCE)
 clean:
 	del "$(TARGET_OUTPUT_DIR)/$(APP)"
+
+man:
+	mkdir -p "$(TARGET_MAN_DIR)/EN" "$(TARGET_MAN_DIR)/DE" && cp "$(MAN_EN)" "$(TARGET_MAN_DIR)/EN/$(MODULE).$(MAN_SECTION)" && cp "$(MAN_DE)" "$(TARGET_MAN_DIR)/DE/$(MODULE).$(MAN_SECTION)"

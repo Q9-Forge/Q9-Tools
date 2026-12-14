@@ -384,13 +384,14 @@ static void run_pager(struct line_buf *lb, struct pager_tty *tty, int page_lines
 int main(int argc, char **argv)
 {
     int page_lines = 0;
-    const char *env_lines = getenv("LINES");
+    const char *env_lines = getenv("TERMROWS");
     struct pager_tty tty;
     struct line_buf lb;
     int files = 0;
     int status = 0;
     int arg;
 
+    if (env_lines == NULL) env_lines = getenv("LINES");
     if (env_lines != NULL) {
         int n = parse_positive(env_lines);
         if (n > 2) page_lines = n - 1;

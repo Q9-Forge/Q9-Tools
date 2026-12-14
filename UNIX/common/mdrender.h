@@ -4,9 +4,11 @@
 // Description: Minimal Markdown to ANSI terminal renderer shared by md and man. Uses standard
 //              16-color ANSI SGR (bold, dim, italic, underline, colors) compatible with macOS
 //              Terminal, Windows Terminal, Linux, and tmux. Supports headings, inline styles,
-//              fenced code blocks, lists, blockquotes, rules, and aligned Markdown tables.
+//              fenced code blocks, lists, blockquotes, rules, aligned/wrapped Markdown tables,
+//              optional man-page header/footer bars, left/right margins, and dynamic reflow
+//              using live ANSI DSR width (on a TTY) or TERMCOLS / COLUMNS (fallback 80).
 // Owner:       afoe
-// Version:     0.11
+// Version:     0.13
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //-------------------------------------------------------------------------------------------------
@@ -17,6 +19,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#if defined(Q9_TOOL_RUNTIME) && Q9_TOOL_RUNTIME
+#include <modes.h>
+#include <signal.h>
+#endif
 
 #define MD_RST      "\033[0m"
 #define MD_BOLD     "\033[1m"
@@ -32,24 +38,143 @@
 
 #define MD_TBL_MAX_ROWS 32
 #define MD_TBL_MAX_COLS 8
-#define MD_CELL_MAX     112
+#define MD_CELL_MAX     160
+#define MD_CELL_REND    256
+#define MD_PARA_MAX     2048
+#define MD_REND_MAX     3072
+#define MD_MARGIN_STR   "  "
+#define MD_MARGIN_W     2
+
+struct md_header {
+    const char *left;    // e.g. "MAN(1)" (NULL = no header/footer bar)
+    const char *right;   // e.g. "Systemkommandos (Kapitel 1)"
+    const char *footer;  // e.g. "Q9-OS"
+    int skip_first_h1;   // 1 = omit leading "# ..." when header bar already shows title
+};
 
 static void md_puts(const char *s, FILE *out)
 {
     fputs(s, out);
 }
 
-static void md_render_inline(const char *s, FILE *out, int ansi)
+#if defined(Q9_TOOL_RUNTIME) && Q9_TOOL_RUNTIME
+static int md_tty_getch_timeout(path_id path, int max_ticks)
 {
+    int tries;
+
+    for (tries = 0; tries < max_ticks; tries++) {
+        u_int32 avail = 0;
+        if (_os_gs_ready(path, &avail) == 0 && avail > 0) {
+            unsigned char ch = 0;
+            u_int32 count = 1;
+            if (_os_read(path, &ch, &count) == 0 && count > 0) return (int)ch;
+            return -1;
+        }
+        {
+            u_int32 one = 1;
+            _os_sleep(&one);
+        }
+    }
+    return -1;
+}
+
+// Query live terminal width via ANSI DSR when stdout is a TTY.
+static int md_query_tty_cols(FILE *out)
+{
+    const char *term;
+    const char *dev;
+    path_id path = 0;
+    int ch;
+    int cols = 0;
+
+    if (!isatty(1)) return 0;
+    term = getenv("TERM");
+    dev = (term && *term == '/') ? term : "/term";
+    if (_os_open(dev, FAM_READ, &path) != 0) {
+        if (strcmp(dev, "/term") == 0 || _os_open("/term", FAM_READ, &path) != 0) return 0;
+    }
+
+    fputs("\0337\033[999;999H\033[6n\0338", out);
+    fflush(out);
+    ch = md_tty_getch_timeout(path, 25);
+    if (ch == 27) {
+        ch = md_tty_getch_timeout(path, 10);
+        if (ch == '[') {
+            while ((ch = md_tty_getch_timeout(path, 10)) >= '0' && ch <= '9') {
+                // skip rows
+            }
+            if (ch == ';') {
+                while ((ch = md_tty_getch_timeout(path, 10)) >= '0' && ch <= '9') {
+                    cols = cols * 10 + (ch - '0');
+                }
+                if (ch != 'R') cols = 0;
+            }
+        }
+    }
+    _os_close(path);
+    return (cols >= 20 && cols <= 400) ? cols : 0;
+}
+#endif
+
+static int md_term_cols(FILE *out)
+{
+    const char *env;
+    long v;
+
+#if defined(Q9_TOOL_RUNTIME) && Q9_TOOL_RUNTIME
+    {
+        int live = md_query_tty_cols(out);
+        if (live >= 20 && live <= 400) return live;
+    }
+#else
+    (void)out;
+#endif
+    env = getenv("TERMCOLS");
+    if (!env || !*env) env = getenv("COLUMNS");
+    if (env && *env) {
+        v = strtol(env, NULL, 10);
+        if (v >= 20 && v <= 400) return (int)v;
+    }
+    return 80;
+}
+
+static void md_buf_append(char *dst, size_t *pos, size_t cap, const char *s, size_t len)
+{
+    if (*pos + 1 >= cap) return;
+    if (len > cap - 1 - *pos) len = cap - 1 - *pos;
+    memcpy(dst + *pos, s, len);
+    *pos += len;
+    dst[*pos] = 0;
+}
+
+static void md_buf_puts(char *dst, size_t *pos, size_t cap, const char *s)
+{
+    md_buf_append(dst, pos, cap, s, strlen(s));
+}
+
+static void md_buf_putc(char *dst, size_t *pos, size_t cap, char ch)
+{
+    if (*pos + 1 >= cap) return;
+    dst[(*pos)++] = ch;
+    dst[*pos] = 0;
+}
+
+// Render inline Markdown into a buffer with optional ANSI SGR escapes.
+static void md_render_inline_buf(const char *s, char *dst, size_t cap, int ansi)
+{
+    size_t pos = 0;
+
+    if (cap == 0) return;
+    dst[0] = 0;
     while (*s != 0) {
         // Inline code: `...`
         if (*s == '`') {
             const char *end = strchr(s + 1, '`');
             if (end != NULL) {
-                if (ansi) md_puts(MD_CODE, out);
+                if (ansi) md_buf_puts(dst, &pos, cap, MD_CODE);
                 s++;
-                while (s < end) fputc(*s++, out);
-                if (ansi) md_puts(MD_RST, out);
+                md_buf_append(dst, &pos, cap, s, (size_t)(end - s));
+                if (ansi) md_buf_puts(dst, &pos, cap, MD_RST);
                 s = end + 1;
                 continue;
             }
@@ -58,10 +183,10 @@ static void md_render_inline(const char *s, FILE *out, int ansi)
         if (s[0] == '*' && s[1] == '*') {
             const char *end = strstr(s + 2, "**");
             if (end != NULL && end > s + 2) {
-                if (ansi) md_puts(MD_BOLD, out);
+                if (ansi) md_buf_puts(dst, &pos, cap, MD_BOLD);
                 s += 2;
-                while (s < end) fputc(*s++, out);
-                if (ansi) md_puts(MD_RST, out);
+                md_buf_append(dst, &pos, cap, s, (size_t)(end - s));
+                if (ansi) md_buf_puts(dst, &pos, cap, MD_RST);
                 s = end + 2;
                 continue;
             }
@@ -70,10 +195,10 @@ static void md_render_inline(const char *s, FILE *out, int ansi)
         if (s[0] == '*' && s[1] != 0 && s[1] != ' ' && s[1] != '*') {
             const char *end = strchr(s + 1, '*');
             if (end != NULL && end > s + 1 && end[-1] != ' ') {
-                if (ansi) md_puts(MD_ITALIC, out);
+                if (ansi) md_buf_puts(dst, &pos, cap, MD_ITALIC);
                 s++;
-                while (s < end) fputc(*s++, out);
-                if (ansi) md_puts(MD_RST, out);
+                md_buf_append(dst, &pos, cap, s, (size_t)(end - s));
+                if (ansi) md_buf_puts(dst, &pos, cap, MD_RST);
                 s = end + 1;
                 continue;
             }
@@ -84,17 +209,197 @@ static void md_render_inline(const char *s, FILE *out, int ansi)
             if (rb != NULL && rb[1] == '(') {
                 const char *rp = strchr(rb + 2, ')');
                 if (rp != NULL) {
-                    const char *p = s + 1;
-                    if (ansi) md_puts(MD_UNDER, out);
-                    while (p < rb) fputc(*p++, out);
-                    if (ansi) md_puts(MD_RST, out);
+                    if (ansi) md_buf_puts(dst, &pos, cap, MD_UNDER);
+                    md_buf_append(dst, &pos, cap, s + 1, (size_t)(rb - (s + 1)));
+                    if (ansi) md_buf_puts(dst, &pos, cap, MD_RST);
                     s = rp + 1;
                     continue;
                 }
             }
         }
-        fputc(*s++, out);
+        md_buf_putc(dst, &pos, cap, *s++);
     }
+}
+
+// Track active ANSI SGR sequence ("\033[...m") while emitting bytes.
+static const char *md_emit_sgr(const char *p, FILE *out, char cur_sgr[16])
+{
+    const char *end = p + 2;
+    size_t len;
+
+    while (*end && *end != 'm' && (size_t)(end - p) < 15) end++;
+    if (*end == 'm') {
+        len = (size_t)(end - p + 1);
+        fwrite(p, 1, len, out);
+        if (len == 4 && memcmp(p, MD_RST, 4) == 0) {
+            cur_sgr[0] = 0;
+        } else if (len < 16) {
+            memcpy(cur_sgr, p, len);
+            cur_sgr[len] = 0;
+        }
+        return end + 1;
+    }
+    fputc(*p, out);
+    return p + 1;
+}
+
+// Measure next whitespace-delimited word in an ANSI-rendered string.
+static const char *md_scan_word(const char *p, int *vis_w)
+{
+    int w = 0;
+
+    while (*p && *p != ' ' && *p != '\t') {
+        if (p[0] == '\033' && p[1] == '[') {
+            const char *e = p + 2;
+            while (*e && *e != 'm' && (size_t)(e - p) < 15) e++;
+            if (*e == 'm') {
+                p = e + 1;
+                continue;
+            }
+        }
+        if (((unsigned char)*p & 0xC0U) != 0x80U) w++;
+        p++;
+    }
+    *vis_w = w;
+    return p;
+}
+
+static void md_emit_span(const char *start, const char *end, FILE *out, char cur_sgr[16])
+{
+    const char *p = start;
+
+    while (p < end) {
+        if (p[0] == '\033' && p[1] == '[') {
+            p = md_emit_sgr(p, out, cur_sgr);
+            continue;
+        }
+        fputc(*p++, out);
+    }
+}
+
+// Word-wrap an already-rendered ANSI string to max_cols with optional prefixes.
+static void md_wrap_emit(const char *rendered, int max_cols,
+                         const char *first_pfx, int first_pfx_w,
+                         const char *cont_pfx, int cont_pfx_w,
+                         const char *base_sgr, FILE *out, int ansi)
+{
+    const char *p = rendered;
+    char cur_sgr[16];
+    int col;
+    int line_has_word = 0;
+
+    cur_sgr[0] = 0;
+    if (first_pfx && *first_pfx) md_puts(first_pfx, out);
+    if (ansi && base_sgr && *base_sgr) md_puts(base_sgr, out);
+    col = first_pfx_w;
+
+    while (*p) {
+        int had_space = 0;
+        const char *wstart;
+        const char *wend;
+        int wlen = 0;
+
+        while (*p == ' ' || *p == '\t') {
+            had_space = 1;
+            p++;
+        }
+        if (!*p) break;
+
+        wstart = p;
+        wend = md_scan_word(p, &wlen);
+
+        if (line_has_word && col + (had_space ? 1 : 0) + wlen > max_cols) {
+            if (ansi && (cur_sgr[0] || (base_sgr && *base_sgr))) md_puts(MD_RST, out);
+            fputc('\015', out);
+            if (cont_pfx && *cont_pfx) md_puts(cont_pfx, out);
+            if (ansi && base_sgr && *base_sgr) md_puts(base_sgr, out);
+            if (ansi && cur_sgr[0]) md_puts(cur_sgr, out);
+            col = cont_pfx_w;
+            line_has_word = 0;
+        } else if (line_has_word && had_space) {
+            fputc(' ', out);
+            col++;
+        }
+
+        md_emit_span(wstart, wend, out, cur_sgr);
+        col += wlen;
+        line_has_word = 1;
+        p = wend;
+    }
+
+    if (ansi && (cur_sgr[0] || (base_sgr && *base_sgr))) md_puts(MD_RST, out);
+    fputc('\015', out);
+}
+
+// Emit one wrapped slice of an ANSI-rendered table cell up to max_w columns.
+// Advances *pp to remaining text; returns number of visible columns emitted.
+static int md_cell_emit_line(const char **pp, int max_w, FILE *out, char cur_sgr[16],
+                             const char *base_sgr, int ansi)
+{
+    const char *p = *pp;
+    int col = 0;
+    int has_word = 0;
+
+    while (*p == ' ' || *p == '\t') p++;
+    if (!*p) {
+        *pp = p;
+        return 0;
+    }
+    if (ansi && base_sgr && *base_sgr) md_puts(base_sgr, out);
+    if (ansi && cur_sgr[0]) md_puts(cur_sgr, out);
+
+    while (*p) {
+        int had_space = 0;
+        const char *wstart;
+        const char *wend;
+        int wlen = 0;
+
+        while (*p == ' ' || *p == '\t') {
+            had_space = 1;
+            p++;
+        }
+        if (!*p) break;
+
+        wstart = p;
+        wend = md_scan_word(p, &wlen);
+
+        if (has_word && col + (had_space ? 1 : 0) + wlen > max_w) {
+            p = wstart;
+            break;
+        }
+        if (!has_word && wlen > max_w) {
+            // Single word wider than column: hard-split at max_w visible chars.
+            const char *q = wstart;
+            int taken = 0;
+            while (q < wend && taken < max_w) {
+                if (q[0] == '\033' && q[1] == '[') {
+                    q = md_emit_sgr(q, out, cur_sgr);
+                    continue;
+                }
+                fputc(*q++, out);
+                while (q < wend && (((unsigned char)*q & 0xC0U) == 0x80U)) {
+                    fputc(*q++, out);
+                }
+                taken++;
+            }
+            col += taken;
+            p = q;
+            break;
+        }
+        if (has_word && had_space) {
+            fputc(' ', out);
+            col++;
+        }
+        md_emit_span(wstart, wend, out, cur_sgr);
+        col += wlen;
+        has_word = 1;
+        p = wend;
+    }
+
+    if (ansi && (cur_sgr[0] || (base_sgr && *base_sgr))) md_puts(MD_RST, out);
+    while (*p == ' ' || *p == '\t') p++;
+    *pp = p;
+    return col;
 }
 
 // Visible terminal width of an inline Markdown string (UTF-8 aware, ignores syntax markers).
@@ -160,6 +465,42 @@ static int md_display_len(const char *s)
     return cols;
 }
 
+static void md_emit_rule(int content_w, FILE *out, int ansi)
+{
+    int i;
+
+    md_puts(MD_MARGIN_STR, out);
+    if (ansi) md_puts(MD_DIM, out);
+    for (i = 0; i < content_w; i++) fputc('-', out);
+    if (ansi) md_puts(MD_RST, out);
+    fputc('\015', out);
+}
+
+static void md_emit_bar(const char *left, const char *left_sgr,
+                        const char *right, const char *right_sgr,
+                        int content_w, FILE *out, int ansi)
+{
+    int lw = left ? md_display_len(left) : 0;
+    int rw = right ? md_display_len(right) : 0;
+    int gap = content_w - lw - rw;
+    int i;
+
+    if (gap < 2) gap = 2;
+    md_puts(MD_MARGIN_STR, out);
+    if (left && *left) {
+        if (ansi && left_sgr) md_puts(left_sgr, out);
+        md_puts(left, out);
+        if (ansi && left_sgr) md_puts(MD_RST, out);
+    }
+    if (right && *right) {
+        for (i = 0; i < gap; i++) fputc(' ', out);
+        if (ansi && right_sgr) md_puts(right_sgr, out);
+        md_puts(right, out);
+        if (ansi && right_sgr) md_puts(MD_RST, out);
+    }
+    fputc('\015', out);
+}
+
 static int md_is_rule(const char *s)
 {
     int count = 0;
@@ -198,6 +539,14 @@ struct md_table {
     int col_w[MD_TBL_MAX_COLS];
     int nrows;
     int ncols;
+};
+
+struct md_ctx {
+    struct md_table tbl;
+    char para[MD_PARA_MAX];
+    size_t para_len;
+    char rendered[MD_REND_MAX];
+    char cell_buf[MD_TBL_MAX_COLS][MD_CELL_REND];
 };
 
 static void md_table_add_row(struct md_table *tbl, const char *p)
@@ -243,16 +592,45 @@ static void md_table_add_row(struct md_table *tbl, const char *p)
     tbl->nrows++;
 }
 
-static void md_table_flush(struct md_table *tbl, FILE *out, int ansi)
+static void md_table_fit(struct md_table *tbl, int max_cols)
 {
+    int c;
+    int total;
+
+    if (tbl->ncols <= 0) return;
+    for (;;) {
+        int widest = -1;
+        total = (MD_MARGIN_W + 2) + (tbl->ncols - 1) * 3;
+        for (c = 0; c < tbl->ncols; c++) {
+            total += tbl->col_w[c];
+            if (tbl->col_w[c] > 8 && (widest < 0 || tbl->col_w[c] > tbl->col_w[widest])) {
+                widest = c;
+            }
+        }
+        if (total <= max_cols || widest < 0) break;
+        tbl->col_w[widest]--;
+    }
+}
+
+static void md_table_flush(struct md_ctx *ctx, int max_cols, FILE *out, int ansi)
+{
+    struct md_table *tbl = &ctx->tbl;
     int r;
     int c;
     int k;
     int has_header = (tbl->nrows >= 2 && tbl->is_sep[1]);
 
+    if (tbl->nrows == 0) return;
+    md_table_fit(tbl, max_cols);
+
     for (r = 0; r < tbl->nrows; r++) {
+        const char *pos[MD_TBL_MAX_COLS];
+        char cur_sgr[MD_TBL_MAX_COLS][16];
+        int is_hdr = (has_header && r == 0);
+        int any_left;
+
         if (tbl->is_sep[r]) {
-            md_puts("  ", out);
+            md_puts(MD_MARGIN_STR "  ", out);
             if (ansi) md_puts(MD_DIM, out);
             for (c = 0; c < tbl->ncols; c++) {
                 if (c > 0) md_puts("-+-", out);
@@ -262,38 +640,73 @@ static void md_table_flush(struct md_table *tbl, FILE *out, int ansi)
             fputc('\015', out);
             continue;
         }
-        md_puts("  ", out);
+
         for (c = 0; c < tbl->ncols; c++) {
             const char *cell = (c < tbl->row_cols[r]) ? tbl->cells[r][c] : "";
-            int pad = tbl->col_w[c] - md_display_len(cell);
-            if (c > 0) {
-                if (ansi) md_puts(MD_DIM, out);
-                md_puts(" | ", out);
-                if (ansi) md_puts(MD_RST, out);
-            }
-            if (has_header && r == 0 && ansi) {
-                md_puts(MD_BOLD, out);
-                md_render_inline(cell, out, 0);
-                md_puts(MD_RST, out);
-            } else {
-                md_render_inline(cell, out, ansi);
-            }
-            if (c + 1 < tbl->ncols) {
-                for (k = 0; k < pad; k++) fputc(' ', out);
-            }
+            md_render_inline_buf(cell, ctx->cell_buf[c], MD_CELL_REND, is_hdr ? 0 : ansi);
+            pos[c] = ctx->cell_buf[c];
+            cur_sgr[c][0] = 0;
         }
-        fputc('\015', out);
+
+        do {
+            any_left = 0;
+            md_puts(MD_MARGIN_STR "  ", out);
+            for (c = 0; c < tbl->ncols; c++) {
+                int w;
+                int pad;
+
+                if (c > 0) {
+                    if (ansi) md_puts(MD_DIM, out);
+                    md_puts(" | ", out);
+                    if (ansi) md_puts(MD_RST, out);
+                }
+                w = md_cell_emit_line(&pos[c], tbl->col_w[c], out, cur_sgr[c],
+                                      (is_hdr && ansi) ? MD_BOLD : NULL, ansi);
+                pad = tbl->col_w[c] - w;
+                if (c + 1 < tbl->ncols) {
+                    for (k = 0; k < pad; k++) fputc(' ', out);
+                }
+                if (*pos[c] != 0) any_left = 1;
+            }
+            fputc('\015', out);
+        } while (any_left);
     }
+
     tbl->nrows = 0;
     tbl->ncols = 0;
     for (c = 0; c < MD_TBL_MAX_COLS; c++) tbl->col_w[c] = 0;
 }
 
-static void md_render_file(FILE *in, FILE *out, int ansi)
+static void md_para_flush(struct md_ctx *ctx, int max_cols, FILE *out, int ansi)
+{
+    if (ctx->para_len == 0) return;
+    md_render_inline_buf(ctx->para, ctx->rendered, MD_REND_MAX, ansi);
+    md_wrap_emit(ctx->rendered, max_cols, MD_MARGIN_STR, MD_MARGIN_W,
+                 MD_MARGIN_STR, MD_MARGIN_W, NULL, out, ansi);
+    ctx->para_len = 0;
+    ctx->para[0] = 0;
+}
+
+static void md_render_file_ex(FILE *in, FILE *out, int ansi, const struct md_header *hdr)
 {
     char line[512];
     int in_code = 0;
-    struct md_table *tbl = NULL;
+    int term_cols = md_term_cols(out);
+    int content_w = (term_cols > MD_MARGIN_W * 2 + 12) ? (term_cols - MD_MARGIN_W * 2) : (term_cols - 1);
+    int max_cols = MD_MARGIN_W + content_w;
+    int skip_h1 = (hdr && hdr->skip_first_h1) ? 1 : 0;
+    int skip_blank_after_h1 = 0;
+    struct md_ctx *ctx = (struct md_ctx *)malloc(sizeof(*ctx));
+
+    if (!ctx) return;
+    memset(ctx, 0, sizeof(*ctx));
+
+    if (hdr && hdr->left) {
+        fputc('\015', out);
+        md_emit_bar(hdr->left, MD_H1, hdr->right, MD_H2, content_w, out, ansi);
+        md_emit_rule(content_w, out, ansi);
+        fputc('\015', out);
+    }
 
     while (fgets(line, sizeof line, in) != NULL) {
         size_t n = strlen(line);
@@ -307,12 +720,15 @@ static void md_render_file(FILE *in, FILE *out, int ansi)
 
         // Fenced code block: ```
         if (p[0] == '`' && p[1] == '`' && p[2] == '`') {
-            if (tbl && tbl->nrows > 0) md_table_flush(tbl, out, ansi);
+            skip_h1 = 0;
+            skip_blank_after_h1 = 0;
+            md_para_flush(ctx, max_cols, out, ansi);
+            md_table_flush(ctx, max_cols, out, ansi);
             in_code = !in_code;
             continue;
         }
         if (in_code) {
-            md_puts("    ", out);
+            md_puts(MD_MARGIN_STR "  ", out);
             if (ansi) md_puts(MD_BLOCK, out);
             md_puts(line, out);
             if (ansi) md_puts(MD_RST, out);
@@ -322,31 +738,35 @@ static void md_render_file(FILE *in, FILE *out, int ansi)
 
         // Markdown pipe table: | col1 | col2 |
         if (md_is_table_line(p)) {
-            if (!tbl) {
-                tbl = (struct md_table *)malloc(sizeof(*tbl));
-                if (tbl) memset(tbl, 0, sizeof(*tbl));
+            skip_h1 = 0;
+            skip_blank_after_h1 = 0;
+            md_para_flush(ctx, max_cols, out, ansi);
+            if (ctx->tbl.nrows >= MD_TBL_MAX_ROWS) {
+                md_table_flush(ctx, max_cols, out, ansi);
             }
-            if (tbl) {
-                if (tbl->nrows >= MD_TBL_MAX_ROWS) md_table_flush(tbl, out, ansi);
-                md_table_add_row(tbl, p);
-                continue;
-            }
-        } else if (tbl && tbl->nrows > 0) {
-            md_table_flush(tbl, out, ansi);
+            md_table_add_row(&ctx->tbl, p);
+            continue;
+        } else if (ctx->tbl.nrows > 0) {
+            md_table_flush(ctx, max_cols, out, ansi);
         }
 
         // Blank line
         if (*p == 0) {
+            if (skip_blank_after_h1) {
+                skip_blank_after_h1 = 0;
+                continue;
+            }
+            md_para_flush(ctx, max_cols, out, ansi);
             fputc('\015', out);
             continue;
         }
 
         // Horizontal rule
         if (md_is_rule(p)) {
-            if (ansi) md_puts(MD_DIM, out);
-            md_puts("------------------------------------------------------------", out);
-            if (ansi) md_puts(MD_RST, out);
-            fputc('\015', out);
+            skip_h1 = 0;
+            skip_blank_after_h1 = 0;
+            md_para_flush(ctx, max_cols, out, ansi);
+            md_emit_rule(content_w, out, ansi);
             continue;
         }
 
@@ -355,50 +775,117 @@ static void md_render_file(FILE *in, FILE *out, int ansi)
             int level = 0;
             while (p[level] == '#' && level < 6) level++;
             if (p[level] == ' ' || p[level] == '\t') {
+                const char *hsgr = (level == 1) ? MD_H1 : (level == 2 ? MD_H2 : MD_H3);
+                if (skip_h1 && level == 1) {
+                    skip_h1 = 0;
+                    skip_blank_after_h1 = 1;
+                    continue;
+                }
+                skip_h1 = 0;
+                skip_blank_after_h1 = 0;
+                md_para_flush(ctx, max_cols, out, ansi);
                 p += level;
                 while (*p == ' ' || *p == '\t') p++;
-                if (ansi) {
-                    md_puts(level == 1 ? MD_H1 : (level == 2 ? MD_H2 : MD_H3), out);
-                }
-                md_puts(p, out);
-                if (ansi) md_puts(MD_RST, out);
-                fputc('\015', out);
+                md_wrap_emit(p, max_cols, MD_MARGIN_STR, MD_MARGIN_W,
+                             MD_MARGIN_STR, MD_MARGIN_W, hsgr, out, ansi);
                 continue;
             }
         }
 
+        skip_h1 = 0;
+        skip_blank_after_h1 = 0;
+
         // Blockquote: > ...
         if (p[0] == '>' && (p[1] == ' ' || p[1] == 0)) {
+            md_para_flush(ctx, max_cols, out, ansi);
             p += (p[1] == ' ') ? 2 : 1;
-            if (ansi) md_puts(MD_QUOTE, out);
-            md_puts("  | ", out);
-            md_render_inline(p, out, ansi);
-            if (ansi) md_puts(MD_RST, out);
-            fputc('\015', out);
+            md_render_inline_buf(p, ctx->rendered, MD_REND_MAX, ansi);
+            md_wrap_emit(ctx->rendered, max_cols,
+                         ansi ? (MD_MARGIN_STR MD_QUOTE "  | ") : (MD_MARGIN_STR "  | "),
+                         MD_MARGIN_W + 4,
+                         ansi ? (MD_MARGIN_STR MD_QUOTE "  | ") : (MD_MARGIN_STR "  | "),
+                         MD_MARGIN_W + 4,
+                         ansi ? MD_QUOTE : NULL, out, ansi);
             continue;
         }
 
         // Unordered list item: - ... or * ...
         if ((p[0] == '-' || p[0] == '*') && p[1] == ' ') {
             size_t indent = (size_t)(p - line);
+            char fpfx[64];
+            char cpfx[64];
+            size_t fi = 0;
+            size_t ci = 0;
             size_t i;
-            for (i = 0; i < indent; i++) fputc(' ', out);
-            if (ansi) md_puts(MD_BOLD, out);
-            md_puts("  * ", out);
-            if (ansi) md_puts(MD_RST, out);
-            md_render_inline(p + 2, out, ansi);
-            fputc('\015', out);
+
+            md_para_flush(ctx, max_cols, out, ansi);
+            if (indent > 28) indent = 28;
+            md_buf_puts(fpfx, &fi, sizeof fpfx, MD_MARGIN_STR);
+            md_buf_puts(cpfx, &ci, sizeof cpfx, MD_MARGIN_STR);
+            for (i = 0; i < indent; i++) {
+                md_buf_putc(fpfx, &fi, sizeof fpfx, ' ');
+                md_buf_putc(cpfx, &ci, sizeof cpfx, ' ');
+            }
+            if (ansi) md_buf_puts(fpfx, &fi, sizeof fpfx, MD_BOLD);
+            md_buf_puts(fpfx, &fi, sizeof fpfx, "  * ");
+            if (ansi) md_buf_puts(fpfx, &fi, sizeof fpfx, MD_RST);
+            md_buf_puts(cpfx, &ci, sizeof cpfx, "    ");
+
+            md_render_inline_buf(p + 2, ctx->rendered, MD_REND_MAX, ansi);
+            md_wrap_emit(ctx->rendered, max_cols, fpfx, MD_MARGIN_W + (int)indent + 4,
+                         cpfx, MD_MARGIN_W + (int)indent + 4, NULL, out, ansi);
             continue;
         }
 
-        // Normal text line
-        md_render_inline(line, out, ansi);
+        // Explicitly indented plain-text line: flush paragraph and preserve indent
+        if (line[0] == ' ' || line[0] == '\t') {
+            size_t indent = (size_t)(p - line);
+            char pfx[48];
+            size_t pi = 0;
+            size_t i;
+
+            md_para_flush(ctx, max_cols, out, ansi);
+            if (indent > 28) indent = 28;
+            md_buf_puts(pfx, &pi, sizeof pfx, MD_MARGIN_STR);
+            for (i = 0; i < indent; i++) md_buf_putc(pfx, &pi, sizeof pfx, ' ');
+            md_render_inline_buf(p, ctx->rendered, MD_REND_MAX, ansi);
+            md_wrap_emit(ctx->rendered, max_cols, pfx, MD_MARGIN_W + (int)indent,
+                         pfx, MD_MARGIN_W + (int)indent, NULL, out, ansi);
+            continue;
+        }
+
+        // Normal paragraph line: reflow consecutive lines to fill terminal width
+        if (ctx->para_len > 0 && ctx->para_len + 1 + strlen(p) >= MD_PARA_MAX) {
+            md_para_flush(ctx, max_cols, out, ansi);
+        }
+        if (ctx->para_len > 0) {
+            ctx->para[ctx->para_len++] = ' ';
+        }
+        {
+            size_t plen = strlen(p);
+            if (ctx->para_len + plen >= MD_PARA_MAX) {
+                plen = MD_PARA_MAX - 1 - ctx->para_len;
+            }
+            memcpy(ctx->para + ctx->para_len, p, plen);
+            ctx->para_len += plen;
+            ctx->para[ctx->para_len] = 0;
+        }
+    }
+
+    md_para_flush(ctx, max_cols, out, ansi);
+    md_table_flush(ctx, max_cols, out, ansi);
+
+    if (hdr && hdr->left) {
+        fputc('\015', out);
+        md_emit_rule(content_w, out, ansi);
+        md_emit_bar(hdr->footer ? hdr->footer : "Q9-OS", MD_DIM,
+                    hdr->left, MD_DIM, content_w, out, ansi);
         fputc('\015', out);
     }
-    if (tbl) {
-        if (tbl->nrows > 0) md_table_flush(tbl, out, ansi);
-        free(tbl);
-    }
+
+    free(ctx);
 }
+
+#define md_render_file(in, out, ansi) md_render_file_ex((in), (out), (ansi), NULL)
 
 #endif

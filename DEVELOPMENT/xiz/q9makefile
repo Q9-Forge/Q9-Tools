@@ -7,6 +7,9 @@ TOOLCHAIN_FILE = ../../../Q9-QCC/Q9-Make/toolchains/qmake.conf
 PROGRAM = xiz
 APP = xiz
 SOURCE = xiz.c
+MAN_SECTION = 1
+MAN_EN = xiz_EN.md
+MAN_DE = xiz_DE.md
 ASM = xiz_q9.a
 CFLAGS_XIZ = -std=c11 -O2 -Wall -Wextra -Werror
 STACK = 32K
@@ -91,3 +94,6 @@ $(TARGET_OUTPUT_DIR)/$(APP): $(SOURCE) $(ASM)
 	$(QL68) $(LIBS)/q9_start.r xiz.r xiz_q9.r -l=$(LIBS)/qclib.l -a -M=$(STACK) -O=$(TARGET_OUTPUT_DIR)/$(APP)
 clean:
 	del xiz.r xiz_q9.r $(TARGET_OUTPUT_DIR)/$(APP)
+
+man:
+	mkdir -p "$(TARGET_MAN_DIR)/EN" "$(TARGET_MAN_DIR)/DE" && cp "$(MAN_EN)" "$(TARGET_MAN_DIR)/EN/$(MODULE).$(MAN_SECTION)" && cp "$(MAN_DE)" "$(TARGET_MAN_DIR)/DE/$(MODULE).$(MAN_SECTION)"
