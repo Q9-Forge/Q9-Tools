@@ -4,6 +4,9 @@ TOOLCHAIN_FILE = ../../../Q9-QCC/Q9-Make/toolchains/qmake.conf
 APP = Qdevs
 MODULE = devs
 SOURCE = devs.c devs_cpymem.a
+MAN_SECTION = 1
+MAN_EN = devs_EN.md
+MAN_DE = devs_DE.md
 CSOURCE = devs.c
 ASM = devs_cpymem.a
 STACK = 16K
@@ -86,3 +89,6 @@ $(TARGET_OUTPUT_DIR)/$(APP): devs.c
 	mkdir -p "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) --target Q9-x86 $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" devs.c
 clean:
 	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
+
+man:
+	mkdir -p "$(TARGET_MAN_DIR)/EN" "$(TARGET_MAN_DIR)/DE" && cp "$(MAN_EN)" "$(TARGET_MAN_DIR)/EN/$(MODULE).$(MAN_SECTION)" && cp "$(MAN_DE)" "$(TARGET_MAN_DIR)/DE/$(MODULE).$(MAN_SECTION)"

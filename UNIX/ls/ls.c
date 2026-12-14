@@ -4,7 +4,7 @@
 // Description: List directory contents (UNIX ls): columns or one name per line, long format,
 //              hidden files, sorting by name, size or time, recursion and type marks.
 // Owner:       afoe / ada
-// Version:     0.10
+// Version:     0.11
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //
@@ -13,6 +13,7 @@
 // Date    | Ver.| Description                                                              | By
 //---------+-----+--------------------------------------------------------------------------+------
 // 26-12-08| 0.10| Initial version                                                          | ada
+// 26-12-13| 0.11| File-scope variables in struct q9_globals (Q9G) for x86 and ESP32        | afoe
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <dir.h>
@@ -53,13 +54,18 @@ struct options {
     int unsorted;               // -f: directory order, implies -a
 };
 
-static struct options options;
-static time_t now;
-static int printed_something;   // a listing was printed before (for the blank line)
-static int cache_valid;         // cached_name holds the name of cached_group.cached_user
-static unsigned int cached_group;
-static unsigned int cached_user;
-static char cached_name[U_NAME_MAX];
+#include "../../include/q9_globals.h"
+
+struct q9_globals {
+    struct options options;
+    time_t now;
+    int printed_something;   // a listing was printed before (for the blank line)
+    int cache_valid;         // cached_name holds the name of cached_group.cached_user
+    unsigned int cached_group;
+    unsigned int cached_user;
+    char cached_name[U_NAME_MAX];
+};
+Q9_GLOBALS_DEFINE;
 
 //-------------------------------------------------------------------------------------------------
 // Function:    usage
@@ -125,12 +131,12 @@ static int before(const struct entry *a, const struct entry *b)
 {
     int order = 0;
 
-    if (options.by_size && a->info.st_size != b->info.st_size)
+    if (Q9G.options.by_size && a->info.st_size != b->info.st_size)
         order = a->info.st_size > b->info.st_size ? -1 : 1;
-    else if (options.by_time && a->info.st_mtime != b->info.st_mtime)
+    else if (Q9G.options.by_time && a->info.st_mtime != b->info.st_mtime)
         order = a->info.st_mtime > b->info.st_mtime ? -1 : 1;
     if (order == 0) order = strcmp(a->name, b->name);
-    if (options.reverse) order = -order;
+    if (Q9G.options.reverse) order = -order;
     return order < 0;
 }
 
@@ -149,7 +155,7 @@ static void sort_entries(struct entry *items, int *order, int count)
     int value;
 
     for (index = 0; index < count; ++index) order[index] = index;
-    if (options.unsorted) return;
+    if (Q9G.options.unsorted) return;
     for (index = 1; index < count; ++index) {
         value = order[index];
         for (slot = index; slot > 0 && before(&items[value], &items[order[slot - 1]]); --slot)
@@ -166,8 +172,8 @@ static void sort_entries(struct entry *items, int *order, int count)
 //-------------------------------------------------------------------------------------------------
 static int mark(const struct entry *item)
 {
-    if ((options.classify || options.slash) && is_directory(item)) return '/';
-    if (options.classify && item->valid && (item->info.st_mode & (S_IEXEC | S_IOEXEC)) != 0)
+    if ((Q9G.options.classify || Q9G.options.slash) && is_directory(item)) return '/';
+    if (Q9G.options.classify && item->valid && (item->info.st_mode & (S_IEXEC | S_IOEXEC)) != 0)
         return '*';
     return 0;
 }
@@ -182,7 +188,7 @@ static int mark(const struct entry *item)
 static void print_time(time_t when)
 {
     struct tm *parts = localtime(&when);
-    int32_t distance = (int32_t)(now - when);
+    int32_t distance = (int32_t)(Q9G.now - when);
 
     if (parts == NULL) {
         fputs("?            ", stdout);
@@ -206,9 +212,9 @@ static void print_long(const struct entry *item, int size_width)
     char size[16];
     int marker;
 
-    if (options.inode) printf("%7u ", (unsigned int)item->info.st_ino);
-    if (options.sizes) {
-        if (options.human) {
+    if (Q9G.options.inode) printf("%7u ", (unsigned int)item->info.st_ino);
+    if (Q9G.options.sizes) {
+        if (Q9G.options.human) {
             u_human(kib(item) * U_KILO, size);
             printf("%5s ", size);
         } else {
@@ -221,20 +227,20 @@ static void print_long(const struct entry *item, int size_width)
         return;
     }
     u_mode_string(item->info.st_mode, mode);
-    if (options.numeric) {
-        sprintf(cached_name, "%u.%u", (unsigned int)item->info.st_gid,
+    if (Q9G.options.numeric) {
+        sprintf(Q9G.cached_name, "%u.%u", (unsigned int)item->info.st_gid,
                 (unsigned int)item->info.st_uid);
-        cache_valid = 0;
-    } else if (!cache_valid || item->info.st_gid != cached_group ||
-               item->info.st_uid != cached_user) {
-        cache_valid = 1;
-        cached_group = item->info.st_gid;
-        cached_user = item->info.st_uid;
-        u_user_name(cached_group, cached_user, cached_name);
+        Q9G.cache_valid = 0;
+    } else if (!Q9G.cache_valid || item->info.st_gid != Q9G.cached_group ||
+               item->info.st_uid != Q9G.cached_user) {
+        Q9G.cache_valid = 1;
+        Q9G.cached_group = item->info.st_gid;
+        Q9G.cached_user = item->info.st_uid;
+        u_user_name(Q9G.cached_group, Q9G.cached_user, Q9G.cached_name);
     }
-    if (options.human) u_human((uint32_t)item->info.st_size, size);
+    if (Q9G.options.human) u_human((uint32_t)item->info.st_size, size);
     else sprintf(size, "%u", (unsigned int)item->info.st_size);
-    printf("%s %2u %-8s %-5u %*s ", mode, (unsigned int)item->info.st_nlink, cached_name,
+    printf("%s %2u %-8s %-5u %*s ", mode, (unsigned int)item->info.st_nlink, Q9G.cached_name,
            (unsigned int)item->info.st_gid, size_width, size);
     print_time(item->info.st_mtime);
     printf(" %s", item->name);
@@ -280,27 +286,27 @@ static void print_entries(struct entry *items, int count, int with_total)
         total += kib(shown);
         length = (int)strlen(shown->name) + (mark(shown) ? 1 : 0);
         if (length > width) width = length;
-        if (options.human) u_human((uint32_t)shown->info.st_size, text);
+        if (Q9G.options.human) u_human((uint32_t)shown->info.st_size, text);
         else sprintf(text, "%u", (unsigned int)shown->info.st_size);
         length = (int)strlen(text);
         if (length > size_width) size_width = length;
     }
-    if (with_total && (options.long_format || options.sizes)) {
-        if (options.human) {
+    if (with_total && (Q9G.options.long_format || Q9G.options.sizes)) {
+        if (Q9G.options.human) {
             u_human(total * U_KILO, text);
             printf("total %s" U_NL, text);
         } else {
             printf("total %u" U_NL, (unsigned int)total);
         }
     }
-    if (options.long_format) {
+    if (Q9G.options.long_format) {
         for (index = 0; index < count; ++index) print_long(&items[order[index]], size_width);
         free((char *)order);
         return;
     }
-    if (options.inode) width += 8;
-    if (options.sizes) width += options.human ? 6 : 5;
-    columns = options.one_per_line ? 1 : SCREEN_WIDTH / (width + 2);
+    if (Q9G.options.inode) width += 8;
+    if (Q9G.options.sizes) width += Q9G.options.human ? 6 : 5;
+    columns = Q9G.options.one_per_line ? 1 : SCREEN_WIDTH / (width + 2);
     if (columns < 1) columns = 1;
     rows = (count + columns - 1) / columns;
     for (row = 0; row < rows; ++row) {
@@ -309,9 +315,9 @@ static void print_entries(struct entry *items, int count, int with_total)
             if (item >= count) break;
             shown = &items[order[item]];
             length = 0;
-            if (options.inode) length += printf("%7u ", (unsigned int)shown->info.st_ino);
-            if (options.sizes) {
-                if (options.human) {
+            if (Q9G.options.inode) length += printf("%7u ", (unsigned int)shown->info.st_ino);
+            if (Q9G.options.sizes) {
+                if (Q9G.options.human) {
                     u_human(kib(shown) * U_KILO, text);
                     length += printf("%5s ", text);
                 } else {
@@ -397,7 +403,7 @@ static int add_entry(struct entry **items, int *count, int *capacity, const char
     item->path[sizeof item->path - 1] = 0;
     item->valid = stat(path, &item->info) == 0;
     if (!item->valid) memset(&item->info, 0, sizeof item->info);
-    if (item->info.st_ino == 0 && address == 0 && options.inode) address = directory_address(path);
+    if (item->info.st_ino == 0 && address == 0 && Q9G.options.inode) address = directory_address(path);
     if (item->info.st_ino == 0) item->info.st_ino = address;
     *count = *count + 1;
     return 1;
@@ -430,8 +436,8 @@ static int list_directory(const char *path, int with_header, int depth)
     while ((found = readdir(directory)) != NULL) {
         if (found->d_name[0] == 0) continue;
         if (found->d_name[0] == '.') {
-            if (!options.all && !options.almost_all) continue;
-            if (!options.all && (strcmp(found->d_name, ".") == 0 || strcmp(found->d_name, "..") == 0))
+            if (!Q9G.options.all && !Q9G.options.almost_all) continue;
+            if (!Q9G.options.all && (strcmp(found->d_name, ".") == 0 || strcmp(found->d_name, "..") == 0))
                 continue;
         }
         if (!u_join(child, path, found->d_name)) continue;
@@ -443,12 +449,12 @@ static int list_directory(const char *path, int with_header, int depth)
     }
     closedir(directory);
     if (with_header) {
-        if (printed_something) fputs(U_NL, stdout);
+        if (Q9G.printed_something) fputs(U_NL, stdout);
         printf("%s:" U_NL, path);
     }
     print_entries(items, count, 1);
-    printed_something = 1;
-    if (options.recursive && depth < MAX_DEPTH) {
+    Q9G.printed_something = 1;
+    if (Q9G.options.recursive && depth < MAX_DEPTH) {
         int *order = (int *)malloc((size_t)(count > 0 ? count : 1) * sizeof(int));
         if (order != NULL) {
             sort_entries(items, order, count);
@@ -489,31 +495,32 @@ int main(int argc, char **argv)
     const char *text;
     struct stat info;
 
-    memset(&options, 0, sizeof options);
-    now = time((time_t *)0);
+    memset(&Q9G, 0, sizeof Q9G);                // the tool storage is not cleared (x86, ESP32)
+    memset(&Q9G.options, 0, sizeof Q9G.options);
+    Q9G.now = time((time_t *)0);
     for (arg = 1; arg < argc; ++arg) {
         text = argv[arg];
         if (text[0] != '-' || text[1] == 0) continue;
         while (*++text) {
             switch (*text) {
             case '?': usage(); return 0;
-            case '1': options.one_per_line = 1; options.long_format = 0; break;
-            case 'a': options.all = 1; break;
-            case 'A': options.almost_all = 1; break;
-            case 'C': options.one_per_line = 0; options.long_format = 0; break;
-            case 'd': options.directory = 1; break;
-            case 'f': options.unsorted = 1; options.all = 1; break;
-            case 'F': options.classify = 1; break;
-            case 'h': options.human = 1; break;
-            case 'i': options.inode = 1; break;
-            case 'l': options.long_format = 1; break;
-            case 'n': options.numeric = 1; options.long_format = 1; break;
-            case 'p': options.slash = 1; break;
-            case 'r': options.reverse = 1; break;
-            case 'R': options.recursive = 1; break;
-            case 's': options.sizes = 1; break;
-            case 'S': options.by_size = 1; break;
-            case 't': options.by_time = 1; break;
+            case '1': Q9G.options.one_per_line = 1; Q9G.options.long_format = 0; break;
+            case 'a': Q9G.options.all = 1; break;
+            case 'A': Q9G.options.almost_all = 1; break;
+            case 'C': Q9G.options.one_per_line = 0; Q9G.options.long_format = 0; break;
+            case 'd': Q9G.options.directory = 1; break;
+            case 'f': Q9G.options.unsorted = 1; Q9G.options.all = 1; break;
+            case 'F': Q9G.options.classify = 1; break;
+            case 'h': Q9G.options.human = 1; break;
+            case 'i': Q9G.options.inode = 1; break;
+            case 'l': Q9G.options.long_format = 1; break;
+            case 'n': Q9G.options.numeric = 1; Q9G.options.long_format = 1; break;
+            case 'p': Q9G.options.slash = 1; break;
+            case 'r': Q9G.options.reverse = 1; break;
+            case 'R': Q9G.options.recursive = 1; break;
+            case 's': Q9G.options.sizes = 1; break;
+            case 'S': Q9G.options.by_size = 1; break;
+            case 't': Q9G.options.by_time = 1; break;
             default: return u_bad_option("ls", *text);
             }
         }
@@ -527,25 +534,25 @@ int main(int argc, char **argv)
             status = 2;
             continue;
         }
-        if ((info.st_mode & S_IFDIR) && !options.directory)
+        if ((info.st_mode & S_IFDIR) && !Q9G.options.directory)
             add_entry(&dirs, &dir_count, &dir_capacity, text, text, 0);
         else
             add_entry(&files, &file_count, &file_capacity, text, text, 0);
     }
     if (names == 0) {
-        if (options.directory) add_entry(&files, &file_count, &file_capacity, ".", ".", 0);
+        if (Q9G.options.directory) add_entry(&files, &file_count, &file_capacity, ".", ".", 0);
         else add_entry(&dirs, &dir_count, &dir_capacity, ".", ".", 0);
     }
     if (file_count > 0) {
         print_entries(files, file_count, 0);
-        printed_something = 1;
+        Q9G.printed_something = 1;
     }
     if (dir_count > 0) {
         order = (int *)malloc((size_t)dir_count * sizeof(int));
         if (order == NULL) return 2;
         sort_entries(dirs, order, dir_count);
         for (index = 0; index < dir_count; ++index)
-            if (list_directory(dirs[order[index]].path, names > 1 || file_count > 0 || options.recursive, 0))
+            if (list_directory(dirs[order[index]].path, names > 1 || file_count > 0 || Q9G.options.recursive, 0))
                 status = status ? status : 1;
         free((char *)order);
     }

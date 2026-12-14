@@ -4,7 +4,7 @@
 // Description: Remove files or directories (UNIX rm): force, interactive, recursive, empty
 //              directories and verbose mode.
 // Owner:       afoe / ada
-// Version:     0.10
+// Version:     0.11
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //
@@ -13,6 +13,7 @@
 // Date    | Ver.| Description                                                              | By
 //---------+-----+--------------------------------------------------------------------------+------
 // 26-12-08| 0.10| Initial version                                                          | ada
+// 26-12-13| 0.11| Q9G globals for x86/ESP32; delete directories without SS_Attr (Q9 RBF)  | afoe
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <dir.h>
@@ -22,6 +23,7 @@
 #define MAX_DEPTH       32                      // directory levels removed at most
 #define FILE_ATTRIBUTES (S_IREAD | S_IWRITE)    // plain file, owner read and write
 #define ERR_PNNF        216                     // QErr$PNNF: path name not found
+#define E_UNKNOWN_SERVICE 208                   // QErr$UnkSvc: the manager has no SS_Attr
 
 // Set the attribute bits of an open path (SS_Attr); provided by the C library.
 extern error_code _os_ss_attr(path_id path, u_int32 attributes);
@@ -36,7 +38,12 @@ struct options {
     int verbose;                // -v: explain what is being done
 };
 
-static struct options options;
+#include "../../include/q9_globals.h"
+
+struct q9_globals {
+    struct options options;
+};
+Q9_GLOBALS_DEFINE;
 
 //-------------------------------------------------------------------------------------------------
 // Function:    usage
@@ -66,7 +73,7 @@ static int confirm(const char *what, const char *path)
 {
     char answer[32];
 
-    if (!options.interactive) return 1;
+    if (!Q9G.options.interactive) return 1;
     fprintf(stderr, "rm: %s '%s'? ", what, path);
     fflush(stderr);
     if (fgets(answer, sizeof answer, stdin) == NULL) return 0;
@@ -90,6 +97,7 @@ static error_code remove_directory(const char *path, unsigned int mode)
     if (error != 0) return error;
     error = _os_ss_attr(dir, FILE_ATTRIBUTES);
     _os_close(dir);
+    if (error == E_UNKNOWN_SERVICE) error = 0;  // managers without SS_Attr delete empty directories
     if (error != 0) return error;
     error = _os_delete(path, FAM_WRITE);
     if (error != 0 && _os_open(path, FAM_READ, &dir) == 0) {
@@ -146,7 +154,7 @@ static int remove_path(const char *path, int depth)
     int status = 0;
 
     if (stat(path, &info) != 0) {
-        if (options.force) return 0;
+        if (Q9G.options.force) return 0;
         u_fail("rm", "cannot remove", path, ERR_PNNF);
         return 1;
     }
@@ -157,11 +165,11 @@ static int remove_path(const char *path, int depth)
             u_fail("rm", "cannot remove", path, (int)error);
             return 1;
         }
-        if (options.verbose) printf("removed '%s'" U_NL, path);
+        if (Q9G.options.verbose) printf("removed '%s'" U_NL, path);
         return 0;
     }
-    if (!options.recursive) {
-        if (!options.empty_dirs) {
+    if (!Q9G.options.recursive) {
+        if (!Q9G.options.empty_dirs) {
             fprintf(stderr, "rm: cannot remove '%s': is a directory" U_NL, path);
             return 1;
         }
@@ -218,7 +226,7 @@ static int remove_path(const char *path, int depth)
         u_fail("rm", "cannot remove directory", path, (int)error);
         return 1;
     }
-    if (options.verbose) printf("removed directory '%s'" U_NL, path);
+    if (Q9G.options.verbose) printf("removed directory '%s'" U_NL, path);
     return 0;
 }
 
@@ -237,7 +245,8 @@ int main(int argc, char **argv)
     int options_done = 0;
     int arg;
 
-    memset(&options, 0, sizeof options);
+    memset(&Q9G, 0, sizeof Q9G);                // the tool storage is not cleared (x86, ESP32)
+    memset(&Q9G.options, 0, sizeof Q9G.options);
     for (arg = 1; arg < argc; ++arg) {
         text = argv[arg];
         if (options_done || text[0] != '-' || text[1] == 0) continue;
@@ -245,12 +254,12 @@ int main(int argc, char **argv)
         while (*++text) {
             switch (*text) {
             case '?': usage(); return 0;
-            case 'd': options.empty_dirs = 1; break;
-            case 'f': options.force = 1; options.interactive = 0; break;
-            case 'i': options.interactive = 1; options.force = 0; break;
+            case 'd': Q9G.options.empty_dirs = 1; break;
+            case 'f': Q9G.options.force = 1; Q9G.options.interactive = 0; break;
+            case 'i': Q9G.options.interactive = 1; Q9G.options.force = 0; break;
             case 'r':
-            case 'R': options.recursive = 1; break;
-            case 'v': options.verbose = 1; break;
+            case 'R': Q9G.options.recursive = 1; break;
+            case 'v': Q9G.options.verbose = 1; break;
             default: return u_bad_option("rm", *text);
             }
         }
@@ -270,7 +279,7 @@ int main(int argc, char **argv)
         status |= remove_path(text, 0);
     }
     if (names == 0) {
-        if (options.force) return 0;
+        if (Q9G.options.force) return 0;
         fputs("rm: missing operand" U_NL "Try 'rm -?' for more information." U_NL, stderr);
         return 2;
     }

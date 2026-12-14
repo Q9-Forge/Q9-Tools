@@ -3,19 +3,21 @@
 #include <stddef.h>
 #include <stdint.h>
 extern int main(int,char **);
+extern void q9_runtime_set_params(const char *parameters, uint32_t param_size);
 static int q9_tools_main(const char *parameters,uint32_t param_size)
 {
-    char text[Q9_TOOLS_MAX_PARAMS+1]; char *argv[34];
+    char text[Q9_TOOLS_MAX_PARAMS+1]; char *argv[129];
     if (param_size > Q9_TOOLS_MAX_PARAMS) return 2;
+    q9_runtime_set_params(parameters, param_size);
     unsigned int n = 0;
-    while (n < param_size && n < sizeof(text) - 1 && parameters[n]) { text[n] = parameters[n]; n++; }
+    while (n < param_size && n < sizeof(text) - 1 && parameters[n] && parameters[n] != '\r') { text[n] = parameters[n]; n++; }
     text[n] = 0;
     int argc = 1; argv[0] = Q9_TOOLS_NAME;
     char *in = text, *out = text;
     while (*in) {
         while (*in == ' ' || *in == '\t') in++;
         if (!*in) break;
-        if (argc == 33) { fputs("Too many arguments\015", stderr); return 2; }
+        if (argc == 128) { fputs("Too many arguments\015", stderr); return 2; }
         argv[argc++] = out;
         int quote = 0;
         while (*in && (quote || (*in != ' ' && *in != '\t'))) {

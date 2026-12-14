@@ -4,7 +4,7 @@
 // Description: Estimate file space usage (UNIX du): sizes of directory trees in KiB, bytes or
 //              human-readable form, with all files, summary, depth limit and grand total.
 // Owner:       afoe / ada
-// Version:     0.10
+// Version:     0.11
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //
@@ -13,6 +13,7 @@
 // Date    | Ver.| Description                                                              | By
 //---------+-----+--------------------------------------------------------------------------+------
 // 26-12-08| 0.10| Initial version                                                          | ada
+// 26-12-13| 0.11| File-scope variables in struct q9_globals (Q9G) for x86 and ESP32        | afoe
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <dir.h>
@@ -33,7 +34,12 @@ struct options {
     int max_depth;              // -d N
 };
 
-static struct options options;
+#include "../../include/q9_globals.h"
+
+struct q9_globals {
+    struct options options;
+};
+Q9_GLOBALS_DEFINE;
 
 //-------------------------------------------------------------------------------------------------
 // Function:    usage
@@ -66,7 +72,7 @@ static void usage(void)
 static uint32_t usage_of(const struct stat *info)
 {
     uint32_t length = (uint32_t)info->st_size;
-    if (options.bytes) return length;
+    if (Q9G.options.bytes) return length;
     return (length + SECTOR_BYTES - 1) / SECTOR_BYTES * SECTOR_BYTES;
 }
 
@@ -81,8 +87,8 @@ static void print_size(uint32_t bytes, const char *path)
 {
     char text[16];
 
-    if (options.human) u_human(bytes, text);
-    else if (options.bytes) sprintf(text, "%u", (unsigned int)bytes);
+    if (Q9G.options.human) u_human(bytes, text);
+    else if (Q9G.options.bytes) sprintf(text, "%u", (unsigned int)bytes);
     else sprintf(text, "%u", (unsigned int)((bytes + U_KILO - 1) / U_KILO));
     printf("%s\t%s" U_NL, text, path);
 }
@@ -111,7 +117,7 @@ static uint32_t walk(const char *path, int depth, int *status)
     }
     total = usage_of(&info);
     if (!(info.st_mode & S_IFDIR)) {
-        if ((options.all && !options.summarize && depth <= options.max_depth) || depth == 0)
+        if ((Q9G.options.all && !Q9G.options.summarize && depth <= Q9G.options.max_depth) || depth == 0)
             print_size(total, path);
         return total;
     }
@@ -131,7 +137,7 @@ static uint32_t walk(const char *path, int depth, int *status)
             closedir(directory);
         }
     }
-    if (depth <= options.max_depth) print_size(total, path);
+    if (depth <= Q9G.options.max_depth) print_size(total, path);
     return total;
 }
 
@@ -150,23 +156,24 @@ int main(int argc, char **argv)
     int names = 0;
     int arg;
 
-    memset(&options, 0, sizeof options);
-    options.max_depth = NO_LIMIT;
+    memset(&Q9G, 0, sizeof Q9G);                // the tool storage is not cleared (x86, ESP32)
+    memset(&Q9G.options, 0, sizeof Q9G.options);
+    Q9G.options.max_depth = NO_LIMIT;
     for (arg = 1; arg < argc; ++arg) {
         text = argv[arg];
         if (text[0] != '-' || text[1] == 0) continue;
         while (*++text) {
             switch (*text) {
             case '?': usage(); return 0;
-            case 'a': options.all = 1; break;
-            case 'b': options.bytes = 1; break;
-            case 'c': options.total = 1; break;
-            case 'h': options.human = 1; break;
-            case 'k': options.bytes = 0; options.human = 0; break;
-            case 's': options.summarize = 1; break;
+            case 'a': Q9G.options.all = 1; break;
+            case 'b': Q9G.options.bytes = 1; break;
+            case 'c': Q9G.options.total = 1; break;
+            case 'h': Q9G.options.human = 1; break;
+            case 'k': Q9G.options.bytes = 0; Q9G.options.human = 0; break;
+            case 's': Q9G.options.summarize = 1; break;
             case 'd':
-                if (text[1] != 0) options.max_depth = atoi(text + 1);
-                else if (arg + 1 < argc) options.max_depth = atoi(argv[++arg]);
+                if (text[1] != 0) Q9G.options.max_depth = atoi(text + 1);
+                else if (arg + 1 < argc) Q9G.options.max_depth = atoi(argv[++arg]);
                 else {
                     fputs("du: option -d needs a number" U_NL, stderr);
                     return 2;
@@ -178,7 +185,7 @@ int main(int argc, char **argv)
             if (*text == ' ') break;
         }
     }
-    if (options.summarize) options.max_depth = 0;
+    if (Q9G.options.summarize) Q9G.options.max_depth = 0;
     for (arg = 1; arg < argc; ++arg) {
         text = argv[arg];
         if (strcmp(text, "-d") == 0) { ++arg; continue; }
@@ -187,6 +194,6 @@ int main(int argc, char **argv)
         grand += walk(text, 0, &status);
     }
     if (names == 0) grand += walk(".", 0, &status);
-    if (options.total) print_size(grand, "total");
+    if (Q9G.options.total) print_size(grand, "total");
     return status;
 }

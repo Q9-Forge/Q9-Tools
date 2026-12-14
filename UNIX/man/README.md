@@ -10,23 +10,26 @@ Display manual pages.
 ## Usage
 
 ```
-Usage:    man [-M path] [-w] [section] name ...
-          man -k keyword ...    (apropos)
-          man -f name ...       (whatis)
-Purpose:  display manual pages
-     -f       show the one-line description of each name
-     -k       search the one-line descriptions for the keywords
-     -M path  manual directories, separated by ':' (default: MANPATH
-              or /dd/SYS/MAN)
-     -w       print the location of the page instead of displaying it
-A page is a text file name.section, name or name.txt. Without a page the
-usage text of the command (name -?) is shown.
+man [-r] [-L lang] [-M path] [-w] [section] name ...
+man -k keyword ...    (apropos)
+man -f name ...       (whatis)
 ```
 
-## Notes
+| Option | Meaning |
+|---|---|
+| `-f` | show the one-line description of each name (whatis) |
+| `-k` | search the one-line descriptions for keywords (apropos) |
+| `-L lang` | override language directory (e.g. `DE`, `EN`) |
+| `-M path` | manual directories, separated by `:` (default: `MANPATH` or `/dd/SYS/MAN`) |
+| `-r` | raw text without ANSI Markdown rendering |
+| `-w` | print the location of the page instead of displaying it |
+| `-?` | display usage and options |
 
-A page is a text file `name.section`, `name` or `name.txt`. The pages of the UNIX tools are in
-`UNIX/manpages/` and belong in `/dd/SYS/MAN`.
+## Language and Sections
+
+Pages are searched per directory in `<dir>/<LANGUAGE>/`, then `<dir>/<LANGDEFAULT>/`
+(default `EN`), and finally `<dir>/`. Each page is named `name.section` (`.1`–`.9`),
+`name`, or `name.txt`. Combine with `more` to page: `man dir ! more`.
 
 ## Build
 

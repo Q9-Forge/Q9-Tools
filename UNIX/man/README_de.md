@@ -10,23 +10,26 @@ Zeigt Handbuchseiten an; ohne Seite den Hilfetext des Befehls (`name -?`).
 ## Aufruf
 
 ```
-man [-M path] [-w] [section] name ...
-man -k keyword ...    (apropos)
-man -f name ...       (whatis)
+man [-r] [-L Sprache] [-M Pfad] [-w] [Abschnitt] Name ...
+man -k Stichwort ...    (apropos)
+man -f Name ...         (whatis)
 ```
 
 | Option | Bedeutung |
 |---|---|
 | `-f` | einzeilige Beschreibung jedes Namens (whatis) |
 | `-k` | einzeilige Beschreibungen nach Stichwörtern durchsuchen (apropos) |
-| `-M Pfad` | Handbuchverzeichnisse, durch `:` getrennt (Standard: MANPATH oder /dd/SYS/MAN) |
+| `-L Sprache` | Sprachverzeichnis direkt wählen (z. B. `DE`, `EN`) |
+| `-M Pfad` | Handbuchverzeichnisse, durch `:` getrennt (Standard: `MANPATH` oder `/dd/SYS/MAN`) |
+| `-r` | Rohtext ohne ANSI-Markdown-Formatierung |
 | `-w` | Ort der Seite ausgeben statt sie anzuzeigen |
 | `-?` | Kurzbeschreibung und Optionen anzeigen |
 
-## Hinweise
+## Sprache und Abschnitte
 
-Eine Seite ist eine Textdatei `name.Abschnitt`, `name` oder `name.txt`. Die Seiten der UNIX-
-Werkzeuge liegen in `UNIX/manpages/` und gehören nach `/dd/SYS/MAN`.
+Seiten werden pro Verzeichnis in `<dir>/<LANGUAGE>/`, danach in `<dir>/<LANGDEFAULT>/`
+(Standard `EN`) und zuletzt direkt in `<dir>/` gesucht. Eine Seite heißt `Name.Abschnitt`
+(`.1`–`.9`), `Name` oder `Name.txt`. Zum Blättern mit `more` kombinieren: `man dir ! more`.
 
 ## Build
 

@@ -8,7 +8,7 @@
 //              common/unix_svc.a in the link).
 //              All functions are static: every tool includes this file once.
 // Owner:       afoe / ada
-// Version:     0.10
+// Version:     0.11
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //
@@ -17,6 +17,7 @@
 // Date    | Ver.| Description                                                              | By
 //---------+-----+--------------------------------------------------------------------------+------
 // 26-12-08| 0.10| Initial version                                                          | ada
+// 26-12-13| 0.11| Month and day names without pointers (runtime ports have no relocations) | cla
 //---------+-----+--------------------------------------------------------------------------+------
 
 #ifndef Q9_UNIX_H
@@ -35,10 +36,10 @@
 #define U_PASSWORD_FILE "/dd/SYS/password"
 #define U_KILO          1024U           // bytes of a kilobyte
 
-static const char *const u_month_names[12] = {
+static const char u_month_names[12][4] = {     /* no pointers: modules without relocations */
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
 };
-static const char *const u_day_names[7] = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" };
+static const char u_day_names[7][4] = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" };
 
 #include "../../include/q9_bytes.h"
 #define u_word(p) ((uint32_t)q9_mget16((p), 0))

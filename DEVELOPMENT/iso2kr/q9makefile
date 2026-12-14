@@ -3,6 +3,9 @@
 TOOLCHAIN_FILE = ../../../Q9-QCC/Q9-Make/toolchains/qmake.conf
 PROGRAM = iso2kr
 SOURCE = iso2kr.c
+MAN_SECTION = 1
+MAN_EN = iso2kr_EN.md
+MAN_DE = iso2kr_DE.md
 
 check-sdk:
 	test -n "$(Q9SDK)" || { echo "Set Q9SDK to the SDK root first" >&2; exit 2; }
@@ -61,3 +64,6 @@ $(HOST_OUTPUT_DIR)/$(PROGRAM).exe: $(SOURCE) q9makefile
 	$(HOST_CC) $(HOST_CFLAGS) -O2 -Wall -Wextra -o "$(HOST_OUTPUT_DIR)/$(PROGRAM).exe" "$(SOURCE)"
 clean:
 	if exist "$(HOST_OUTPUT_DIR)\$(PROGRAM).exe" del "$(HOST_OUTPUT_DIR)\$(PROGRAM).exe"
+
+man:
+	mkdir -p "$(TARGET_MAN_DIR)/EN" "$(TARGET_MAN_DIR)/DE" && cp "$(MAN_EN)" "$(TARGET_MAN_DIR)/EN/$(MODULE).$(MAN_SECTION)" && cp "$(MAN_DE)" "$(TARGET_MAN_DIR)/DE/$(MODULE).$(MAN_SECTION)"

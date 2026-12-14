@@ -4,6 +4,9 @@ TOOLCHAIN_FILE = ../../../Q9-QCC/Q9-Make/toolchains/qmake.conf
 APP = Qsave
 MODULE = save
 SOURCE = save.c
+MAN_SECTION = 1
+MAN_EN = save_EN.md
+MAN_DE = save_DE.md
 
 [target: QCC Q9 68K]
 all: $(TARGET_OUTPUT_DIR)/$(APP)
@@ -46,3 +49,6 @@ $(TARGET_OUTPUT_DIR)/$(APP): save.c
 	mkdir -p "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) --target Q9-x86 $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" save.c
 clean:
 	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
+
+man:
+	mkdir -p "$(TARGET_MAN_DIR)/EN" "$(TARGET_MAN_DIR)/DE" && cp "$(MAN_EN)" "$(TARGET_MAN_DIR)/EN/$(MODULE).$(MAN_SECTION)" && cp "$(MAN_DE)" "$(TARGET_MAN_DIR)/DE/$(MODULE).$(MAN_SECTION)"

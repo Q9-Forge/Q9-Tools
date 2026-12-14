@@ -3,7 +3,7 @@
 
 int32_t q9_main_native(const char *args, uint32_t size)
 {
-    if (size && (!args || *args)) return Q9_ERR_PARAM;
+    if (size && (!args || (*args && *args != '\r'))) return Q9_ERR_PARAM;
     int32_t rc = q9_power(Q9_POWER_OPERATION);
     return rc < 0 ? -rc : rc;
 }

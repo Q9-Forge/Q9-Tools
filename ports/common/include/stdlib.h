@@ -6,6 +6,7 @@ long strtol(const char *, char **, int);
 int atoi(const char *);
 long atol(const char *);
 void *malloc(size_t);
+char *getenv(const char *);
 void free(void *);
 void *calloc(size_t,size_t);
 void *realloc(void *,size_t);
