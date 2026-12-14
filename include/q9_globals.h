@@ -26,7 +26,8 @@
 #define Q9_TOOL_STORAGE_SIZE 256
 #endif
 
-#if defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+#include "q9_tool_abi.h"
+#if Q9_TOOL_PARAMBLOCK
 extern void *q9e_tool_storage(void);
 #define Q9G (*(struct q9_globals *)q9e_tool_storage())
 #define Q9_GLOBALS_DEFINE \
