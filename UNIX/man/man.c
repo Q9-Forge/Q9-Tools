@@ -27,6 +27,7 @@
 #endif
 #include "../common/unix.h"
 #include "../common/mdrender.h"
+#include "../common/pager.h"
 
 #define MAX_DIRS        32      // manual directories (including language subdirs)
 #define NAME_SCAN_LINES 12      // lines read to find the NAME line of a page
@@ -245,6 +246,13 @@ static void build_man_header(const char *path, char left_buf[64], struct md_head
     hdr->skip_first_h1 = 1;
 }
 
+static int pager_disabled(void)
+{
+    const char *p = getenv("PAGER");
+    if (!p || !*p) return 0;
+    return (strcmp(p, "cat") == 0 || strcmp(p, "none") == 0 || strcmp(p, "0") == 0);
+}
+
 static int show_file(const char *path, int raw)
 {
     int value;
@@ -260,6 +268,37 @@ static int show_file(const char *path, int raw)
         struct md_header hdr;
         build_man_header(path, left_buf, &hdr);
 #if Q9_TOOL_RUNTIME
+        if (isatty(1) && !pager_disabled()) {
+            struct pager_tty tty;
+            int rows = 0;
+            int cols = 0;
+            char *buf = NULL;
+            size_t len = 0;
+
+            pager_tty_open(&tty);
+            if (!pager_detect_size(&tty, &rows, &cols)) {
+                const char *er = getenv("TERMROWS");
+                const char *ec = getenv("TERMCOLS");
+                if (!er || !*er) er = getenv("LINES");
+                if (!ec || !*ec) ec = getenv("COLUMNS");
+                rows = er ? pager_parse_pos(er) : 0;
+                cols = ec ? pager_parse_pos(ec) : 0;
+            }
+            if (rows < 4) rows = PAGER_DEFAULT_LINES + 1;
+            if (cols < 20 || cols > 400) cols = 80;
+
+            if (md_render_file_buf(file, 1, &hdr, cols, &buf, &len)) {
+                struct pager_buf lb;
+                pager_buf_index_mem(&lb, buf, len);
+                pager_run(&lb, &tty, rows - 1, 1);
+                pager_buf_free(&lb);
+                free(buf);
+                pager_tty_close(&tty);
+                fclose(file);
+                return 0;
+            }
+            pager_tty_close(&tty);
+        }
         if (isatty(1)) fputs("\033[H\033[2J", stdout);
 #endif
         md_render_file_ex(file, stdout, 1, &hdr);

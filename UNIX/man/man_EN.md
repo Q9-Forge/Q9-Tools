@@ -27,8 +27,9 @@ man -f name ...
 Searches each manual directory in `<dir>/<LANGUAGE>/`, then
 `<dir>/<LANGDEFAULT>/` (default `EN`), and finally `<dir>/` for `name.section`
 (`.1`–`.9`), `name`, or `name.txt`. Pages are rendered with ANSI Markdown
-formatting unless `-r` is specified. If no manual page is found, `man` falls
-back to running `<name> -?`.
+formatting and automatically paged interactively on a terminal (like `more`;
+disable with `PAGER=cat` or `-r`) unless output is piped. If no manual page is
+found, `man` falls back to running `<name> -?`.
 
 ## Examples
 

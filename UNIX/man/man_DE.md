@@ -27,8 +27,10 @@ man -f Name ...
 Sucht in jedem Handbuchverzeichnis nacheinander unter `<dir>/<LANGUAGE>/`,
 `<dir>/<LANGDEFAULT>/` (Standard `EN`) und direkt unter `<dir>/` nach
 `Name.Abschnitt` (`.1`–`.9`), `Name` oder `Name.txt`. Seiten werden mit
-ANSI-Markdown formatiert, sofern nicht `-r` angegeben ist. Fehlt eine Seite,
-wird ersatzweise `<Name> -?` aufgerufen.
+ANSI-Markdown formatiert und auf einem Terminal automatisch seitenweise im
+eingebauten Pager angezeigt (wie `more`; mit `PAGER=cat` oder `-r` deaktivierbar),
+sofern nicht in eine Pipe umgeleitet wird. Fehlt eine Seite, wird ersatzweise
+`<Name> -?` aufgerufen.
 
 ## Beispiele
 
