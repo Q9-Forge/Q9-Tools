@@ -1,0 +1,40 @@
+# man
+
+Zeigt Handbuchseiten an.
+
+## Aufruf
+
+```
+man [-r] [-L Sprache] [-M Pfad] [-w] [Abschnitt] Name ...
+man -k Stichwort ...
+man -f Name ...
+```
+
+## Optionen
+
+| Option | Bedeutung |
+| --- | --- |
+| `-f` | Einzeilige Kurzbeschreibung je `Name` anzeigen (`whatis`) |
+| `-k` | Kurzbeschreibungen nach `Stichwort` durchsuchen (`apropos`) |
+| `-L Sprache` | Sprachverzeichnis direkt wählen (z. B. `DE`, `EN`) |
+| `-M Pfad` | Verzeichnisse durch `:` getrennt (Standard: `MANPATH` oder `/dd/SYS/MAN`) |
+| `-r` | Rohtext ohne ANSI-Markdown-Formatierung ausgeben |
+| `-w` | Pfad zur Handbuchseite ausgeben statt sie anzuzeigen |
+| `-?` | Hilfe anzeigen und beenden |
+
+## Beschreibung
+
+Sucht in jedem Handbuchverzeichnis nacheinander unter `<dir>/<LANGUAGE>/`,
+`<dir>/<LANGDEFAULT>/` (Standard `EN`) und direkt unter `<dir>/` nach
+`Name.Abschnitt` (`.1`–`.9`), `Name` oder `Name.txt`. Seiten werden mit
+ANSI-Markdown formatiert, sofern nicht `-r` angegeben ist. Fehlt eine Seite,
+wird ersatzweise `<Name> -?` aufgerufen.
+
+## Beispiele
+
+```
+man ls
+man -L DE cat
+man -k Verzeichnis
+man dir | more
+```

@@ -1,3 +1,7 @@
+MODULE = rbf
+MAN_SECTION = 1
+MAN_EN = rbf_EN.md
+MAN_DE = rbf_DE.md
 # Install the RBF image tool rbf (Python 3) into the host tool directory of qmake.conf
 # (DEVTOOLS/<host>/BIN), where the image builds of Q9-OS find it.
 [global]
@@ -49,3 +53,6 @@ $(HOST_OUTPUT_DIR)/$(PROGRAM): check-sdk rbf q9makefile
 	mkdir -p "$(HOST_OUTPUT_DIR)" && cp rbf "$(HOST_OUTPUT_DIR)/$(PROGRAM)" && chmod 755 "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
 clean:
 	rm -f "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
+
+man:
+	mkdir -p "$(TARGET_MAN_DIR)/EN" "$(TARGET_MAN_DIR)/DE" && cp "$(MAN_EN)" "$(TARGET_MAN_DIR)/EN/$(MODULE).$(MAN_SECTION)" && cp "$(MAN_DE)" "$(TARGET_MAN_DIR)/DE/$(MODULE).$(MAN_SECTION)"

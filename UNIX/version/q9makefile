@@ -3,6 +3,9 @@
 TOOLCHAIN_FILE = ../../../Q9-QCC/Q9-Make/toolchains/qmake.conf
 APP = Qversion
 MODULE = version
+MAN_SECTION = 1
+MAN_EN = version_EN.md
+MAN_DE = version_DE.md
 CSOURCE = version.c
 ASM = ../common/unix_svc.a
 STACK = 16K
@@ -50,3 +53,6 @@ $(TARGET_OUTPUT_DIR)/$(APP): $(CSOURCE) $(ASM)
 	ql68k $(LIBS)/q9_start.r $(MODULE).r $(MODULE)_a.r -l=$(LIBS)/qclib.l -a -M=$(STACK) -O=$(TARGET_OUTPUT_DIR)/$(APP)
 clean:
 	del $(MODULE).r $(MODULE)_a.r $(TARGET_OUTPUT_DIR)/$(APP)
+
+man:
+	mkdir -p "$(TARGET_MAN_DIR)/EN" "$(TARGET_MAN_DIR)/DE" && cp "$(MAN_EN)" "$(TARGET_MAN_DIR)/EN/$(MODULE).$(MAN_SECTION)" && cp "$(MAN_DE)" "$(TARGET_MAN_DIR)/DE/$(MODULE).$(MAN_SECTION)"

@@ -4,6 +4,9 @@ TOOLCHAIN_FILE = ../../../Q9-QCC/Q9-Make/toolchains/qmake.conf
 APP = Qqlib
 MODULE = qlib
 SOURCE = qlib.c
+MAN_SECTION = 1
+MAN_EN = qlib_EN.md
+MAN_DE = qlib_DE.md
 
 [target: QCC Q9 68K]
 all: $(TARGET_OUTPUT_DIR)/$(APP)
@@ -53,3 +56,6 @@ $(TARGET_OUTPUT_DIR)/$(APP): qlib.c ../../include/q9_rof.h
 	mkdir -p "$(TARGET_OUTPUT_DIR)" && $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" $(SOURCE)
 clean:
 	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
+
+man:
+	mkdir -p "$(TARGET_MAN_DIR)/EN" "$(TARGET_MAN_DIR)/DE" && cp "$(MAN_EN)" "$(TARGET_MAN_DIR)/EN/$(MODULE).$(MAN_SECTION)" && cp "$(MAN_DE)" "$(TARGET_MAN_DIR)/DE/$(MODULE).$(MAN_SECTION)"
