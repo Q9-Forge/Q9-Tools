@@ -43,7 +43,7 @@ before rebooting.
 
 The ESP32 uses the same raw SCF transport as the PC. Its `Q9FIXED Q9SYNC1`
 handshake selects 120-byte data blocks so a frame fits the polled UART
-FIFO. Each command is limited to 24 KiB. By default only the relocatable
+FIFO. Each command is limited to 28 KiB. By default only the relocatable
 commands in `CMDS/` are synchronized. On a dual-bank installation the
 receiver advertises `Q9BANKS` before the usual handshake. Use
 `python3 tools/image/ddsync.py esp32 --port /dev/cu.usbserial-0001 --boot`
