@@ -25,7 +25,8 @@
 #include <string.h>
 #include <stdint.h>
 #include <module.h>
-#if defined(__Q9_NATIVE64__) || defined(__Q9_X86__) || defined(__Q9_XTENSA__)
+#include "../../include/q9_tool_abi.h"
+#if Q9_TOOL_RUNTIME
 #define Q9_DEVICE_REPORT
 #include "abi.h"
 #else

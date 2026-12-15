@@ -1,7 +1,7 @@
 /* Command source compatibility with the shared Q9 utility runtime. */
 #ifndef Q9_TOOL_ABI_H
 #define Q9_TOOL_ABI_H
-#if defined(__Q9_X86__) || defined(__Q9_XTENSA__)
+#if defined(__Q9_X86__) || defined(__Q9_XTENSA__) || defined(__Q9_ARM32__)
 #define Q9_TOOL_PARAMBLOCK 1
 #else
 #define Q9_TOOL_PARAMBLOCK 0

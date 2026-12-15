@@ -2,7 +2,8 @@
 #include <sg_codes.h>
 #include "../../include/q9_error.h"
 #define DELDIR_DEPTH 24U
-#if defined(__Q9_XTENSA__) || defined(__Q9_X86__)
+#include "../../include/q9_tool_abi.h"
+#if Q9_TOOL_PARAMBLOCK
 extern void *q9e_tool_storage(void);
 #define deldir_quit (*(int *)q9e_tool_storage())
 #else
