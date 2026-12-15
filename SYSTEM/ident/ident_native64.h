@@ -60,6 +60,7 @@ static const char *ident_language(unsigned int language, unsigned int sync)
     case 0: return "Unspecified";
     case 1:
         switch (sync) {
+        case 0x4132: return "ARM32 obj";
         case 0x4afc: return "x86 obj";
         case 0x5652: return "RISC-V 64 obj";
         case 0x5854: return "Xtensa obj";
