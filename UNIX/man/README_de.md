@@ -1,9 +1,9 @@
-# Qman
+# man
 
 English version: [README.md](README.md)
 
-`Qman` ist das UNIX-`man` für Q9, Teil der Gruppe [UNIX](../README_de.md). Das Modul
-heißt `man`, die Moduldatei `Qman`.
+`man` ist das UNIX-`man` für Q9, Teil der Gruppe [UNIX](../README_de.md). Das Modul
+heißt `man`, die Moduldatei `man`.
 
 Zeigt Handbuchseiten an; ohne Seite den Hilfetext des Befehls (`name -?`).
 
