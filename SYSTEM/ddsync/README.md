@@ -39,13 +39,18 @@ The PC and Pi profiles reserve `q9boot.new` for staging and `q9boot.old` for rec
 A failed transfer can leave earlier files installed. Retry the transfer
 before rebooting.
 
-## Fixed boot on ESP32
+## ESP32 boot banks
 
 The ESP32 uses the same raw SCF transport as the PC. Its `Q9FIXED Q9SYNC1`
 handshake selects 120-byte data blocks so a frame fits the polled UART
-FIFO. Each command is limited to 24 KiB. The host selects only relocatable
-commands from the ESP32 build. The receiver restricts writes to `CMDS/`
-and leaves `Q9Boot`, system files and unlisted commands untouched.
+FIFO. Each command is limited to 28 KiB. By default only the relocatable
+commands in `CMDS/` are synchronized. On a dual-bank installation the
+receiver advertises `Q9BANKS` before the usual handshake. Use
+`python3 tools/image/ddsync.py esp32 --port /dev/cu.usbserial-0001 --boot`
+to include the resident stream and reboot. The receiver streams it
+uncompressed through its existing workspace and validates the inactive
+bank through the port adapter before rotating the names. The two RBF
+extents stay allocated across updates.
 
 The receiver verifies `.new` before renaming the previous command to
 `.old`. It removes that backup after publication. A pre-existing staging

@@ -46,14 +46,13 @@ Die PC- und Pi-Profile reservieren `q9boot.new` für die Bereitstellung und
 frühere Dateien installiert lassen. Wiederholen Sie die Übertragung vor einem
 Neustart.
 
-## Fester Boot auf ESP32
+## Bootbänke auf dem ESP32
 
 Der ESP32 verwendet denselben rohen SCF-Transport wie der PC. Sein Handshake
 `Q9FIXED Q9SYNC1` wählt 120-Byte-Datenblöcke, sodass ein Frame in das gepollte
-UART-FIFO passt. Jeder Befehl ist auf 24 KiB begrenzt. Der Host wählt nur
-relokatierbare Befehle aus dem ESP32-Build aus. Der Empfänger beschränkt
-Schreibvorgänge auf `CMDS/` und lässt `Q9Boot`, Systemdateien sowie nicht
-aufgeführte Befehle unberührt.
+UART-FIFO passt. Jeder Befehl ist auf 28 KiB begrenzt.
+
+Auf dem ESP32 aktualisiert der Host normalerweise nur `CMDS/`. Bei zwei Bootbänken meldet der Empfänger zusätzlich `Q9BANKS`. Mit `--boot` schreibt er auch `Q9Boot` in die inaktive Bank, prüft die Module und startet das System neu. Die bisherige Bootdatei bleibt als `Q9Boot.old` erhalten.
 
 Der Empfänger überprüft `.new`, bevor er den vorherigen Befehl in `.old`
 umbenennt. Nach der Veröffentlichung entfernt er diese Sicherung. Eine bereits
