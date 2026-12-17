@@ -79,6 +79,14 @@ static int named(const char *path,const char *prefix,const char *suffix)
 }
 static int allowed(const char *path,unsigned size)
 {
+#ifdef Q9_ENROLL_PI400
+    /* Explicit, RAM-only provisioning build. Never accept the Wi-Fi key. */
+    if(equal(path,"SYS/sshhost.der")) return size<=1024;
+    if(equal(path,"SYS/sshuser.bin")) return size<=512;
+    if(equal(path,"SYS/WIFI/brcmfmac43456-sdio.bin")) return size==593869;
+    if(equal(path,"SYS/WIFI/brcmfmac43456-sdio.txt")) return size==2053;
+    if(equal(path,"SYS/WIFI/brcmfmac43456-sdio.clm_blob")) return size==7163;
+#endif
     if(named(path,"GAMES/",".agi")) return 1;
     if(size>0x100000) return 0;
     return equal(path,Q9_BOOT_PRIMARY) || equal(path,Q9_INSTALL_IMAGE) ||
