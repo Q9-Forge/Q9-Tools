@@ -1,0 +1,58 @@
+MODULE = fat
+MAN_SECTION = 1
+MAN_EN = fat_EN.md
+MAN_DE = fat_DE.md
+# Install the FAT32 SD image tool fat (Python 3) into the host tool directory of qmake.conf
+# (DEVTOOLS/<host>/BIN), where the SD card builds (PI400) find it.
+[global]
+TOOLCHAIN_FILE = ../../../Q9-QCC/Q9-Make/toolchains/qmake.conf
+PROGRAM = fat
+
+check-sdk:
+	test -n "$(Q9SDK)" || { echo "Set Q9SDK to the SDK root first" >&2; exit 2; }
+	test -d "$(Q9SDK)" || { echo "Q9SDK directory does not exist: $(Q9SDK)" >&2; exit 2; }
+
+[ACA]
+all: $(HOST_OUTPUT_DIR)/$(PROGRAM)
+$(HOST_OUTPUT_DIR)/$(PROGRAM): check-sdk fat q9makefile
+	mkdir -p "$(HOST_OUTPUT_DIR)" && cp fat "$(HOST_OUTPUT_DIR)/$(PROGRAM)" && chmod 755 "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
+clean:
+	rm -f "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
+
+[ACI]
+all: $(HOST_OUTPUT_DIR)/$(PROGRAM)
+$(HOST_OUTPUT_DIR)/$(PROGRAM): check-sdk fat q9makefile
+	mkdir -p "$(HOST_OUTPUT_DIR)" && cp fat "$(HOST_OUTPUT_DIR)/$(PROGRAM)" && chmod 755 "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
+clean:
+	rm -f "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
+
+[ICI]
+all: $(HOST_OUTPUT_DIR)/$(PROGRAM)
+$(HOST_OUTPUT_DIR)/$(PROGRAM): check-sdk fat q9makefile
+	mkdir -p "$(HOST_OUTPUT_DIR)" && cp fat "$(HOST_OUTPUT_DIR)/$(PROGRAM)" && chmod 755 "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
+clean:
+	rm -f "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
+
+[LGL]
+all: $(HOST_OUTPUT_DIR)/$(PROGRAM)
+$(HOST_OUTPUT_DIR)/$(PROGRAM): check-sdk fat q9makefile
+	mkdir -p "$(HOST_OUTPUT_DIR)" && cp fat "$(HOST_OUTPUT_DIR)/$(PROGRAM)" && chmod 755 "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
+clean:
+	rm -f "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
+
+[RGR]
+all: $(HOST_OUTPUT_DIR)/$(PROGRAM)
+$(HOST_OUTPUT_DIR)/$(PROGRAM): check-sdk fat q9makefile
+	mkdir -p "$(HOST_OUTPUT_DIR)" && cp fat "$(HOST_OUTPUT_DIR)/$(PROGRAM)" && chmod 755 "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
+clean:
+	rm -f "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
+
+[HGH]
+all: $(HOST_OUTPUT_DIR)/$(PROGRAM)
+$(HOST_OUTPUT_DIR)/$(PROGRAM): check-sdk fat q9makefile
+	mkdir -p "$(HOST_OUTPUT_DIR)" && cp fat "$(HOST_OUTPUT_DIR)/$(PROGRAM)" && chmod 755 "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
+clean:
+	rm -f "$(HOST_OUTPUT_DIR)/$(PROGRAM)"
+
+man:
+	mkdir -p "$(TARGET_MAN_DIR)/EN" "$(TARGET_MAN_DIR)/DE" && cp "$(MAN_EN)" "$(TARGET_MAN_DIR)/EN/$(MODULE).$(MAN_SECTION)" && cp "$(MAN_DE)" "$(TARGET_MAN_DIR)/DE/$(MODULE).$(MAN_SECTION)"

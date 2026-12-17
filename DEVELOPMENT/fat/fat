@@ -1,0 +1,349 @@
+#!/usr/bin/env python3
+"""FAT32 SD card image utility (MBR with one FAT32 partition, as the Pi firmware reads it)."""
+import argparse
+import os
+from pathlib import Path
+import struct
+import sys
+import time
+
+SECTOR = 512
+PART_START = 2048                     # partition 1 at 1 MiB, as SD card formatters do
+RESERVED = 32
+EOC = 0x0fffffff
+SHORT_CHARS = set(b'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!#$%&\'()-@^_`{}~')
+
+
+def number(s):
+    s = s.upper()
+    factors = {'K': 1024, 'M': 1024**2, 'G': 1024**3}
+    try:
+        return int(s[:-1]) * factors[s[-1]] if s[-1:] in factors else int(s)
+    except ValueError:
+        raise argparse.ArgumentTypeError('size must be bytes or use K, M, G')
+
+
+def cluster_sectors(total):
+    """Sectors per cluster for a volume of <total> sectors (Microsoft FAT32 table)."""
+    for limit, spc in ((532480, 1), (16777216, 8), (33554432, 16), (67108864, 32)):
+        if total <= limit:
+            return spc
+    return 64
+
+
+def dos_time(t):
+    lt = time.localtime(max(t, 315532800))          # FAT starts in 1980
+    return (lt.tm_hour << 11 | lt.tm_min << 5 | lt.tm_sec // 2,
+            (lt.tm_year - 1980) << 9 | lt.tm_mon << 5 | lt.tm_mday)
+
+
+def short_form(name):
+    """(11-byte name, NT case flags) when <name> is a valid 8.3 name in one case per part."""
+    base, dot, ext = name.partition('.')
+    if not base or '.' in ext or len(base) > 8 or len(ext) > 3 or (dot and not ext):
+        return None
+    flags = 0
+    for part, flag in ((base, 0x08), (ext, 0x10)):
+        if part != part.upper():
+            if part != part.lower():
+                return None
+            flags |= flag
+        if any(c not in SHORT_CHARS for c in part.upper().encode('ascii', 'replace')):
+            return None
+    return (base.upper().ljust(8) + ext.upper().ljust(3)).encode('ascii'), flags
+
+
+def short_alias(name, taken):
+    """Unique 8.3 alias NAME~N.EXT for a long name."""
+    base, _, ext = name.upper().rpartition('.') if '.' in name.strip('.') else (name.upper(), '', '')
+    clean = lambda s: ''.join(c if c.encode('ascii', 'replace')[0] in SHORT_CHARS else '_'
+                              for c in s.replace(' ', '').replace('.', ''))
+    base, ext = clean(base) or '_', clean(ext)[:3]
+    for n in range(1, 1000000):
+        tail = f'~{n}'
+        alias = (base[:8 - len(tail)] + tail).ljust(8) + ext.ljust(3)
+        if alias not in taken:
+            return alias.encode('ascii')
+    raise ValueError(f'no short name for {name!r}')
+
+
+def lfn_checksum(short):
+    s = 0
+    for c in short:
+        s = ((s >> 1) | (s << 7 & 0x80)) + c & 0xff
+    return s
+
+
+def entry(short, attr, flags, cluster, size, mtime):
+    t, d = dos_time(mtime)
+    return struct.pack('<11sBBBHHHHHHHI', short, attr, flags, 0, t, d, d, cluster >> 16, t, d,
+                       cluster & 0xffff, size)
+
+
+def lfn_entries(name, short):
+    units = name.encode('utf-16-le')
+    chars = [units[i:i + 2] for i in range(0, len(units), 2)]
+    if len(chars) > 255:
+        raise ValueError(f'name longer than 255 characters: {name!r}')
+    if len(chars) % 13:
+        chars.append(b'\0\0')
+    chars += [b'\xff\xff'] * (-len(chars) % 13)
+    check, parts = lfn_checksum(short), []
+    count = len(chars) // 13
+    for i in range(count):
+        c = chars[i * 13:(i + 1) * 13]
+        seq = (i + 1) | (0x40 if i == count - 1 else 0)
+        parts.append(bytes([seq]) + b''.join(c[:5]) + bytes([0x0f, 0, check]) + b''.join(c[5:11]) +
+                     b'\0\0' + b''.join(c[11:13]))
+    return b''.join(reversed(parts))
+
+
+class Writer:
+    def __init__(self, path, size, label):
+        if size % SECTOR:
+            raise ValueError('size must be a multiple of 512')
+        self.total = size // SECTOR - PART_START
+        self.spc = cluster_sectors(self.total)
+        fat = 1
+        while True:
+            clusters = (self.total - RESERVED - 2 * fat) // self.spc
+            need = ((clusters + 2) * 4 + SECTOR - 1) // SECTOR
+            if need <= fat:
+                break
+            fat = need
+        if clusters < 65525:
+            raise ValueError('image too small for FAT32 (needs at least 65525 clusters, about 33M)')
+        self.fat_sectors, self.clusters = fat, clusters
+        self.fat = [0x0ffffff8, EOC] + [0] * clusters
+        self.next = 2
+        self.label = label.upper().encode('ascii')[:11].ljust(11)
+        self.f = open(path, 'xb')
+        self.f.truncate(size)
+
+    def offset(self, cluster):
+        data = PART_START + RESERVED + 2 * self.fat_sectors
+        return (data + (cluster - 2) * self.spc) * SECTOR
+
+    def allocate(self, nbytes):
+        """Contiguous cluster chain for <nbytes> (at least one cluster); first cluster."""
+        count = max(1, -(-nbytes // (self.spc * SECTOR)))
+        first = self.next
+        if first + count > self.clusters + 2:
+            raise ValueError('image full')
+        for c in range(first, first + count):
+            self.fat[c] = c + 1
+        self.fat[first + count - 1] = EOC
+        self.next += count
+        return first
+
+    def write_dir(self, directory, cluster, parent, mtime):
+        """Write <directory> into <cluster> (already allocated with its size)."""
+        out = b''
+        if parent is None:
+            out += entry(self.label, 0x08, 0, 0, 0, mtime)
+        else:
+            out += entry(b'.          ', 0x10, 0, cluster, 0, mtime)
+            out += entry(b'..         ', 0x10, 0, 0 if parent == 2 else parent, 0, mtime)   # root: 0
+        for name, (short, flags, long_name, attr, first, size, mt) in directory.items():
+            out += (lfn_entries(name, short) if long_name else b'')
+            out += entry(short, attr, flags, first, size, mt)
+        self.f.seek(self.offset(cluster))
+        self.f.write(out)
+
+    def add_tree(self, root):
+        root = Path(root)
+        if not root.is_dir():
+            raise ValueError(f'not a directory: {root}')
+        return self._add(root, None)
+
+    def _add(self, path, parent):
+        """Allocate and write directory <path> and its content; its first cluster."""
+        children = sorted(path.iterdir(), key=lambda p: p.name) if path else []
+        seen, directory, taken = {}, {}, set()
+        for child in children:
+            if child.is_symlink() or not (child.is_file() or child.is_dir()):
+                raise ValueError(f'not a regular file or directory: {child}')
+            key = child.name.upper()
+            if key in seen:
+                raise ValueError(f'names differ only in case: {child} and {seen[key]}')
+            seen[key] = child
+        for child in children:
+            sf = short_form(child.name)
+            if sf and sf[0].decode() not in taken:
+                short, flags, long_name = sf[0], sf[1], False
+            else:
+                short, flags, long_name = short_alias(child.name, taken), 0, True
+            taken.add(short.decode())
+            directory[child.name] = [short, flags, long_name, 0, 0, 0, child.stat().st_mtime]
+        # label (root) or . and .., one entry per child plus its long name parts
+        size = 32 * (2 + sum(1 + (-(-len(n.encode('utf-16-le')) // 26) if d[2] else 0)
+                             for n, d in directory.items()))
+        cluster = self.allocate(size)
+        for child in children:
+            d = directory[child.name]
+            if child.is_file():
+                data = child.read_bytes()
+                d[3], d[5] = 0x20, len(data)
+                if data:
+                    d[4] = self.allocate(len(data))
+                    self.f.seek(self.offset(d[4]))
+                    self.f.write(data)
+        for child in children:
+            d = directory[child.name]
+            if child.is_dir():
+                d[3], d[4] = 0x10, self._add(child, cluster)
+        self.write_dir({n: tuple(d) for n, d in directory.items()}, cluster, parent,
+                       path.stat().st_mtime if path else time.time())
+        return cluster
+
+    def finish(self):
+        free = self.clusters + 2 - self.next
+        fat = b''.join(struct.pack('<I', v) for v in self.fat)
+        fat += b'\0' * (self.fat_sectors * SECTOR - len(fat))
+        vol_id = int(time.time()) & 0xffffffff
+        bs = bytearray(SECTOR)
+        bs[0:3] = b'\xeb\x58\x90'
+        bs[3:11] = b'Q9FAT   '
+        struct.pack_into('<HBHBHHBHHHII', bs, 11, SECTOR, self.spc, RESERVED, 2, 0, 0, 0xf8, 0,
+                         63, 255, PART_START, self.total)
+        struct.pack_into('<IHHIHH', bs, 36, self.fat_sectors, 0, 0, 2, 1, 6)
+        struct.pack_into('<BBBI11s8s', bs, 64, 0x80, 0, 0x29, vol_id, self.label, b'FAT32   ')
+        bs[510:512] = b'\x55\xaa'
+        fsinfo = bytearray(SECTOR)
+        struct.pack_into('<I', fsinfo, 0, 0x41615252)
+        struct.pack_into('<III', fsinfo, 484, 0x61417272, free, self.next)
+        struct.pack_into('<I', fsinfo, 508, 0xaa550000)
+        base = PART_START * SECTOR
+        for at, data in ((0, bs), (1, fsinfo), (6, bs), (7, fsinfo)):
+            self.f.seek(base + at * SECTOR)
+            self.f.write(data)
+        for n in range(2):
+            self.f.seek(base + (RESERVED + n * self.fat_sectors) * SECTOR)
+            self.f.write(fat)
+        mbr = bytearray(SECTOR)
+        part = struct.pack('<B3sB3sII', 0, b'\xfe\xff\xff', 0x0c, b'\xfe\xff\xff', PART_START,
+                           self.total)
+        mbr[446:462] = part
+        mbr[510:512] = b'\x55\xaa'
+        self.f.seek(0)
+        self.f.write(mbr)
+        self.f.close()
+
+
+class Reader:
+    def __init__(self, path):
+        self.f = open(path, 'rb')
+        mbr = self.read(0, SECTOR)
+        if mbr[510:512] != b'\x55\xaa' or mbr[446 + 4] not in (0x0b, 0x0c):
+            raise ValueError('no MBR with a FAT32 partition 1')
+        self.base = struct.unpack_from('<I', mbr, 446 + 8)[0]
+        bs = self.read(self.base * SECTOR, SECTOR)
+        (bps, self.spc, reserved, fats) = struct.unpack_from('<HBHB', bs, 11)
+        fat_sectors, _, _, self.root = struct.unpack_from('<IHHI', bs, 36)
+        if bps != SECTOR or bs[82:90] != b'FAT32   ':
+            raise ValueError('partition 1 is not FAT32 with 512-byte sectors')
+        self.fat_start = (self.base + reserved) * SECTOR
+        self.data = self.base + reserved + fats * fat_sectors
+
+    def read(self, offset, n):
+        self.f.seek(offset)
+        return self.f.read(n)
+
+    def chain(self, cluster):
+        while 2 <= cluster < 0x0ffffff8:
+            yield cluster
+            cluster = struct.unpack('<I', self.read(self.fat_start + 4 * cluster, 4))[0] & EOC
+
+    def content(self, cluster, size=None):
+        out = b''.join(self.read((self.data + (c - 2) * self.spc) * SECTOR, self.spc * SECTOR)
+                       for c in self.chain(cluster))
+        return out if size is None else out[:size]
+
+    def entries(self, cluster):
+        data, long_parts = self.content(cluster), []
+        for i in range(0, len(data), 32):
+            e = data[i:i + 32]
+            if e[0] == 0:
+                break
+            if e[0] == 0xe5:
+                long_parts = []
+                continue
+            if e[11] == 0x0f:
+                long_parts.insert(0, e[1:11] + e[14:26] + e[28:32])
+                continue
+            if e[11] & 0x08:
+                long_parts = []
+                continue
+            if long_parts:
+                name = b''.join(long_parts).decode('utf-16-le').split('\0')[0]
+            else:
+                base, ext = e[0:8].decode().rstrip(), e[8:11].decode().rstrip()
+                base = base.lower() if e[12] & 0x08 else base
+                ext = ext.lower() if e[12] & 0x10 else ext
+                name = base + ('.' + ext if ext else '')
+            long_parts = []
+            if name in ('.', '..'):
+                continue
+            hi, lo, size = struct.unpack_from('<H', e, 20)[0], struct.unpack_from('<H', e, 26)[0], \
+                struct.unpack_from('<I', e, 28)[0]
+            yield name, bool(e[11] & 0x10), hi << 16 | lo, size
+
+    def walk(self, cluster=None, prefix=''):
+        for name, is_dir, first, size in self.entries(cluster or self.root):
+            path = prefix + name
+            yield path, is_dir, first, size
+            if is_dir:
+                yield from self.walk(first, path + '/')
+
+
+def main():
+    p = argparse.ArgumentParser(prog='fat', description=__doc__, add_help=False)
+    p.add_argument('-?', '-h', '--help', action='help', help='show this help message and exit')
+    sub = p.add_subparsers(dest='cmd', required=True)
+    c = sub.add_parser('create', add_help=False)
+    c.add_argument('-?', '-h', '--help', action='help', help='show this help message and exit')
+    c.add_argument('image')
+    c.add_argument('--size', type=number, required=True)
+    c.add_argument('--label', default='Q9')
+    c.add_argument('--tree', type=Path)
+    for name in ('list', 'extract'):
+        q = sub.add_parser(name, add_help=False)
+        q.add_argument('-?', '-h', '--help', action='help', help='show this help message and exit')
+        q.add_argument('image')
+        if name == 'extract':
+            q.add_argument('destination', type=Path)
+    a = p.parse_args()
+    try:
+        if a.cmd == 'create':
+            if a.size <= 2 * 1024**3 or a.size & (a.size - 1):
+                print('note: Q9 and QEMU need an SDHC card: larger than 2G, a power of two',
+                      file=sys.stderr)
+            w = Writer(a.image, a.size, a.label)
+            try:
+                w.add_tree(a.tree) if a.tree else w._add(None, None)
+                w.finish()
+            except Exception:
+                w.f.close()
+                os.unlink(a.image)
+                raise
+        else:
+            r = Reader(a.image)
+            if a.cmd == 'list':
+                for path, is_dir, _, size in r.walk():
+                    print(f'{"<dir>" if is_dir else size:>10}  {path}')
+            else:
+                a.destination.mkdir()
+                for path, is_dir, first, size in r.walk():
+                    target = a.destination / path
+                    if is_dir:
+                        target.mkdir()
+                    else:
+                        target.write_bytes(r.content(first, size) if size else b'')
+    except (OSError, ValueError) as e:
+        print(f'fat: {e}', file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
