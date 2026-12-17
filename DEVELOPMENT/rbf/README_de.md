@@ -30,6 +30,8 @@ Die Images wurden durch Rundlauf und unabhängige Leseprogramme geprüft. Ein Mo
 
 `--place PFAD=LSN` (nur `os9-68k`, mehrfach möglich) legt die Daten einer Datei aus `--tree` zusammenhängend ab der angegebenen LSN ab; der Bereich wird vor dem übrigen Inhalt reserviert. Das braucht etwa der ESP32-Port, dessen Lader `Q9Boot` ab LSN 128 am Stück liest.
 
+`--boot PFAD` (nur `os9-68k`) trägt eine Datei aus `--tree` als Bootdatei in LSN 0 ein, wie es `os9gen -e` tut: `DD_BT` (Offset `$15`, 3 Bytes) ist die LSN ihres Dateideskriptors, `DD_BSZ` (`$18`, 2 Bytes) ist 0. Ein Lader liest den Deskriptor und folgt seiner Segmentliste; die Datei darf also beliebig groß und zerstückelt sein. So lädt das CB030-Boot-ROM (Q9-Boot) seine Modulkette.
+
 `check` durchläuft den Verzeichnisbaum und vergleicht die belegten Blöcke (Deskriptoren, OS-9000-Folgedeskriptoren, Segmente, Bitmap, Identifikationsblock) mit der Belegungsbitmap. Gemeldet werden doppelt belegte Blöcke oder solche außerhalb des Datenträgers, benutzte Blöcke, die in der Bitmap frei sind, Parität und Verkettung der Deskriptoren, `.`/`..`, Größen jenseits der belegten Blöcke und bei OS-9000 die Linkzähler (die Wurzel hat einen Link mehr, als Einträge auf sie zeigen, wie im RAM-Disk-Treiber). In der Bitmap belegte, aber unbenutzte Blöcke gelten als verloren; `--fix` gibt sie frei, aber nur, wenn sonst kein Fehler vorliegt. Rückgabewert 0 heißt konsistent. Klassische Datenträger werden pro Cluster und ohne Linkzähler geprüft.
 
 Mit `qmake -P ACA` (bzw. `ACI`, `ICI`, `LGL`, `RGR`, `HGH`) wird `rbf` nach `DEVTOOLS/<Host>/BIN` installiert; die Abbild-Skripte in `Q9-OS/tools/image` finden es dort oder über `Q9_RBF`.

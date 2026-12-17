@@ -32,12 +32,14 @@ def encode(name, limit):
 
 
 class ClassicWriter:
-    def __init__(self, path, size, sector, label, places=None):
+    def __init__(self, path, size, sector, label, places=None, boot=None):
         if size % sector or size < sector * 5:
             raise ValueError('size must be a multiple of sector size and at least 5 sectors')
         self.sector, self.total = sector, size // sector
         self.places = places or {}      # lower-case path in the tree -> first LSN of its data
         self.reserved = []              # (first LSN, end LSN) of placed data, kept out of alloc
+        self.boot = boot                # lower-case path in the tree of the boot file (--boot)
+        self.boot_fd = None             # LSN of its file descriptor, set by tree()
         if self.total > 0xffffff:
             raise ValueError('more than 0xffffff sectors')
         self.cluster = max(1, (self.total + 65535 * 8 - 1) // (65535 * 8))
@@ -126,10 +128,18 @@ class ClassicWriter:
             entries.append((child.name, target))
             here = (rel + '/' + child.name).lstrip('/').lower()
             if child.is_dir(): self.tree(child, target, fd, here)
-            else: self.fd(target, False, child.read_bytes(), self.places.pop(here, None))
+            else:
+                self.fd(target, False, child.read_bytes(), self.places.pop(here, None))
+                if here == self.boot: self.boot_fd = target
         self.write_dir(fd, parent, entries)
     def close(self):
         if self.places: raise ValueError('--place: not in the tree: ' + ', '.join(sorted(self.places)))
+        if self.boot is not None:
+            # Extended boot entry, as os9gen -e writes it: DD_BT = LSN of the file descriptor of
+            # the boot file, DD_BSZ = 0; a loader follows the segment list (any size, fragments).
+            if self.boot_fd is None: raise ValueError('--boot: not in the tree: ' + self.boot)
+            self.f.seek(0x15)
+            self.f.write(self.boot_fd.to_bytes(3, 'big') + bytes(2))
         self.f.seek(self.sector)
         self.f.write(self.map)
         self.f.close()
@@ -557,6 +567,9 @@ def main():
     c.add_argument('--label', default='RBF'); c.add_argument('--tree', type=Path)
     c.add_argument('--place', action='append', default=[], metavar='PATH=LSN',
                    help='store the data of PATH (in --tree) contiguously from LSN on (os9-68k only)')
+    c.add_argument('--boot', metavar='PATH',
+                   help='enter PATH (in --tree) as the boot file in LSN 0: DD_BT = its file '
+                        'descriptor, DD_BSZ = 0 (os9-68k only)')
     for name in ('list', 'extract', 'check'):
         q = sub.add_parser(name); q.add_argument('image')
         q.add_argument('-?', action='help', help='show this help message and exit')
@@ -581,8 +594,16 @@ def main():
                 source = a.tree / path
                 if not source.is_file(): raise ValueError(f'--place: no file {path} in the tree')
                 places[path.strip('/').lower()] = (int(lsn, 0), source.stat().st_size)
-            w = cls(a.image, a.size, sector, a.label, {k: v[0] for k, v in places.items()}) if places \
-                else cls(a.image, a.size, sector, a.label)
+            boot = None
+            if a.boot:
+                if a.format != 'os9-68k': raise ValueError('--boot is only supported for os9-68k')
+                if not a.tree or not (a.tree / a.boot).is_file():
+                    raise ValueError(f'--boot: no file {a.boot} in the tree')
+                boot = a.boot.strip('/').lower()
+            if places or boot:
+                w = cls(a.image, a.size, sector, a.label, {k: v[0] for k, v in places.items()}, boot)
+            else:
+                w = cls(a.image, a.size, sector, a.label)
             try:
                 for path, (lsn, size) in places.items():
                     w.reserve(path, lsn, (size + sector - 1) // sector)
