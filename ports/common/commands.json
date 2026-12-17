@@ -164,7 +164,8 @@
         "-Wno-deprecated-non-prototype"
       ],
       "gcc": [
-        "-Wno-maybe-uninitialized"
+        "-Wno-maybe-uninitialized",
+        "-Wno-old-style-definition"
       ]
     }
   },
