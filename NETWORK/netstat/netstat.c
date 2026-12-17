@@ -1,7 +1,7 @@
 //-------------------------------------------------------------------------------------------------
 // File:        netstat.c
 //
-// Description: Display the IPv4 routing table, read through the NetDB route functions.
+// Description: Display IPv4 routes and optional network service counters.
 // Owner:       afoe / cla
 // Version:     0.12
 //
@@ -33,6 +33,9 @@ static void usage(void)
     fputs("Function: display the IPv4 routing table\015", stdout);
     fputs("     -r        display routes (default)\015", stdout);
     fputs("     -n        display numeric addresses (default)\015", stdout);
+#ifdef Q9_HAVE_NETSTATS
+    fputs("     -s        display network counters and traffic rates\015", stdout);
+#endif
     fputs("     -?        display this help\015", stdout);
 }
 
@@ -63,16 +66,41 @@ int main(int argc, char **argv)
 {
     struct rtreq *route;
     char dst[32], gateway[32], mask[32];
-    int show = 1;
+    int statistics = 0;
     while (--argc > 0) {
         ++argv;
         if (!strcmp(*argv, "-?")) { usage(); return 0; }
-        if (!strcmp(*argv, "-r")) { show = 1; continue; }
+        if (!strcmp(*argv, "-r")) { continue; }
+#ifdef Q9_HAVE_NETSTATS
+        if (!strcmp(*argv, "-s")) { statistics = 1; continue; }
+#endif
         if (!strcmp(*argv, "-n")) { continue; }
         fprintf(stderr, "unrecognized option '%s'\015", *argv);
         return 1;
     }
-    if (!show) return 0;
+#ifdef Q9_HAVE_NETSTATS
+    if (statistics) {
+        struct netstats s;
+        if (getnetstats(&s)) {
+            fputs("Network statistics unavailable\015", stderr);
+            return 1;
+        }
+        printf("Frames       RX %u  TX %u\015", (unsigned)s.rx, (unsigned)s.tx);
+        printf("Bytes/sec    RX %u  TX %u\015", (unsigned)s.rx_rate, (unsigned)s.tx_rate);
+        printf("Sockets      TCP %u  UDP %u  TIME_WAIT %u\015", s.streams, s.datagrams, s.linger);
+        printf("TCP retransmits %u  Drops %u  Recoveries %u\015", (unsigned)s.retransmits, (unsigned)s.drops, (unsigned)s.recoveries);
+        if (s.has_tcp) {
+            printf("Timeouts     SYN %u  Data %u  FIN %u\015",
+                   (unsigned)s.syn, (unsigned)s.data, (unsigned)s.fin);
+            printf("Duplicates   SYN %u  FIN %u  Fast recovery %u  Probes %u\015",
+                   (unsigned)s.duplicate_syn, (unsigned)s.duplicate_fin,
+                   (unsigned)s.fast, (unsigned)s.probes);
+        }
+        return 0;
+    }
+#else
+    (void)statistics;
+#endif
     puts("Destination       Gateway           Netmask           Flags");
     route = getroutent();
     while (route) {
