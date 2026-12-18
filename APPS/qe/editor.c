@@ -22,6 +22,22 @@ static Line *lines;
 static size_t count, capacity, row, col, top, left, prev_row, drawn_top;
 static int rows = 24, cols = 80, insert = 1, modified, default_eol = 1, show_numbers;
 static int lang_de, menu_open, menu_idx, menu_item;
+static int find_mode;
+static char find_buf[128];
+static size_t find_len;
+
+#define UNDO_MAX 64
+typedef struct {
+    size_t sr, old_cnt, new_cnt;
+    size_t b_row, b_col, a_row, a_col;
+    Line *old_lines;
+    Line *new_lines;
+} UndoStep;
+static UndoStep undo_buf[UNDO_MAX];
+static int undo_pos, undo_top;
+static int undo_rec_active;
+static size_t undo_rec_sr, undo_rec_old_cnt, undo_rec_b_row, undo_rec_b_col;
+static Line *undo_rec_old_lines;
 static int sel_active; /* 0 = none, 1 = stream, 2 = block */
 static int sel_sticky; /* 1 = actively dragging with arrows */
 static int sel_pinned; /* 1 = frozen selection, stays while cursor moves */
@@ -199,7 +215,7 @@ static int menu_item_count(int m)
 {
     switch (m) {
     case 0: return 2;
-    case 1: return 5;
+    case 1: return 9;
     case 2: return 3;
     case 3: return 4;
     default: return 0;
@@ -213,10 +229,14 @@ static const char *menu_item_label(int m, int it)
             return "Beenden";
         }
         if (m == 1) {
-            if (it == 0) return "Kopieren";
-            if (it == 1) return "Ausschneiden";
-            if (it == 2) return "Einf\xc3\xbc" "gen";
-            if (it == 3) return "Alles markieren";
+            if (it == 0) return "R\xc3\xbc" "ckg\xc3\xa4" "ngig";
+            if (it == 1) return "Wiederholen";
+            if (it == 2) return "Kopieren";
+            if (it == 3) return "Ausschneiden";
+            if (it == 4) return "Einf\xc3\xbc" "gen";
+            if (it == 5) return "Alles markieren";
+            if (it == 6) return "Suchen";
+            if (it == 7) return "Weitersuchen";
             return insert ? "[ ] \xc3\x9c" "berschreiben" : "[x] \xc3\x9c" "berschreiben";
         }
         if (m == 2) {
@@ -234,10 +254,14 @@ static const char *menu_item_label(int m, int it)
         return "Quit";
     }
     if (m == 1) {
-        if (it == 0) return "Copy";
-        if (it == 1) return "Cut";
-        if (it == 2) return "Paste";
-        if (it == 3) return "Select All";
+        if (it == 0) return "Undo";
+        if (it == 1) return "Redo";
+        if (it == 2) return "Copy";
+        if (it == 3) return "Cut";
+        if (it == 4) return "Paste";
+        if (it == 5) return "Select All";
+        if (it == 6) return "Find";
+        if (it == 7) return "Find Next";
         return insert ? "[ ] Overwrite" : "[x] Overwrite";
     }
     if (m == 2) {
@@ -254,10 +278,14 @@ static const char *menu_item_shortcut(int m, int it)
 {
     if (m == 0) return it == 0 ? "^S" : "^Q";
     if (m == 1) {
-        if (it == 0) return "^C";
-        if (it == 1) return "^X";
-        if (it == 2) return "^V";
-        if (it == 3) return "^A";
+        if (it == 0) return "^Z";
+        if (it == 1) return "^Y";
+        if (it == 2) return "^C";
+        if (it == 3) return "^X";
+        if (it == 4) return "^V";
+        if (it == 5) return "^A";
+        if (it == 6) return "^F";
+        if (it == 7) return "^N";
         return "Ins";
     }
     if (m == 2) {
@@ -274,10 +302,14 @@ static int menu_item_key(int m, int it)
 {
     if (m == 0) return it == 0 ? 19 : 17;
     if (m == 1) {
-        if (it == 0) return 3;
-        if (it == 1) return 24;
-        if (it == 2) return 22;
-        if (it == 3) return 1;
+        if (it == 0) return 26;
+        if (it == 1) return 25;
+        if (it == 2) return 3;
+        if (it == 3) return 24;
+        if (it == 4) return 22;
+        if (it == 5) return 1;
+        if (it == 6) return 6;
+        if (it == 7) return 14;
         return 1007;
     }
     if (m == 2) {
@@ -623,6 +655,21 @@ static void draw(int full, int line_dirty)
     drawn_top = top;
     position(rows, 1);
     out_str(theme.status); out_str("\033[K");
+    if (find_mode) {
+        const char *prompt = lang_de ? " Suchen: " : " Find: ";
+        int used = utf8_cols(prompt);
+        out_str(prompt);
+        for (i = 0; (size_t)i < find_len && used < cols - 1; i++) {
+            out_char(find_buf[i]);
+            if (!is_utf8_cont((unsigned char)find_buf[i])) used++;
+        }
+        out_str("\033[0m");
+        position(rows, used + 1);
+        out_str("\033[?25h");
+        out_flush();
+        fflush(stdout);
+        return;
+    }
     {
         int used = 0;
         for (i = 0; i < 30 && filename[i] && used < cols - 1; i++, used++) out_char(filename[i]);
@@ -677,6 +724,206 @@ static int join_next(size_t at)
     a->len += b->len; a->eol = b->eol; free(b->data);
     memmove((char *)b, (char *)(b + 1), (count - at - 2) * sizeof(Line)); count--;
     return 1;
+}
+static void free_line_array(Line *arr, size_t n)
+{
+    size_t i;
+    if (!arr) return;
+    for (i = 0; i < n; i++) free(arr[i].data);
+    free((char *)arr);
+}
+static Line *clone_lines(size_t sr, size_t n)
+{
+    Line *arr;
+    size_t i;
+    if (!n) return (Line *)0;
+    arr = (Line *)malloc(n * sizeof(Line));
+    if (!arr) return (Line *)0;
+    memset((char *)arr, 0, n * sizeof(Line));
+    for (i = 0; i < n; i++) {
+        Line *src = &lines[sr + i];
+        arr[i].len = src->len;
+        arr[i].cap = src->len;
+        arr[i].eol = src->eol;
+        if (src->len) {
+            arr[i].data = (char *)malloc(src->len);
+            if (!arr[i].data) { free_line_array(arr, i); return (Line *)0; }
+            memcpy(arr[i].data, src->data, src->len);
+        }
+    }
+    return arr;
+}
+static int apply_lines(size_t sr, size_t cur_cnt, Line *src, size_t src_cnt)
+{
+    size_t i, new_total = count - cur_cnt + src_cnt;
+    Line *copies = (Line *)0;
+    if (src_cnt) {
+        copies = (Line *)malloc(src_cnt * sizeof(Line));
+        if (!copies) return 0;
+        memset((char *)copies, 0, src_cnt * sizeof(Line));
+        for (i = 0; i < src_cnt; i++) {
+            copies[i].len = src[i].len;
+            copies[i].cap = src[i].len;
+            copies[i].eol = src[i].eol;
+            if (src[i].len) {
+                copies[i].data = (char *)malloc(src[i].len);
+                if (!copies[i].data) { free_line_array(copies, i); return 0; }
+                memcpy(copies[i].data, src[i].data, src[i].len);
+            }
+        }
+    }
+    if (new_total > capacity) {
+        size_t n = capacity ? capacity * 2 : 32;
+        Line *p;
+        while (n < new_total) n *= 2;
+        p = (Line *)realloc((char *)lines, n * sizeof(Line));
+        if (!p) { free_line_array(copies, src_cnt); return 0; }
+        lines = p; capacity = n;
+    }
+    for (i = 0; i < cur_cnt; i++) free(lines[sr + i].data);
+    if (count > sr + cur_cnt) {
+        memmove((char *)(lines + sr + src_cnt), (char *)(lines + sr + cur_cnt),
+                (count - sr - cur_cnt) * sizeof(Line));
+    }
+    for (i = 0; i < src_cnt; i++) {
+        lines[sr + i].data = copies[i].data;
+        lines[sr + i].len = copies[i].len;
+        lines[sr + i].cap = copies[i].cap;
+        lines[sr + i].eol = copies[i].eol;
+    }
+    free((char *)copies);
+    count = new_total;
+    return 1;
+}
+static void undo_free_step(UndoStep *s)
+{
+    free_line_array(s->old_lines, s->old_cnt);
+    free_line_array(s->new_lines, s->new_cnt);
+    s->old_lines = (Line *)0;
+    s->new_lines = (Line *)0;
+    s->old_cnt = 0;
+    s->new_cnt = 0;
+}
+static void undo_begin(size_t sr, size_t old_cnt)
+{
+    if (undo_rec_active) {
+        free_line_array(undo_rec_old_lines, undo_rec_old_cnt);
+        undo_rec_old_lines = (Line *)0;
+        undo_rec_active = 0;
+    }
+    if (sr >= count) return;
+    if (sr + old_cnt > count) old_cnt = count - sr;
+    undo_rec_old_lines = clone_lines(sr, old_cnt);
+    if (!undo_rec_old_lines && old_cnt) return;
+    undo_rec_sr = sr;
+    undo_rec_old_cnt = old_cnt;
+    undo_rec_b_row = row;
+    undo_rec_b_col = col;
+    undo_rec_active = 1;
+}
+static void undo_cancel(void)
+{
+    if (!undo_rec_active) return;
+    free_line_array(undo_rec_old_lines, undo_rec_old_cnt);
+    undo_rec_old_lines = (Line *)0;
+    undo_rec_active = 0;
+}
+static void undo_end(size_t new_cnt)
+{
+    Line *new_lines;
+    int i;
+    UndoStep *slot;
+    if (!undo_rec_active) return;
+    undo_rec_active = 0;
+    if (undo_rec_sr + new_cnt > count) new_cnt = count > undo_rec_sr ? count - undo_rec_sr : 0;
+    new_lines = clone_lines(undo_rec_sr, new_cnt);
+    if (!new_lines && new_cnt) {
+        free_line_array(undo_rec_old_lines, undo_rec_old_cnt);
+        undo_rec_old_lines = (Line *)0;
+        return;
+    }
+    for (i = undo_pos; i < undo_top; i++) undo_free_step(&undo_buf[i]);
+    undo_top = undo_pos;
+    if (undo_pos >= UNDO_MAX) {
+        undo_free_step(&undo_buf[0]);
+        memmove((char *)&undo_buf[0], (char *)&undo_buf[1], (UNDO_MAX - 1) * sizeof(UndoStep));
+        undo_pos = UNDO_MAX - 1;
+        undo_top = UNDO_MAX - 1;
+    }
+    slot = &undo_buf[undo_pos];
+    slot->sr = undo_rec_sr;
+    slot->old_cnt = undo_rec_old_cnt;
+    slot->new_cnt = new_cnt;
+    slot->b_row = undo_rec_b_row;
+    slot->b_col = undo_rec_b_col;
+    slot->a_row = row;
+    slot->a_col = col;
+    slot->old_lines = undo_rec_old_lines;
+    slot->new_lines = new_lines;
+    undo_rec_old_lines = (Line *)0;
+    undo_pos++;
+    undo_top = undo_pos;
+}
+static int do_undo(void)
+{
+    UndoStep *s;
+    if (undo_pos <= 0) { message = lang_de ? "Nichts zum R\xc3\xbc" "ckg\xc3\xa4" "ngig" : "Nothing to undo"; return 0; }
+    s = &undo_buf[undo_pos - 1];
+    if (!apply_lines(s->sr, s->new_cnt, s->old_lines, s->old_cnt)) { message = "Out of memory"; return 0; }
+    undo_pos--;
+    row = s->b_row < count ? s->b_row : count - 1;
+    col = s->b_col <= lines[row].len ? s->b_col : lines[row].len;
+    sel_active = 0; sel_sticky = 0; sel_pinned = 0;
+    modified = 1;
+    message = lang_de ? "R\xc3\xbc" "ckg\xc3\xa4" "ngig" : "Undo";
+    return 1;
+}
+static int do_redo(void)
+{
+    UndoStep *s;
+    if (undo_pos >= undo_top) { message = lang_de ? "Nichts zum Wiederholen" : "Nothing to redo"; return 0; }
+    s = &undo_buf[undo_pos];
+    if (!apply_lines(s->sr, s->old_cnt, s->new_lines, s->new_cnt)) { message = "Out of memory"; return 0; }
+    undo_pos++;
+    row = s->a_row < count ? s->a_row : count - 1;
+    col = s->a_col <= lines[row].len ? s->a_col : lines[row].len;
+    sel_active = 0; sel_sticky = 0; sel_pinned = 0;
+    modified = 1;
+    message = lang_de ? "Wiederholt" : "Redo";
+    return 1;
+}
+static int do_find(int from_next)
+{
+    size_t pass, r, start_r = row, start_c = col;
+    if (!find_len) { message = lang_de ? "Kein Suchbegriff" : "Empty search"; return 0; }
+    if (from_next) {
+        if (start_c < lines[start_r].len) start_c++;
+        else if (start_r + 1 < count) { start_r++; start_c = 0; }
+        else { start_r = 0; start_c = 0; }
+    }
+    for (pass = 0; pass < 2; pass++) {
+        size_t r_from = pass == 0 ? start_r : 0;
+        size_t r_to = pass == 0 ? count : start_r + 1;
+        for (r = r_from; r < r_to; r++) {
+            Line *l = &lines[r];
+            size_t c_from = (pass == 0 && r == start_r) ? start_c : 0;
+            size_t c_end = (pass == 1 && r == start_r) ? start_c : l->len;
+            size_t pos;
+            if (l->len < find_len) continue;
+            for (pos = c_from; pos + find_len <= l->len && pos <= c_end; pos++) {
+                if (memcmp(l->data + pos, find_buf, find_len) == 0) {
+                    row = r; col = pos + find_len;
+                    sel_active = 1; sel_sticky = 0; sel_pinned = 1;
+                    sel_row = r; sel_col = pos;
+                    sel_erow = r; sel_ecol = pos + find_len;
+                    if (pass == 1) message = lang_de ? "Von vorn gesucht" : "Wrapped to top";
+                    return 1;
+                }
+            }
+        }
+    }
+    message = lang_de ? "Nicht gefunden" : "Not found";
+    return 0;
 }
 static int copy_selection(void)
 {
@@ -917,6 +1164,7 @@ static int escape_key(void)
         if (b == 'D') return 1004;
         if (b == 'H') return 1005;
         if (b == 'F') return 1006;
+        if (b == 'R') return 14; /* F3 -> Find Next */
         return 0;
     }
     if (a != '[') return 0;
@@ -974,6 +1222,7 @@ static int escape_key(void)
             if (num == 6) return 1010;
             if (num == 1 || num == 7) return 1005;
             if (num == 4 || num == 8) return 1006;
+            if (num == 13) return 14; /* F3 -> Find Next */
         }
         if (has_semi && num == 1 && mod == 2) {
             if (c == 'A') return 1011;
@@ -1019,6 +1268,25 @@ int main(int argc, char **argv)
         if (key < 0) break;
         if (key == 27) { key = escape_key(); if (key == 0) continue; }
         message = "";
+        if (find_mode) {
+            if (key == 1030) {
+                find_mode = 0; full = 1; continue;
+            }
+            if (key == 13 || key == 10) {
+                find_mode = 0;
+                do_find(0);
+                full = 1; continue;
+            }
+            if (key == 127 || key == 8) {
+                if (find_len) find_len--;
+                continue;
+            }
+            if (key >= 32 && key <= 255) {
+                if (find_len + 1 < sizeof(find_buf)) find_buf[find_len++] = (char)key;
+                continue;
+            }
+            continue;
+        }
         if (menu_open) {
             if (key == 1030) { menu_open = 0; full = 1; continue; }
             if (key == 1004) { menu_idx = (menu_idx + MENU_COUNT - 1) % MENU_COUNT; menu_item = 0; full = 1; continue; }
@@ -1087,10 +1355,28 @@ int main(int argc, char **argv)
             if (modified && !quit_pending) { message = "Unsaved changes: ^Q again to discard"; quit_pending = 1; }
             else running = 0;
         } else if (key == 19) { save_file(); full = 1; }
+        else if (key == 26) { if (do_undo()) full = 1; }
+        else if (key == 25) { if (do_redo()) full = 1; }
+        else if (key == 6) { find_mode = 1; }
+        else if (key == 14) { if (do_find(1)) full = 1; }
         else if (key == 1) { sel_active = 1; sel_sticky = 0; sel_pinned = 0; sel_row = 0; sel_col = 0; row = count - 1; col = lines[row].len; full = 1; }
         else if (key == 3) { copy_selection(); if (sel_sticky) { sel_erow = row; sel_ecol = col; sel_evcol = blk_vcol; sel_sticky = 0; sel_pinned = 1; } }
-        else if (key == 24) { if (copy_selection() && delete_selection()) { full = 1; message = "Cut"; } }
-        else if (key == 22) { if (paste_clipboard()) full = 1; }
+        else if (key == 24) {
+            size_t before_cnt = count;
+            undo_begin(0, count);
+            if (copy_selection() && delete_selection()) {
+                undo_end(count);
+                full = 1; message = "Cut";
+            } else {
+                (void)before_cnt;
+                undo_cancel();
+            }
+        }
+        else if (key == 22) {
+            undo_begin(0, count);
+            if (paste_clipboard()) { undo_end(count); full = 1; }
+            else undo_cancel();
+        }
         else if (key == 1007) insert = !insert;
         else if (key == 5 || key == 11 || key == 20) {
             int want = (key == 11) ? 2 : 1;
@@ -1241,21 +1527,60 @@ int main(int argc, char **argv)
                 if (sel_active && sel_sticky) full = 1;
             }
         } else if (key == 13 || key == 10) {
-            if (sel_active && !sel_pinned) delete_selection();
-            if (split_line()) { modified = 1; full = 1; } else message = "Out of memory";
+            if (sel_active && !sel_pinned) {
+                undo_begin(0, count);
+                delete_selection();
+                if (split_line()) { undo_end(count); modified = 1; full = 1; }
+                else { undo_cancel(); message = "Out of memory"; }
+            } else {
+                undo_begin(row, 1);
+                if (split_line()) { undo_end(2); modified = 1; full = 1; }
+                else { undo_cancel(); message = "Out of memory"; }
+            }
         } else if (key == 127 || key == 8) {
-            if (sel_active && delete_selection()) { full = 1; }
-            else if (col) { memmove(l->data + col - 1, l->data + col, l->len - col); l->len--; col--; modified = dirty = 1; }
-            else if (row) { size_t pos = lines[row - 1].len; if (join_next(row - 1)) { row--; col = pos; modified = full = 1; } else message = "Out of memory"; }
+            if (sel_active) {
+                undo_begin(0, count);
+                if (delete_selection()) { undo_end(count); full = 1; }
+                else undo_cancel();
+            } else if (col) {
+                undo_begin(row, 1);
+                memmove(l->data + col - 1, l->data + col, l->len - col);
+                l->len--; col--; modified = dirty = 1;
+                undo_end(1);
+            } else if (row) {
+                size_t pos = lines[row - 1].len;
+                undo_begin(row - 1, 2);
+                if (join_next(row - 1)) { row--; col = pos; undo_end(1); modified = full = 1; }
+                else { undo_cancel(); message = "Out of memory"; }
+            }
         } else if (key == 1008) {
-            if (sel_active && delete_selection()) { full = 1; }
-            else if (col < l->len) { memmove(l->data + col, l->data + col + 1, l->len - col - 1); l->len--; modified = dirty = 1; }
-            else if (row + 1 < count) { if (join_next(row)) modified = full = 1; else message = "Out of memory"; }
+            if (sel_active) {
+                undo_begin(0, count);
+                if (delete_selection()) { undo_end(count); full = 1; }
+                else undo_cancel();
+            } else if (col < l->len) {
+                undo_begin(row, 1);
+                memmove(l->data + col, l->data + col + 1, l->len - col - 1);
+                l->len--; modified = dirty = 1;
+                undo_end(1);
+            } else if (row + 1 < count) {
+                undo_begin(row, 2);
+                if (join_next(row)) { undo_end(1); modified = full = 1; }
+                else { undo_cancel(); message = "Out of memory"; }
+            }
         } else if (key == 9 || (key >= 32 && key <= 255)) {
-            if (sel_active && !sel_pinned && delete_selection()) { l = &lines[row]; full = 1; }
-            if (!insert && col < l->len) { l->data[col++] = (char)key; modified = dirty = 1; }
-            else if (reserve_line(l, l->len + 1)) { memmove(l->data + col + 1, l->data + col, l->len - col); l->data[col++] = (char)key; l->len++; modified = dirty = 1; }
-            else message = "Out of memory";
+            if (sel_active && !sel_pinned) {
+                undo_begin(0, count);
+                if (delete_selection()) { l = &lines[row]; full = 1; }
+                if (!insert && col < l->len) { l->data[col++] = (char)key; modified = dirty = 1; undo_end(count); }
+                else if (reserve_line(l, l->len + 1)) { memmove(l->data + col + 1, l->data + col, l->len - col); l->data[col++] = (char)key; l->len++; modified = dirty = 1; undo_end(count); }
+                else { undo_cancel(); message = "Out of memory"; }
+            } else {
+                undo_begin(row, 1);
+                if (!insert && col < l->len) { l->data[col++] = (char)key; modified = dirty = 1; undo_end(1); }
+                else if (reserve_line(l, l->len + 1)) { memmove(l->data + col + 1, l->data + col, l->len - col); l->data[col++] = (char)key; l->len++; modified = dirty = 1; undo_end(1); }
+                else { undo_cancel(); message = "Out of memory"; }
+            }
         }
     }
     printf("\033[?1006l\033[?1002l\033[?1000l\033[r\033[0m\033[?25h\033[2J\033[H"); fflush(stdout);
