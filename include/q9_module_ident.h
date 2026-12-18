@@ -72,6 +72,7 @@ static int q9_ident_parse(q9_ident_reader read, void *ctx, uint32_t extent, stru
     if (h[0] == 0x87 && h[1] == 0xcd) { compact = 1; m->format = "Q9 6809 compact"; }
     else if (h[0] == 0x4a && h[1] == 0xfc) m->format = "Q9 68k big-endian";
     else if (h[0] == 0xfc && h[1] == 0x4a) { le = 1; m->format = "Q9 x86 little-endian"; }
+    else if (h[0] == 0x58 && h[1] == 0x36) { le = 1; m->format = "Q9 x86-64 little-endian"; }
     else if (h[0] == 0x32 && h[1] == 0x41) { le = 1; m->format = "Q9 ARM32 little-endian"; }
     else if (h[0] == 0x54 && h[1] == 0x58) { le = 1; m->format = "Q9 Xtensa little-endian"; }
     else if (h[0] == 0x79 && h[1] == 0xff) { le = 1; m->format = "Q9 ARM little-endian (ARM32/ARM64 unspecified)"; }
