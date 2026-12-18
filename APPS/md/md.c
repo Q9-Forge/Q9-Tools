@@ -13,8 +13,8 @@
 #if Q9_TOOL_RUNTIME
 #include <modes.h>
 #endif
-#include "../common/unix.h"
-#include "../common/mdrender.h"
+#include "../../UNIX/common/unix.h"
+#include "../../UNIX/common/mdrender.h"
 
 static void usage(void)
 {
