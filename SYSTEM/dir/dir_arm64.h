@@ -7,8 +7,11 @@
 #define DIR_CAPACITY 512U
 struct native_entry { char name[44]; u_int32 id; };
 #include "../../include/q9_tool_abi.h"
-#if Q9_TOOL_PARAMBLOCK
-/* ESP32 modules keep writable storage private to each invocation. */
+#if Q9_TOOL_PARAMBLOCK || defined(Q9_TOOL_PRIVATE_BYTES)
+/* Private scratch space supplied by the command runtime. */
+#ifdef Q9_TOOL_PRIVATE_BYTES
+_Static_assert(sizeof(struct native_entry)*DIR_CAPACITY<=Q9_TOOL_PRIVATE_BYTES,"directory storage");
+#endif
 extern void *q9e_tool_storage(void);
 #define entries ((struct native_entry *)q9e_tool_storage())
 #else
