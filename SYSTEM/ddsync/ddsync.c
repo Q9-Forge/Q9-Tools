@@ -70,35 +70,7 @@ static int file_matches(const char *path,uint8_t *data,unsigned size,unsigned su
     int rc=read_file(path,data,size,&n);
     return rc==1?(n==size && crc(data,n)==sum):rc;
 }
-/* One length-delimited LZ4 block, decoded only into the fixed workspace. */
-static int expand(struct workspace *w,unsigned n,unsigned size)
-{
-    unsigned in=0,out=0;
-    while(in<n) {
-        unsigned tag=w->packed[in++],len=tag>>4;
-        if(len==15) {
-            unsigned x;
-            do { if(in==n) return -1; x=w->packed[in++];len+=x; } while(x==255);
-        }
-        if(len>n-in || len>size-out) return -1;
-        memcpy(w->data+out,w->packed+in,len);
-        out+=len;in+=len;
-        if(in==n) break;
-        if(n-in<2) return -1;
-        unsigned back=q9_getle16(w->packed,in);
-        in+=2;
-        if(!back || back>out) return -1;
-        len=tag&15;
-        if(len==15) {
-            unsigned x;
-            do { if(in==n) return -1; x=w->packed[in++];len+=x; } while(x==255);
-        }
-        len+=4;
-        if(len>size-out) return -1;
-        while(len--) { w->data[out]=w->data[out-back];out++; }
-    }
-    return out==size?0:-1;
-}
+#include "q9expand.h"
 static int move_file(int dir,const char *old,const char *next)
 {
     struct q9a_rename r={0};
@@ -232,7 +204,7 @@ static int sync_file(struct workspace *w)
             at+=n;
         }
         if(size==packed) memcpy(w->data,w->packed,size);
-        else if(expand(w,packed,size)) return -1;
+        else if(q9_expand(w->packed,w->data,packed,size)) return -1;
         if(crc(w->data,size)!=sum) return -1;
     }
     if(boot && !valid_boot(w,size)) return -1;
