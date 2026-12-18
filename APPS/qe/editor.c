@@ -45,6 +45,7 @@ static int sel_sticky; /* 1 = actively dragging with arrows */
 static int sel_pinned; /* 1 = frozen selection, stays while cursor moves */
 static size_t sel_row, sel_col, sel_vcol, blk_vcol;
 static size_t sel_erow, sel_ecol, sel_evcol;
+static void sync_vcol(void);
 static char *clip_data;
 static size_t clip_len, clip_cap;
 static int clip_block;
@@ -444,6 +445,22 @@ static int block_bounds(size_t *sr, size_t *er, size_t *sv, size_t *ev)
     *ev = sel_vcol > v2 ? sel_vcol : v2;
     return *sv < *ev;
 }
+static void sync_vcol(void)
+{
+    blk_vcol = visual_col(&lines[row], col);
+}
+static int pad_to_vcol(Line *l, size_t target_v)
+{
+    size_t cur_v = visual_col(l, l->len);
+    if (cur_v < target_v) {
+        size_t pad = target_v - cur_v;
+        if (!reserve_line(l, l->len + pad)) return 0;
+        memset(l->data + l->len, ' ', pad);
+        l->len += pad;
+    }
+    col = col_from_visual(l, target_v);
+    return 1;
+}
 static void begin_selection(int mode)
 {
     if (sel_active != mode || sel_pinned) {
@@ -451,8 +468,7 @@ static void begin_selection(int mode)
         sel_pinned = 0;
         sel_row = row;
         sel_col = col;
-        sel_vcol = visual_col(&lines[row], col);
-        blk_vcol = sel_vcol;
+        sel_vcol = blk_vcol;
     }
 }
 static void put_number(unsigned long value)
@@ -603,7 +619,7 @@ static void draw(int full, int line_dirty)
     int i, nr, nc, hscrolled = 0, gutter, text_cols;
     size_t old_top = drawn_top;
     size_t old_left = left;
-    size_t v = (sel_active == 2 && !sel_pinned) ? blk_vcol : visual_col(&lines[row], col);
+    size_t v = blk_vcol;
     term_size(&nr, &nc);
     if (nr < 3) nr = 3;
     if (nc < 10) nc = 10;
@@ -697,7 +713,7 @@ static void draw(int full, int line_dirty)
         int used = 0;
         for (i = 0; i < 30 && filename[i] && used < cols - 1; i++, used++) out_char(filename[i]);
         if (cols >= 50) {
-            unsigned long r1 = (unsigned long)(row + 1), c1 = (unsigned long)(((sel_active == 2 && !sel_pinned) ? blk_vcol : col) + 1), t;
+            unsigned long r1 = (unsigned long)(row + 1), c1 = (unsigned long)(blk_vcol + 1), t;
             if (modified) { out_str(" *"); used += 2; }
             out_str("  "); used += 2;
             put_number(r1); t = r1; do { used++; t /= 10; } while (t);
@@ -896,6 +912,7 @@ static int do_undo(void)
     undo_pos--;
     row = s->b_row < count ? s->b_row : count - 1;
     col = s->b_col <= lines[row].len ? s->b_col : lines[row].len;
+    sync_vcol();
     sel_active = 0; sel_sticky = 0; sel_pinned = 0;
     modified = 1;
     message = lang_de ? "R\xc3\xbc" "ckg\xc3\xa4" "ngig" : "Undo";
@@ -910,6 +927,7 @@ static int do_redo(void)
     undo_pos++;
     row = s->a_row < count ? s->a_row : count - 1;
     col = s->a_col <= lines[row].len ? s->a_col : lines[row].len;
+    sync_vcol();
     sel_active = 0; sel_sticky = 0; sel_pinned = 0;
     modified = 1;
     message = lang_de ? "Wiederholt" : "Redo";
@@ -961,7 +979,7 @@ static int do_find(int from_next)
             }
         }
     }
-    row = hit_r; col = hit_c;
+    row = hit_r; col = hit_c; sync_vcol();
     sel_active = 1; sel_sticky = 0; sel_pinned = 1;
     sel_row = hit_r; sel_col = hit_c;
     sel_erow = hit_r; sel_ecol = hit_c + find_len;
@@ -1065,6 +1083,7 @@ static int delete_selection(void)
             col = 0;
         }
         sel_active = 0; sel_sticky = 0; sel_pinned = 0; modified = 1;
+        sync_vcol();
         return 1;
     }
     if (block_bounds(&sr, &er, &sv, &ev)) {
@@ -1078,6 +1097,7 @@ static int delete_selection(void)
             }
         }
         row = sr; col = col_from_visual(&lines[row], sv);
+        blk_vcol = sv;
         sel_active = 0; sel_sticky = 0; sel_pinned = 0; modified = 1;
         return 1;
     }
@@ -1099,7 +1119,7 @@ static int delete_selection(void)
                 (count - er - 1) * sizeof(Line));
         count -= (er - sr);
     }
-    row = sr; col = sc; sel_active = 0; sel_sticky = 0; sel_pinned = 0; modified = 1;
+    row = sr; col = sc; sync_vcol(); sel_active = 0; sel_sticky = 0; sel_pinned = 0; modified = 1;
     return 1;
 }
 static int paste_segment(Line *l, size_t at, const char *src, size_t len)
@@ -1127,7 +1147,7 @@ static int paste_clipboard(void)
     if (sel_active && !sel_pinned) delete_selection();
     if (clip_block) {
         size_t base_row = row;
-        size_t target_v = visual_col(&lines[row], col);
+        size_t target_v = blk_vcol;
         size_t line_idx = 0;
         while (i <= clip_len) {
             size_t seg = i;
@@ -1154,7 +1174,9 @@ static int paste_clipboard(void)
             i = seg + 1;
             line_idx++;
         }
+        sync_vcol();
     } else {
+        if (!pad_to_vcol(&lines[row], blk_vcol)) { message = "Out of memory"; return 0; }
         while (i < clip_len) {
             size_t seg = i;
             while (seg < clip_len && clip_data[seg] != '\n') seg++;
@@ -1180,6 +1202,7 @@ static int paste_clipboard(void)
                 i = seg;
             }
         }
+        sync_vcol();
     }
     modified = 1; message = clip_block ? "Pasted block" : "Pasted";
     return 1;
@@ -1454,7 +1477,7 @@ int main(int argc, char **argv)
                 top = top > step ? top - step : 0;
                 if (row >= top + (size_t)text_rows) {
                     row = top + (size_t)(text_rows - 1);
-                    if (col > lines[row].len) col = lines[row].len;
+                    col = col_from_visual(&lines[row], blk_vcol);
                 }
             } else if (mouse_btn == 65) {
                 size_t step = 3;
@@ -1462,7 +1485,7 @@ int main(int argc, char **argv)
                 top = top + step < max_top ? top + step : max_top;
                 if (row < top) {
                     row = top;
-                    if (col > lines[row].len) col = lines[row].len;
+                    col = col_from_visual(&lines[row], blk_vcol);
                 }
             } else if (mouse_btn == 66) {
                 left = left > 8 ? left - 8 : 0;
@@ -1493,12 +1516,12 @@ int main(int argc, char **argv)
                     }
                 } else if (mouse_btn == 0) {
                     if (sel_active) full = 1;
-                    row = nr; col = col_from_visual(&lines[row], tv);
+                    row = nr; blk_vcol = tv; col = col_from_visual(&lines[row], tv);
                     sel_active = 1; sel_sticky = 0; sel_pinned = 0;
                     sel_row = row; sel_col = col;
                 } else if (mouse_btn == 32) {
                     if (sel_active != 1 || sel_pinned) begin_selection(1);
-                    row = nr; col = col_from_visual(&lines[row], tv);
+                    row = nr; blk_vcol = tv; col = col_from_visual(&lines[row], tv);
                     full = 1;
                 } else if (mouse_btn == 2 || mouse_btn == 8) {
                     row = nr; blk_vcol = tv; col = col_from_visual(&lines[row], tv);
@@ -1518,71 +1541,55 @@ int main(int argc, char **argv)
             int mode = key >= 1021 ? 2 : 1;
             int base = key >= 1021 ? key - 10 : key;
             begin_selection(mode);
-            if (mode == 2) {
-                sel_sticky = 1;
-                if (base == 1011 && row) row--;
-                else if (base == 1012 && row + 1 < count) row++;
-                else if (base == 1013) blk_vcol++;
-                else if (base == 1014 && blk_vcol) blk_vcol--;
-                else if (base == 1015) blk_vcol = 0;
-                else if (base == 1016) blk_vcol = visual_col(&lines[row], lines[row].len);
-                col = col_from_visual(&lines[row], blk_vcol);
-            } else {
-                if (base == 1011 && row) { row--; if (col > lines[row].len) col = lines[row].len; }
-                else if (base == 1012 && row + 1 < count) { row++; if (col > lines[row].len) col = lines[row].len; }
-                else if (base == 1013) { if (col < l->len) col++; else if (row + 1 < count) { row++; col = 0; } }
-                else if (base == 1014) { if (col) col--; else if (row) { row--; col = lines[row].len; } }
-                else if (base == 1015) col = 0;
-                else if (base == 1016) col = l->len;
-            }
+            if (mode == 2) sel_sticky = 1;
+            if (base == 1011 && row) { row--; col = col_from_visual(&lines[row], blk_vcol); }
+            else if (base == 1012 && row + 1 < count) { row++; col = col_from_visual(&lines[row], blk_vcol); }
+            else if (base == 1013) {
+                if (col < l->len) { col++; sync_vcol(); }
+                else blk_vcol++;
+            } else if (base == 1014) {
+                size_t end_v = visual_col(l, l->len);
+                if (blk_vcol > end_v) blk_vcol--;
+                else if (col) { col--; sync_vcol(); }
+                else if (mode == 1 && row) { row--; col = lines[row].len; sync_vcol(); }
+            } else if (base == 1015) { col = 0; blk_vcol = 0; }
+            else if (base == 1016) { col = l->len; sync_vcol(); }
             full = 1;
         } else if (key == 1001 || key == 1002 || key == 1003 || key == 1004 ||
                    key == 1005 || key == 1006 || key == 1009 || key == 1010 ||
                    key == 21 || key == 4) {
             if (sel_active && !sel_sticky && !sel_pinned) { sel_active = 0; full = 1; }
-            if (sel_active == 2 && !sel_pinned) {
-                if (key == 1001 && row) row--;
-                else if (key == 1002 && row + 1 < count) row++;
-                else if (key == 1003) blk_vcol++;
-                else if (key == 1004 && blk_vcol) blk_vcol--;
-                else if (key == 1005) blk_vcol = 0;
-                else if (key == 1006) blk_vcol = visual_col(&lines[row], lines[row].len);
-                else if (key == 1009 || key == 21) {
-                    size_t page = (size_t)(rows > 3 ? rows - 3 : 1);
-                    row = row > page ? row - page : 0;
-                } else if (key == 1010 || key == 4) {
-                    size_t page = (size_t)(rows > 3 ? rows - 3 : 1);
-                    row = row + page < count ? row + page : count - 1;
-                }
+            if (key == 1001 && row) { row--; col = col_from_visual(&lines[row], blk_vcol); }
+            else if (key == 1002 && row + 1 < count) { row++; col = col_from_visual(&lines[row], blk_vcol); }
+            else if (key == 1003) {
+                if (col < l->len) { col++; sync_vcol(); }
+                else blk_vcol++;
+            } else if (key == 1004) {
+                size_t end_v = visual_col(l, l->len);
+                if (blk_vcol > end_v) blk_vcol--;
+                else if (col) { col--; sync_vcol(); }
+                else if (sel_active != 2 && row) { row--; col = lines[row].len; sync_vcol(); }
+            } else if (key == 1005) { col = 0; blk_vcol = 0; }
+            else if (key == 1006) { col = l->len; sync_vcol(); }
+            else if (key == 1009 || key == 21) {
+                size_t page = (size_t)(rows > 3 ? rows - 3 : 1);
+                row = row > page ? row - page : 0;
                 col = col_from_visual(&lines[row], blk_vcol);
-                full = 1;
-            } else {
-                if (key == 1001 && row) { row--; if (col > lines[row].len) col = lines[row].len; }
-                else if (key == 1002 && row + 1 < count) { row++; if (col > lines[row].len) col = lines[row].len; }
-                else if (key == 1003) { if (col < l->len) col++; else if (row + 1 < count) { row++; col = 0; } }
-                else if (key == 1004) { if (col) col--; else if (row) { row--; col = lines[row].len; } }
-                else if (key == 1005) col = 0;
-                else if (key == 1006) col = l->len;
-                else if (key == 1009 || key == 21) {
-                    size_t page = (size_t)(rows > 3 ? rows - 3 : 1);
-                    row = row > page ? row - page : 0;
-                    if (col > lines[row].len) col = lines[row].len;
-                } else if (key == 1010 || key == 4) {
-                    size_t page = (size_t)(rows > 3 ? rows - 3 : 1);
-                    row = row + page < count ? row + page : count - 1;
-                    if (col > lines[row].len) col = lines[row].len;
-                }
-                if (sel_active && sel_sticky) full = 1;
+            } else if (key == 1010 || key == 4) {
+                size_t page = (size_t)(rows > 3 ? rows - 3 : 1);
+                row = row + page < count ? row + page : count - 1;
+                col = col_from_visual(&lines[row], blk_vcol);
             }
+            if (sel_active && sel_sticky) full = 1;
         } else if (key == 13 || key == 10) {
             if (sel_active && !sel_pinned) {
                 undo_begin(0, count);
                 delete_selection();
-                if (split_line()) { undo_end(count); modified = 1; full = 1; }
+                if (split_line()) { blk_vcol = 0; undo_end(count); modified = 1; full = 1; }
                 else { undo_cancel(); message = "Out of memory"; }
             } else {
                 undo_begin(row, 1);
-                if (split_line()) { undo_end(2); modified = 1; full = 1; }
+                if (split_line()) { blk_vcol = 0; undo_end(2); modified = 1; full = 1; }
                 else { undo_cancel(); message = "Out of memory"; }
             }
         } else if (key == 127 || key == 8) {
@@ -1590,15 +1597,17 @@ int main(int argc, char **argv)
                 undo_begin(0, count);
                 if (delete_selection()) { undo_end(count); full = 1; }
                 else undo_cancel();
+            } else if (blk_vcol > visual_col(l, l->len)) {
+                blk_vcol--;
             } else if (col) {
                 undo_begin(row, 1);
                 memmove(l->data + col - 1, l->data + col, l->len - col);
-                l->len--; col--; modified = dirty = 1;
+                l->len--; col--; sync_vcol(); modified = dirty = 1;
                 undo_end(1);
             } else if (row) {
                 size_t pos = lines[row - 1].len;
                 undo_begin(row - 1, 2);
-                if (join_next(row - 1)) { row--; col = pos; undo_end(1); modified = full = 1; }
+                if (join_next(row - 1)) { row--; col = pos; sync_vcol(); undo_end(1); modified = full = 1; }
                 else { undo_cancel(); message = "Out of memory"; }
             }
         } else if (key == 1008) {
@@ -1609,24 +1618,26 @@ int main(int argc, char **argv)
             } else if (col < l->len) {
                 undo_begin(row, 1);
                 memmove(l->data + col, l->data + col + 1, l->len - col - 1);
-                l->len--; modified = dirty = 1;
+                l->len--; sync_vcol(); modified = dirty = 1;
                 undo_end(1);
             } else if (row + 1 < count) {
                 undo_begin(row, 2);
-                if (join_next(row)) { undo_end(1); modified = full = 1; }
+                if (join_next(row)) { sync_vcol(); undo_end(1); modified = full = 1; }
                 else { undo_cancel(); message = "Out of memory"; }
             }
         } else if (key == 9 || (key >= 32 && key <= 255)) {
             if (sel_active && !sel_pinned) {
                 undo_begin(0, count);
                 if (delete_selection()) { l = &lines[row]; full = 1; }
-                if (!insert && col < l->len) { l->data[col++] = (char)key; modified = dirty = 1; undo_end(count); }
-                else if (reserve_line(l, l->len + 1)) { memmove(l->data + col + 1, l->data + col, l->len - col); l->data[col++] = (char)key; l->len++; modified = dirty = 1; undo_end(count); }
+                if (!pad_to_vcol(l, blk_vcol)) { undo_cancel(); message = "Out of memory"; }
+                else if (!insert && col < l->len) { l->data[col++] = (char)key; sync_vcol(); modified = dirty = 1; undo_end(count); }
+                else if (reserve_line(l, l->len + 1)) { memmove(l->data + col + 1, l->data + col, l->len - col); l->data[col++] = (char)key; l->len++; sync_vcol(); modified = dirty = 1; undo_end(count); }
                 else { undo_cancel(); message = "Out of memory"; }
             } else {
                 undo_begin(row, 1);
-                if (!insert && col < l->len) { l->data[col++] = (char)key; modified = dirty = 1; undo_end(1); }
-                else if (reserve_line(l, l->len + 1)) { memmove(l->data + col + 1, l->data + col, l->len - col); l->data[col++] = (char)key; l->len++; modified = dirty = 1; undo_end(1); }
+                if (!pad_to_vcol(l, blk_vcol)) { undo_cancel(); message = "Out of memory"; }
+                else if (!insert && col < l->len) { l->data[col++] = (char)key; sync_vcol(); modified = dirty = 1; undo_end(1); }
+                else if (reserve_line(l, l->len + 1)) { memmove(l->data + col + 1, l->data + col, l->len - col); l->data[col++] = (char)key; l->len++; sync_vcol(); modified = dirty = 1; undo_end(1); }
                 else { undo_cancel(); message = "Out of memory"; }
             }
         }
