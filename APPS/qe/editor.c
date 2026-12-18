@@ -13,17 +13,19 @@ typedef struct {
     const char *gutter;
     const char *gutter_cur;
     const char *selection;
+    const char *match;
 } Theme;
 static Theme theme = {
     "\033[44;97m", "\033[46;30m", "\033[40;37m",
-    "\033[44;97m", "\033[7m", "\033[44;97m", "\033[46;30m"
+    "\033[44;97m", "\033[7m", "\033[44;97m", "\033[46;30m", "\033[1;33m"
 };
 static Line *lines;
 static size_t count, capacity, row, col, top, left, prev_row, drawn_top;
 static int rows = 24, cols = 80, insert = 1, modified, default_eol = 1, show_numbers;
 static int lang_de, menu_open, menu_idx, menu_item;
-static int find_mode;
+static int find_mode, find_hl;
 static char find_buf[128];
+static char find_msg[48];
 static size_t find_len;
 
 #define UNDO_MAX 64
@@ -499,8 +501,8 @@ static void draw_gutter(size_t index)
 static void draw_line(size_t index, int screenrow)
 {
     size_t i, v = 0, sr = 0, sc = 0, er = 0, ec = 0, sv = 0, ev = 0;
-    int printed = 0, has_sel = 0, has_blk = 0, has_whole = 0, in_sel = 0;
-    size_t sel_s = 0, sel_e = 0;
+    int printed = 0, has_sel = 0, has_blk = 0, has_whole = 0, cur_style = 0;
+    size_t sel_s = 0, sel_e = 0, match_end = 0;
     int text_cols = cols - gutter_width();
     if (text_cols < 1) text_cols = 1;
     position(screenrow, 1);
@@ -520,6 +522,14 @@ static void draw_line(size_t index, int screenrow)
             unsigned char c = (unsigned char)l->data[i];
             size_t seq_end = i + 1;
             int want_stream = has_whole || (has_sel && i >= sel_s && i < sel_e);
+            int in_match = 0;
+            if (find_hl && find_len > 0) {
+                if (i >= match_end && i + find_len <= l->len &&
+                    memcmp(l->data + i, find_buf, find_len) == 0) {
+                    match_end = i + find_len;
+                }
+                if (i < match_end) in_match = 1;
+            }
             if (c >= 0x80) {
                 while (seq_end < l->len && is_utf8_cont((unsigned char)l->data[seq_end])) seq_end++;
             }
@@ -528,18 +538,28 @@ static void draw_line(size_t index, int screenrow)
                 size_t j;
                 for (j = 0; j < width && printed < text_cols; j++, v++) {
                     if (v >= left) {
-                        int want = has_blk ? (v >= sv && v < ev ? 1 : 0) : want_stream;
-                        if (want && !in_sel) { out_str(theme.selection); in_sel = 1; }
-                        else if (!want && in_sel) { out_str("\033[0m"); in_sel = 0; }
+                        int want_sel = has_blk ? (v >= sv && v < ev ? 1 : 0) : want_stream;
+                        int want_style = want_sel ? 1 : (in_match ? 2 : 0);
+                        if (want_style != cur_style) {
+                            if (cur_style) out_str("\033[0m");
+                            if (want_style == 1) out_str(theme.selection);
+                            else if (want_style == 2) out_str(theme.match);
+                            cur_style = want_style;
+                        }
                         out_char(' ');
                         printed++;
                     }
                 }
             } else {
                 if (v >= left) {
-                    int want = has_blk ? (v >= sv && v < ev ? 1 : 0) : want_stream;
-                    if (want && !in_sel) { out_str(theme.selection); in_sel = 1; }
-                    else if (!want && in_sel) { out_str("\033[0m"); in_sel = 0; }
+                    int want_sel = has_blk ? (v >= sv && v < ev ? 1 : 0) : want_stream;
+                    int want_style = want_sel ? 1 : (in_match ? 2 : 0);
+                    if (want_style != cur_style) {
+                        if (cur_style) out_str("\033[0m");
+                        if (want_style == 1) out_str(theme.selection);
+                        else if (want_style == 2) out_str(theme.match);
+                        cur_style = want_style;
+                    }
                     if (c < 32 || c == 127) {
                         out_char('?');
                     } else {
@@ -553,25 +573,28 @@ static void draw_line(size_t index, int screenrow)
             i = seq_end;
         }
         if (has_whole) {
-            if (!in_sel) { out_str(theme.selection); in_sel = 1; }
+            if (cur_style != 1) { if (cur_style) out_str("\033[0m"); out_str(theme.selection); cur_style = 1; }
             while (printed < text_cols) { out_char(' '); printed++; }
         } else if (has_blk && ev > v) {
             while (v < ev && printed < text_cols) {
                 if (v >= left) {
-                    int want = v >= sv && v < ev;
-                    if (want && !in_sel) { out_str(theme.selection); in_sel = 1; }
-                    else if (!want && in_sel) { out_str("\033[0m"); in_sel = 0; }
+                    int want_style = (v >= sv && v < ev) ? 1 : 0;
+                    if (want_style != cur_style) {
+                        if (cur_style) out_str("\033[0m");
+                        if (want_style == 1) out_str(theme.selection);
+                        cur_style = want_style;
+                    }
                     out_char(' ');
                     printed++;
                 }
                 v++;
             }
         } else if (has_sel && index < er && printed < text_cols && v >= left) {
-            if (!in_sel) { out_str(theme.selection); in_sel = 1; }
+            if (cur_style != 1) { if (cur_style) out_str("\033[0m"); out_str(theme.selection); cur_style = 1; }
             out_char(' ');
             printed++;
         }
-        if (in_sel) out_str("\033[0m");
+        if (cur_style) out_str("\033[0m");
     }
     out_str("\033[K");
 }
@@ -895,16 +918,18 @@ static int do_redo(void)
 static int do_find(int from_next)
 {
     size_t pass, r, start_r = row, start_c = col;
-    if (!find_len) { message = lang_de ? "Kein Suchbegriff" : "Empty search"; return 0; }
+    size_t hit_r = 0, hit_c = 0, total = 0, cur_num = 0;
+    int found = 0, wrapped = 0;
+    if (!find_len) { find_hl = 0; message = lang_de ? "Kein Suchbegriff" : "Empty search"; return 0; }
     if (from_next) {
         if (start_c < lines[start_r].len) start_c++;
         else if (start_r + 1 < count) { start_r++; start_c = 0; }
         else { start_r = 0; start_c = 0; }
     }
-    for (pass = 0; pass < 2; pass++) {
+    for (pass = 0; pass < 2 && !found; pass++) {
         size_t r_from = pass == 0 ? start_r : 0;
         size_t r_to = pass == 0 ? count : start_r + 1;
-        for (r = r_from; r < r_to; r++) {
+        for (r = r_from; r < r_to && !found; r++) {
             Line *l = &lines[r];
             size_t c_from = (pass == 0 && r == start_r) ? start_c : 0;
             size_t c_end = (pass == 1 && r == start_r) ? start_c : l->len;
@@ -912,18 +937,41 @@ static int do_find(int from_next)
             if (l->len < find_len) continue;
             for (pos = c_from; pos + find_len <= l->len && pos <= c_end; pos++) {
                 if (memcmp(l->data + pos, find_buf, find_len) == 0) {
-                    row = r; col = pos + find_len;
-                    sel_active = 1; sel_sticky = 0; sel_pinned = 1;
-                    sel_row = r; sel_col = pos;
-                    sel_erow = r; sel_ecol = pos + find_len;
-                    if (pass == 1) message = lang_de ? "Von vorn gesucht" : "Wrapped to top";
-                    return 1;
+                    hit_r = r; hit_c = pos; found = 1; wrapped = (pass == 1);
+                    break;
                 }
             }
         }
     }
-    message = lang_de ? "Nicht gefunden" : "Not found";
-    return 0;
+    if (!found) {
+        find_hl = 0;
+        message = lang_de ? "Nicht gefunden" : "Not found";
+        return 0;
+    }
+    for (r = 0; r < count; r++) {
+        Line *l = &lines[r];
+        size_t pos = 0;
+        while (pos + find_len <= l->len) {
+            if (memcmp(l->data + pos, find_buf, find_len) == 0) {
+                total++;
+                if (r == hit_r && pos == hit_c) cur_num = total;
+                pos += find_len;
+            } else {
+                pos++;
+            }
+        }
+    }
+    row = hit_r; col = hit_c;
+    sel_active = 1; sel_sticky = 0; sel_pinned = 1;
+    sel_row = hit_r; sel_col = hit_c;
+    sel_erow = hit_r; sel_ecol = hit_c + find_len;
+    find_hl = 1;
+    sprintf(find_msg, "%s %lu/%lu%s",
+            lang_de ? "Treffer" : "Match",
+            (unsigned long)cur_num, (unsigned long)total,
+            wrapped ? (lang_de ? " (vorn)" : " (wrap)") : "");
+    message = find_msg;
+    return 1;
 }
 static int copy_selection(void)
 {
@@ -1344,7 +1392,7 @@ int main(int argc, char **argv)
         if (key != 17) quit_pending = 0;
         l = &lines[row];
         if (key == 1031) {
-            sel_active = 0; sel_sticky = 0; sel_pinned = 0;
+            sel_active = 0; sel_sticky = 0; sel_pinned = 0; find_hl = 0;
             message = lang_de ? "Auswahl aufgehoben" : "Selection cleared";
             full = 1;
         } else if (key == 1032) {
