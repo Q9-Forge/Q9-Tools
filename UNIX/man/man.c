@@ -46,11 +46,26 @@ struct q9_globals {
 };
 Q9_GLOBALS_DEFINE;
 
-// Suffixes of a page without a given section, in search order. A table of characters, not of
-// pointers: x86 and ESP32 modules allow no absolute addresses.
+// Suffixes of a page without a given section, in search order. A switch instead of a pointer
+// table or 2D array: works on QCC/68k and needs no absolute addresses on x86/ESP32.
 #define PAGE_SUFFIXES   11
-static const char page_suffixes[PAGE_SUFFIXES][5] = { ".1", ".2", ".3", ".4", ".5", ".6", ".7", ".8",
-                                                      ".9", "", ".txt" };
+static const char *page_suffix(int index)
+{
+    switch (index) {
+    case 0:  return ".1";
+    case 1:  return ".2";
+    case 2:  return ".3";
+    case 3:  return ".4";
+    case 4:  return ".5";
+    case 5:  return ".6";
+    case 6:  return ".7";
+    case 7:  return ".8";
+    case 8:  return ".9";
+    case 9:  return "";
+    case 10: return ".txt";
+    default: return "";
+    }
+}
 
 //-------------------------------------------------------------------------------------------------
 // Function:    usage
@@ -170,7 +185,7 @@ static int find_page(const char *name, const char *section, char *path)
                 sprintf(file, "%s.%s", name, section);
             } else {
                 if (strlen(name) + 5 >= sizeof file) return 0;
-                sprintf(file, "%s%s", name, page_suffixes[suffix]);
+                sprintf(file, "%s%s", name, page_suffix(suffix));
             }
             if (u_join(path, Q9G.dirs[index], file) && stat(path, &info) == 0 && !(info.st_mode & S_IFDIR))
                 return 1;
