@@ -4,7 +4,7 @@
 // Description: List the entries of RBF directories, optionally recursive or with file
 //              details.
 // Owner:       afoe / cla
-// Version:     0.15
+// Version:     0.16
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //
@@ -18,6 +18,7 @@
 // 26-11-26| 0.13| Check combined path length before formatting into buffer in make_path    | gud
 // 26-11-26| 0.14| Reword usage lines                                                       | gud
 // 26-12-12| 0.15| OS-9000 entries: date from fd_mtime in the extended listing (dir_arm64.h)| cla
+// 26-12-18| 0.16| 68k: support combined short options (-ae, -xae) and -x execution dir     | gud
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include "../../include/q9_tool_abi.h"
@@ -27,12 +28,27 @@
 #include "dir_arm64.h"
 #else
 #include <dir.h>
+#include <modes.h>
+#include <rbf.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include <UNIX/stat.h>
 
 extern int stat(const char *, struct stat *);
+
+struct entry_info {
+    unsigned short mode;
+    unsigned int uid;
+    unsigned int gid;
+    unsigned long size;
+    int has_date;
+    int year;
+    int month;
+    int day;
+    int hour;
+    int minute;
+};
 
 struct name_node {
     char *name;
@@ -48,6 +64,7 @@ struct list_options {
     int show_dirs;
     int recursive;
     int no_descend;
+    int execution;
     int max_depth;
 };
 
@@ -167,25 +184,106 @@ static int make_path(char *buffer, int size, const char *directory,
 }
 
 //-------------------------------------------------------------------------------------------------
+// Function:    read_entry_info
+// Description: Read metadata for one entry, using the execution directory when execution is set.
+// Parameter:   const char *path                        full path to entry
+//              int execution                           1 to resolve in execution directory (-x)
+//              struct entry_info *out                  receives mode, owner, size and timestamp
+// Return:      int                                     0 on success, -1 on error
+//-------------------------------------------------------------------------------------------------
+static int read_entry_info(const char *path, int execution,
+                           struct entry_info *out)
+{
+    if (!execution) {
+        struct stat info;
+        struct tm *modified;
+
+        if (stat(path, &info) != 0)
+            return -1;
+        out->mode = info.st_mode;
+        out->uid = info.st_uid;
+        out->gid = info.st_gid;
+        out->size = info.st_size;
+        modified = info.st_mtime == 0 ? NULL : localtime(&info.st_mtime);
+        /* The Q9 time library represents an unset date as its
+           1999-11-30 epoch; dir prints that value as 00/00/00. */
+        if (modified != NULL && modified->tm_year == 99 &&
+            modified->tm_mon == 10 && modified->tm_mday == 30)
+            modified = NULL;
+        if (modified != NULL) {
+            out->has_date = 1;
+            out->year = modified->tm_year % 100;
+            out->month = modified->tm_mon + 1;
+            out->day = modified->tm_mday;
+            out->hour = modified->tm_hour;
+            out->minute = modified->tm_min;
+        } else {
+            out->has_date = 0;
+        }
+        return 0;
+    } else {
+        path_id p;
+        fd_stats fd;
+        error_code err;
+        unsigned long size;
+        int month;
+        int day;
+
+        err = _os_open(path, FAM_READ | FAM_EXEC, &p);
+        if (err != 0)
+            err = _os_open(path, FAM_READ | FAM_DIR | FAM_EXEC, &p);
+        if (err != 0)
+            return -1;
+        err = _os_gs_fd(p, sizeof(fd_stats), &fd);
+        _os_close(p);
+        if (err != 0)
+            return -1;
+        size = fd._filler_8[1] & 0xff;
+        size = (size << 8) | (fd._filler_8[2] & 0xff);
+        size = (size << 8) | (fd._filler_8[3] & 0xff);
+        size = (size << 8) | (fd._filler_8[4] & 0xff);
+        out->mode = (unsigned short)(fd.fd_att & 0xff);
+        out->uid = (unsigned int)(fd.fd_own_user & 0xff);
+        out->gid = (unsigned int)(fd.fd_own_group & 0xff);
+        out->size = size;
+        month = fd.fd_date[1] & 0xff;
+        day = fd.fd_date[2] & 0xff;
+        if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+            out->has_date = 1;
+            out->year = (fd.fd_date[0] & 0xff) % 100;
+            out->month = month;
+            out->day = day;
+            out->hour = fd.fd_date[3] & 0xff;
+            out->minute = fd.fd_date[4] & 0xff;
+        } else {
+            out->has_date = 0;
+        }
+        return 0;
+    }
+}
+
+//-------------------------------------------------------------------------------------------------
 // Function:    entry_is_directory
 // Description: Check whether an entry of a directory is itself a directory.
 // Parameter:   const char *directory                   directory name
 //              const char *name                        entry name in that directory
+//              int execution                           1 to resolve in execution directory (-x)
 // Return:      int                                     1 for a directory, else 0
 //-------------------------------------------------------------------------------------------------
-static int entry_is_directory(const char *directory, const char *name)
+static int entry_is_directory(const char *directory, const char *name,
+                              int execution)
 {
     char path[256];
-    struct stat info;
+    struct entry_info info;
 
     if (!make_path(path, sizeof path, directory, name))
         return 0;
-    if (stat(path, &info) != 0)
+    if (read_entry_info(path, execution, &info) != 0)
         return 0;
     /* Q9 keeps the permission bits in the same mode word.  A directory
        therefore has S_IFDIR set in addition to its access attributes; an
        exact masked comparison would reject values such as $00bf. */
-    return (info.st_mode & S_IFDIR) != 0;
+    return (info.mode & S_IFDIR) != 0;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -259,39 +357,33 @@ static void print_names(struct name_node *head, const char *directory,
     char display[80];
     char full_name[256];
     char attributes[9];
-    struct stat info;
-    struct tm *modified;
+    struct entry_info info;
     int is_directory;
 
     column = 0;
     while (head != NULL) {
-        is_directory = entry_is_directory(directory, head->name);
+        is_directory = entry_is_directory(directory, head->name,
+                                          options->execution);
         if (options->show_dirs && is_directory)
             sprintf(display, "%s/", head->name);
         else
             strcpy(display, head->name);
 
-        if (options->extended &&  make_path(path, sizeof path, 
-          directory, head->name) && stat(path, &info) == 0) {
-            format_attributes(info.st_mode, attributes);
-            modified = info.st_mtime == 0 ? NULL : localtime(&info.st_mtime);
-            /* The Q9 time library represents an unset date as its
-               1999-11-30 epoch; dir prints that value as 00/00/00. */
-            if (modified != NULL && modified->tm_year == 99 &&
-                modified->tm_mon == 10 && modified->tm_mday == 30)
-                modified = NULL;
-            if (modified != NULL) {
+        if (options->extended && make_path(path, sizeof path,
+          directory, head->name) &&
+          read_entry_info(path, options->execution, &info) == 0) {
+            format_attributes(info.mode, attributes);
+            if (info.has_date) {
                 printf("%3u.%-3u %02d/%02d/%02d %02d%02d   ",
-                       info.st_uid, info.st_gid,
-                       modified->tm_year % 100, modified->tm_mon + 1,
-                       modified->tm_mday, modified->tm_hour,
-                       modified->tm_min);
+                       info.uid, info.gid,
+                       info.year, info.month, info.day,
+                       info.hour, info.minute);
             } else {
                 printf("%3u.%-3u 00/00/00 0000   ",
-                       info.st_uid, info.st_gid);
+                       info.uid, info.gid);
             }
             printf("%-8s %6lX %9lu %-s\015", attributes,
-                   (unsigned long)head->address, info.st_size, display);
+                   (unsigned long)head->address, info.size, display);
         } else if (options->unformatted) {
             if (make_path(full_name, sizeof full_name, directory,
                           head->name))
@@ -334,24 +426,63 @@ static int list_directory(const char *path, const struct list_options *options,
 
     if (depth > 32)
         return 1;
-    directory = opendir(path);
-    if (directory == NULL) {
-        fprintf(stderr, "dir: cannot open %s\015", path);
-        return 1;
-    }
-
     names = NULL;
-    while ((entry = readdir(directory)) != NULL) {
-        if (!options->all_files && entry->d_name[0] == '.')
-            continue;
-        if (options->recursive &&
-            (strcmp(entry->d_name, ".") == 0 ||
-             strcmp(entry->d_name, "..") == 0))
-            continue;
+    if (!options->execution) {
+        directory = opendir(path);
+        if (directory == NULL) {
+            fprintf(stderr, "dir: cannot open %s\015", path);
+            return 1;
+        }
+        while ((entry = readdir(directory)) != NULL) {
+            if (!options->all_files && entry->d_name[0] == '.')
+                continue;
+            if (options->recursive &&
+                (strcmp(entry->d_name, ".") == 0 ||
+                 strcmp(entry->d_name, "..") == 0))
+                continue;
             names = add_name(names, entry->d_name, entry->d_addr,
                              options->sorted);
+        }
+        closedir(directory);
+    } else {
+        path_id p;
+        unsigned char rec[32];
+        char name[29];
+        u_int32 count;
+        int i;
+        long addr;
+
+        if (_os_open(path, FAM_READ | FAM_DIR | FAM_EXEC, &p) != 0) {
+            fprintf(stderr, "dir: cannot open %s\015", path);
+            return 1;
+        }
+        for (;;) {
+            count = 32;
+            if (_os_read(p, (char *)rec, &count) != 0 || count != 32)
+                break;
+            if (rec[0] == 0)
+                continue;
+            for (i = 0; i < 28; ++i) {
+                unsigned char ch = rec[i];
+                name[i] = (char)(ch & 0x7f);
+                if (ch & 0x80) {
+                    ++i;
+                    break;
+                }
+                if (ch == 0)
+                    break;
+            }
+            name[i] = 0;
+            if (!options->all_files && name[0] == '.')
+                continue;
+            if (options->recursive &&
+                (strcmp(name, ".") == 0 || strcmp(name, "..") == 0))
+                continue;
+            addr = ((long)rec[29] << 16) | ((long)rec[30] << 8) | (long)rec[31];
+            names = add_name(names, name, addr, options->sorted);
+        }
+        _os_close(p);
     }
-    closedir(directory);
 
     if (options->no_descend && options->recursive) {
         printf("%s\015", path);
@@ -369,7 +500,7 @@ static int list_directory(const char *path, const struct list_options *options,
     if (options->recursive && !options->no_descend && depth < options->max_depth) {
         item = names;
         while (item != NULL) {
-            if (entry_is_directory(path, item->name) &&
+            if (entry_is_directory(path, item->name, options->execution) &&
                 make_path(child, sizeof child, path, item->name))
                 list_directory(child, options, depth + 1);
             item = item->next;
@@ -419,72 +550,70 @@ int main(int argc, char **argv)
     options.show_dirs = 0;
     options.recursive = 0;
     options.no_descend = 0;
+    options.execution = 0;
     options.max_depth = 32;
     path_count = 0;
     path_list = NULL;
 
     while (--argc > 0) {
         ++argv;
-        if (strcmp(*argv, "-?") == 0) {
-            usage();
-            return 0;
-        }
-        if (strcmp(*argv, "-a") == 0) {
-            options.all_files = 1;
-            continue;
-        }
-        if (strcmp(*argv, "-u") == 0) {
-            options.unformatted = 1;
-            continue;
-        }
-        if (strcmp(*argv, "-s") == 0) {
-            options.sorted = 0;
-            continue;
-        }
-        if (strcmp(*argv, "-e") == 0) {
-            options.extended = 1;
-            continue;
-        }
-        if (strcmp(*argv, "-d") == 0) {
-            options.show_dirs = 1;
-            continue;
-        }
-        if (strcmp(*argv, "-r") == 0) {
-            options.recursive = 1;
-            continue;
-        }
-        if (strncmp(*argv, "-r=", 3) == 0) {
-            char *end;
-            long value;
+        if ((*argv)[0] == '-') {
+            const char *opt = *argv + 1;
 
-            value = strtol(*argv + 3, &end, 10);
-            if (*(*argv + 3) == 0 || *end != 0 || value < 1 || value > 32) {
-                fputs("dir: illegal size for -r option\015", stderr);
+            if (*opt == 0) {
+                usage();
                 return 1;
             }
-            options.recursive = 1;
-            options.max_depth = (int)value;
+            while (*opt != 0) {
+                char flag = *opt++;
+
+                if (flag == '?') {
+                    usage();
+                    return 0;
+                }
+                if (flag == 'a') {
+                    options.all_files = 1;
+                } else if (flag == 'u') {
+                    options.unformatted = 1;
+                } else if (flag == 's') {
+                    options.sorted = 0;
+                } else if (flag == 'e') {
+                    options.extended = 1;
+                } else if (flag == 'd') {
+                    options.show_dirs = 1;
+                } else if (flag == 'n') {
+                    options.no_descend = 1;
+                } else if (flag == 'x') {
+                    options.execution = 1;
+                } else if (flag == 'r') {
+                    options.recursive = 1;
+                    if (*opt == '=') {
+                        char *end;
+                        long value;
+
+                        value = strtol(opt + 1, &end, 10);
+                        if (opt[1] == 0 || *end != 0 ||
+                            value < 1 || value > 32) {
+                            fputs("dir: illegal size for -r option\015", stderr);
+                            return 1;
+                        }
+                        options.max_depth = (int)value;
+                        break;
+                    }
+                } else if (flag == 'z') {
+                    if (*opt == '=') {
+                        path_list = fopen(opt + 1, "r");
+                        if (path_list == NULL)
+                            return 1;
+                        break;
+                    }
+                    path_list = stdin;
+                } else {
+                    usage();
+                    return 1;
+                }
+            }
             continue;
-        }
-        if (strcmp(*argv, "-n") == 0) {
-            options.no_descend = 1;
-            continue;
-        }
-        if (strcmp(*argv, "-x") == 0)
-            continue;
-        if (strcmp(*argv, "-z") == 0) {
-            path_list = stdin;
-            continue;
-        }
-        if (strncmp(*argv, "-z=", 3) == 0) {
-            path_list = fopen(*argv + 3, "r");
-            if (path_list == NULL)
-                return 1;
-            continue;
-        }
-        if (**argv == '-') {
-            usage();
-            return 1;
         }
         if (path_count == 64) {
             usage();
