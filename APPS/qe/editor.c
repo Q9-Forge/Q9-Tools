@@ -4,131 +4,42 @@
 #include <string.h>
 #include "terminal.h"
 #include "syntax.h"
+#include "config.h"
 
 typedef struct { char *data; size_t len, cap; int eol; } Line;
-typedef struct {
-    const char *menu;
-    const char *menu_sel;
-    const char *menu_box;
-    const char *status;
-    const char *gutter;
-    const char *gutter_cur;
-    const char *selection;
-    const char *match;
-    const char *syn_kw;
-    const char *syn_type;
-    const char *syn_str;
-    const char *syn_num;
-    const char *syn_com;
-    const char *syn_pre;
-} Theme;
-static Theme theme;
-static int theme_idx;
-#define THEME_COUNT 5
-static const char *theme_name(int idx)
-{
-    switch (idx) {
-    case 1: return "Green";
-    case 2: return "Amber";
-    case 3: return "Coffee";
-    case 4: return "Air";
-    default: return "Ocean";
-    }
-}
-static void apply_theme(int idx)
-{
-    theme_idx = idx % THEME_COUNT;
-    if (theme_idx == 1) { /* Green */
-        theme.menu       = "\033[42;30m";
-        theme.menu_sel   = "\033[102;30m";
-        theme.menu_box   = "\033[40;92m";
-        theme.status     = "\033[42;30m";
-        theme.gutter     = "\033[40;32m";
-        theme.gutter_cur = "\033[42;30m";
-        theme.selection  = "\033[102;30m";
-        theme.match      = "\033[1;97m";
-        theme.syn_kw     = "\033[1;92m";
-        theme.syn_type   = "\033[96m";
-        theme.syn_str    = "\033[93m";
-        theme.syn_num    = "\033[97m";
-        theme.syn_com    = "\033[2;32m";
-        theme.syn_pre    = "\033[1;32m";
-    } else if (theme_idx == 2) { /* Amber */
-        theme.menu       = "\033[43;30m";
-        theme.menu_sel   = "\033[103;30m";
-        theme.menu_box   = "\033[40;93m";
-        theme.status     = "\033[43;30m";
-        theme.gutter     = "\033[40;33m";
-        theme.gutter_cur = "\033[43;30m";
-        theme.selection  = "\033[103;30m";
-        theme.match      = "\033[1;97m";
-        theme.syn_kw     = "\033[1;93m";
-        theme.syn_type   = "\033[91m";
-        theme.syn_str    = "\033[97m";
-        theme.syn_num    = "\033[95m";
-        theme.syn_com    = "\033[2;33m";
-        theme.syn_pre    = "\033[1;31m";
-    } else if (theme_idx == 3) { /* Coffee */
-        theme.menu       = "\033[41;97m";
-        theme.menu_sel   = "\033[43;30m";
-        theme.menu_box   = "\033[40;33m";
-        theme.status     = "\033[41;97m";
-        theme.gutter     = "\033[40;31m";
-        theme.gutter_cur = "\033[43;30m";
-        theme.selection  = "\033[43;30m";
-        theme.match      = "\033[1;93m";
-        theme.syn_kw     = "\033[1;91m";
-        theme.syn_type   = "\033[33m";
-        theme.syn_str    = "\033[93m";
-        theme.syn_num    = "\033[95m";
-        theme.syn_com    = "\033[32m";
-        theme.syn_pre    = "\033[1;33m";
-    } else if (theme_idx == 4) { /* Air */
-        theme.menu       = "\033[47;30m";
-        theme.menu_sel   = "\033[44;97m";
-        theme.menu_box   = "\033[47;30m";
-        theme.status     = "\033[47;30m";
-        theme.gutter     = "\033[47;30m";
-        theme.gutter_cur = "\033[44;97m";
-        theme.selection  = "\033[107;30m";
-        theme.match      = "\033[1;96m";
-        theme.syn_kw     = "\033[1;94m";
-        theme.syn_type   = "\033[36m";
-        theme.syn_str    = "\033[33m";
-        theme.syn_num    = "\033[35m";
-        theme.syn_com    = "\033[32m";
-        theme.syn_pre    = "\033[1;97m";
-    } else { /* Ocean */
-        theme.menu       = "\033[44;97m";
-        theme.menu_sel   = "\033[46;30m";
-        theme.menu_box   = "\033[40;97m";
-        theme.status     = "\033[44;97m";
-        theme.gutter     = "\033[40;36m";
-        theme.gutter_cur = "\033[44;97m";
-        theme.selection  = "\033[46;30m";
-        theme.match      = "\033[1;93m";
-        theme.syn_kw     = "\033[1;96m";
-        theme.syn_type   = "\033[36m";
-        theme.syn_str    = "\033[93m";
-        theme.syn_num    = "\033[95m";
-        theme.syn_com    = "\033[32m";
-        theme.syn_pre    = "\033[1;94m";
-    }
-}
 static int syntax_mode;
+static int color_open, color_idx;
 static unsigned char line_toks[4096];
 static char export_msg[64];
 static const char *theme_syn(int tok)
 {
     switch (tok) {
-    case TOK_KEYWORD: return theme.syn_kw;
-    case TOK_TYPE:    return theme.syn_type;
-    case TOK_STRING:  return theme.syn_str;
-    case TOK_NUMBER:  return theme.syn_num;
-    case TOK_COMMENT: return theme.syn_com;
-    case TOK_PREPROC: return theme.syn_pre;
+    case TOK_KEYWORD: return config_ansi(CLR_SYN_KW);
+    case TOK_TYPE:    return config_ansi(CLR_SYN_TYPE);
+    case TOK_STRING:  return config_ansi(CLR_SYN_STR);
+    case TOK_NUMBER:  return config_ansi(CLR_SYN_NUM);
+    case TOK_COMMENT: return config_ansi(CLR_SYN_COM);
+    case TOK_PREPROC: return config_ansi(CLR_SYN_PRE);
     default:          return "";
     }
+}
+static int palette_color(int i)
+{
+    static const int pal[32] = {
+        -1,  16, 234, 236, 244, 252, 254, 231,
+        17,  24,  31,  33,  39,  45,  87, 117,
+        22,  28,  40,  48,  82, 114, 156, 190,
+        52,  94, 130, 172, 180, 214, 220, 229
+    };
+    return pal[((i % 32) + 32) % 32];
+}
+static int palette_next(int cur, int dir)
+{
+    int i, best = 0;
+    for (i = 0; i < 32; i++) {
+        if (palette_color(i) == cur) { best = i; break; }
+    }
+    return palette_color(best + dir);
 }
 static Line *lines;
 static size_t count, capacity, row, col, top, left, prev_row, drawn_top;
@@ -368,7 +279,7 @@ static int menu_item_count(int m)
     case 0: return 3;
     case 1: return 9;
     case 2: return 3;
-    case 3: return 6;
+    case 3: return 7;
     default: return 0;
     }
 }
@@ -404,14 +315,16 @@ static const char *menu_item_label(int m, int it)
             return "Syntax: Aus";
         }
         if (it == 2) {
-            if (theme_idx == 1) return "Theme: Green";
-            if (theme_idx == 2) return "Theme: Amber";
-            if (theme_idx == 3) return "Theme: Coffee";
-            if (theme_idx == 4) return "Theme: Air";
+            int ti = config_theme_index();
+            if (ti == 1) return "Theme: Green";
+            if (ti == 2) return "Theme: Amber";
+            if (ti == 3) return "Theme: Coffee";
+            if (ti == 4) return "Theme: Air";
             return "Theme: Ocean";
         }
-        if (it == 3) return "Seite hoch";
-        if (it == 4) return "Seite runter";
+        if (it == 3) return "Farbeditor...";
+        if (it == 4) return "Seite hoch";
+        if (it == 5) return "Seite runter";
         return "Sprache: DE -> EN";
     }
     if (m == 0) {
@@ -443,14 +356,16 @@ static const char *menu_item_label(int m, int it)
         return "Syntax: OFF";
     }
     if (it == 2) {
-        if (theme_idx == 1) return "Theme: Green";
-        if (theme_idx == 2) return "Theme: Amber";
-        if (theme_idx == 3) return "Theme: Coffee";
-        if (theme_idx == 4) return "Theme: Air";
+        int ti = config_theme_index();
+        if (ti == 1) return "Theme: Green";
+        if (ti == 2) return "Theme: Amber";
+        if (ti == 3) return "Theme: Coffee";
+        if (ti == 4) return "Theme: Air";
         return "Theme: Ocean";
     }
-    if (it == 3) return "Page Up";
-    if (it == 4) return "Page Down";
+    if (it == 3) return "Color Editor...";
+    if (it == 4) return "Page Up";
+    if (it == 5) return "Page Down";
     return "Language: EN -> DE";
 }
 static const char *menu_item_shortcut(int m, int it)
@@ -477,10 +392,9 @@ static const char *menu_item_shortcut(int m, int it)
         return "";
     }
     if (it == 0) return "^L";
-    if (it == 1) return "";
-    if (it == 2) return "";
-    if (it == 3) return "^U";
-    if (it == 4) return "^D";
+    if (it == 1 || it == 2 || it == 3) return "";
+    if (it == 4) return "^U";
+    if (it == 5) return "^D";
     return "";
 }
 static int menu_item_key(int m, int it)
@@ -509,8 +423,9 @@ static int menu_item_key(int m, int it)
     if (it == 0) return 12;
     if (it == 1) return 1035; /* cycle syntax */
     if (it == 2) return 1036; /* cycle theme */
-    if (it == 3) return 21;
-    if (it == 4) return 4;
+    if (it == 3) return 1037; /* color editor */
+    if (it == 4) return 21;
+    if (it == 5) return 4;
     return 1032; /* toggle language */
 }
 static void position(int r, int c);
@@ -521,15 +436,15 @@ static void draw_menu_bar(void)
                                  : (lang_de ? "ESC Men\xc3\xbc " : "ESC Menu ");
     int hlen = utf8_cols(hint);
     position(1, 1);
-    out_str(theme.menu);
+    out_str(config_ansi(CLR_MENU));
     out_char(' '); used++;
     for (i = 0; i < MENU_COUNT; i++) {
         const char *t = menu_title(i);
         int w = utf8_cols(t);
         if (used + w >= cols) break;
-        if (menu_open && i == menu_idx) out_str(theme.menu_sel);
+        if (menu_open && i == menu_idx) out_str(config_ansi(CLR_MENU_SEL));
         out_str(t);
-        if (menu_open && i == menu_idx) out_str(theme.menu);
+        if (menu_open && i == menu_idx) out_str(config_ansi(CLR_MENU));
         used += w;
         if (used < cols) { out_char(' '); used++; }
     }
@@ -547,7 +462,7 @@ static void draw_menu_dropdown(void)
     n = menu_item_count(menu_idx);
     if (rows < n + 4) return;
     position(2, x);
-    out_str(theme.menu_box);
+    out_str(config_ansi(CLR_MENU_BOX));
     out_char('+');
     for (j = 0; j < w - 2; j++) out_char('-');
     out_char('+');
@@ -560,19 +475,86 @@ static void draw_menu_dropdown(void)
         int gap = inner - lw - sw;
         if (gap < 1) gap = 1;
         position(3 + i, x);
-        out_str(theme.menu_box);
+        out_str(config_ansi(CLR_MENU_BOX));
         out_char('|');
-        if (i == menu_item) out_str(theme.menu_sel);
+        if (i == menu_item) out_str(config_ansi(CLR_MENU_SEL));
         out_char(' ');
         out_str(lbl);
         for (j = 0; j < gap; j++) out_char(' ');
         out_str(sc);
         out_char(' ');
-        if (i == menu_item) out_str(theme.menu_box);
+        if (i == menu_item) out_str(config_ansi(CLR_MENU_BOX));
         out_char('|');
     }
     position(3 + n, x);
-    out_str(theme.menu_box);
+    out_str(config_ansi(CLR_MENU_BOX));
+    out_char('+');
+    for (j = 0; j < w - 2; j++) out_char('-');
+    out_char('+');
+    out_str("\033[0m");
+}
+static void draw_color_editor(void)
+{
+    int w = 58, h = CLR_COUNT + 4;
+    int x0, y0, i, j;
+    char hdr[64], info[32];
+    const char *help = lang_de
+        ? " \xe2\x86\x91\xe2\x86\x93:Rolle  \xe2\x86\x90\xe2\x86\x92:FG  +/-:BG  Space:Fett  T:Theme  S:Speichern "
+        : " Up/Dn:Role L/R:FG +/-:BG Space:Bold T:Theme S:Save ESC ";
+    if (!color_open || cols < 40 || rows < h + 2) return;
+    if (w > cols - 2) w = cols - 2;
+    x0 = (cols - w) / 2 + 1;
+    y0 = (rows - h) / 2 + 1;
+    if (y0 < 2) y0 = 2;
+    sprintf(hdr, " %s [%s] ", lang_de ? "Farbeditor" : "Color Editor",
+            config_theme_name(config_theme_index()));
+    position(y0, x0);
+    out_str(config_ansi(CLR_MENU));
+    out_char('+'); out_str(hdr);
+    for (j = utf8_cols(hdr) + 1; j < w - 1; j++) out_char('-');
+    out_char('+');
+    for (i = 0; i < CLR_COUNT; i++) {
+        ColorSlot cs;
+        const char *nm = config_color_name(i, lang_de);
+        const char *sample = lang_de ? " Beispiel " : "  Sample  ";
+        int nw = utf8_cols(nm), pad, ilen;
+        config_get_slot(i, &cs);
+        if (cs.fg >= 0 && cs.bg >= 0) sprintf(info, "fg:%3d bg:%3d %c", cs.fg, cs.bg, cs.bold ? 'B' : ' ');
+        else if (cs.fg >= 0) sprintf(info, "fg:%3d bg: -- %c", cs.fg, cs.bold ? 'B' : ' ');
+        else if (cs.bg >= 0) sprintf(info, "fg: -- bg:%3d %c", cs.bg, cs.bold ? 'B' : ' ');
+        else sprintf(info, "fg: -- bg: -- %c", cs.bold ? 'B' : ' ');
+        ilen = (int)strlen(info);
+        position(y0 + 1 + i, x0);
+        out_str(config_ansi(CLR_MENU_BOX));
+        out_char('|');
+        if (i == color_idx) out_str(config_ansi(CLR_MENU_SEL));
+        out_char(' '); out_str(nm);
+        for (pad = 16 - nw; pad > 0; pad--) out_char(' ');
+        out_str("\033[0m");
+        out_str(config_ansi(i));
+        out_str(sample);
+        out_str("\033[0m");
+        out_str(i == color_idx ? config_ansi(CLR_MENU_SEL) : config_ansi(CLR_MENU_BOX));
+        out_char(' '); out_str(info);
+        for (pad = w - 2 - 17 - 10 - 1 - ilen; pad > 0; pad--) out_char(' ');
+        out_str(config_ansi(CLR_MENU_BOX));
+        out_char('|');
+    }
+    position(y0 + 1 + CLR_COUNT, x0);
+    out_str(config_ansi(CLR_MENU));
+    out_char('|');
+    {
+        int hw = utf8_cols(help);
+        if (hw <= w - 2) {
+            out_str(help);
+            for (j = hw; j < w - 2; j++) out_char(' ');
+        } else {
+            for (j = 0; j < w - 2 && help[j]; j++) out_char(help[j]);
+        }
+    }
+    out_char('|');
+    position(y0 + 2 + CLR_COUNT, x0);
+    out_str(config_ansi(CLR_MENU_BOX));
     out_char('+');
     for (j = 0; j < w - 2; j++) out_char('-');
     out_char('+');
@@ -683,7 +665,7 @@ static int gutter_width(void)
 static void draw_gutter(size_t index)
 {
     char mark = (left > 0 && index < count && lines[index].len > 0) ? '<' : ' ';
-    out_str(index == row ? theme.gutter_cur : theme.gutter);
+    out_str(index == row ? config_ansi(CLR_GUTTER_CUR) : config_ansi(CLR_GUTTER));
     if (show_numbers) {
         if (index < count) {
             unsigned long num = (unsigned long)(index + 1);
@@ -716,8 +698,8 @@ static void apply_style(int *cur_style, int want_style)
 {
     if (want_style == *cur_style) return;
     if (*cur_style) out_str("\033[0m");
-    if (want_style == 1) out_str(theme.selection);
-    else if (want_style == 2) out_str(theme.match);
+    if (want_style == 1) out_str(config_ansi(CLR_SELECTION));
+    else if (want_style == 2) out_str(config_ansi(CLR_MATCH));
     else if (want_style >= 10) out_str(theme_syn(want_style - 10));
     *cur_style = want_style;
 }
@@ -891,7 +873,7 @@ static void draw(int full, int line_dirty)
     prev_row = row;
     drawn_top = top;
     position(rows, 1);
-    out_str(theme.status); out_str("\033[K");
+    out_str(config_ansi(CLR_STATUS)); out_str("\033[K");
     if (find_mode) {
         const char *prompt = lang_de ? " Suchen: " : " Find: ";
         int used = utf8_cols(prompt);
@@ -932,7 +914,10 @@ static void draw(int full, int line_dirty)
         }
     }
     out_str("\033[0m");
-    if (menu_open) {
+    if (color_open) {
+        draw_menu_bar();
+        draw_color_editor();
+    } else if (menu_open) {
         draw_menu_bar();
         draw_menu_dropdown();
     } else {
@@ -1529,7 +1514,8 @@ int main(int argc, char **argv)
     if (argc != 2) { fprintf(stderr, "Usage: qe filename\n"); return 1; }
     filename = argv[1];
     init_language();
-    apply_theme(0);
+    config_apply_theme(0);
+    config_load(&show_numbers, &lang_de);
     syntax_mode = syntax_detect(filename);
     if (!load_file()) { fprintf(stderr, "qe: %s\n", *message ? message : "Out of memory"); return 1; }
     if (term_open()) { fprintf(stderr, "qe: cannot configure terminal\n"); return 1; }
@@ -1544,6 +1530,28 @@ int main(int argc, char **argv)
         if (key < 0) break;
         if (key == 27) { key = escape_key(); if (key == 0) continue; }
         message = "";
+        if (color_open) {
+            ColorSlot cs;
+            config_get_slot(color_idx, &cs);
+            if (key == 1030) { color_open = 0; full = 1; continue; }
+            if (key == 1001) { color_idx = (color_idx + CLR_COUNT - 1) % CLR_COUNT; continue; }
+            if (key == 1002) { color_idx = (color_idx + 1) % CLR_COUNT; continue; }
+            if (key == 1004) { config_set_slot(color_idx, palette_next(cs.fg, -1), cs.bg, cs.bold); full = 1; continue; }
+            if (key == 1003) { config_set_slot(color_idx, palette_next(cs.fg, 1), cs.bg, cs.bold); full = 1; continue; }
+            if (key == '-' || key == 'B') { config_set_slot(color_idx, cs.fg, palette_next(cs.bg, -1), cs.bold); full = 1; continue; }
+            if (key == '+' || key == '=' || key == 'b') { config_set_slot(color_idx, cs.fg, palette_next(cs.bg, 1), cs.bold); full = 1; continue; }
+            if (key == ' ' || key == 'f' || key == 'F') { config_set_slot(color_idx, cs.fg, cs.bg, !cs.bold); full = 1; continue; }
+            if (key == 't' || key == 'T') { config_apply_theme(config_theme_index() + 1); full = 1; continue; }
+            if (key == 's' || key == 'S' || key == 13 || key == 10) {
+                if (config_save(show_numbers, lang_de)) {
+                    message = lang_de ? "Konfig gespeichert" : "Config saved";
+                } else {
+                    message = lang_de ? "Speichern fehlgeschlagen" : "Config save failed";
+                }
+                color_open = 0; full = 1; continue;
+            }
+            continue;
+        }
         if (find_mode) {
             if (key == 1030) {
                 find_mode = 0; full = 1; continue;
@@ -1634,9 +1642,11 @@ int main(int argc, char **argv)
             syntax_mode = (syntax_mode + 1) % 4;
             full = 1;
         } else if (key == 1036) {
-            apply_theme(theme_idx + 1);
-            message = theme_name(theme_idx);
+            config_apply_theme(config_theme_index() + 1);
+            message = config_theme_name(config_theme_index());
             full = 1;
+        } else if (key == 1037) {
+            color_open = 1; color_idx = 0; full = 1;
         } else if (key == 17) {
             if (modified && !quit_pending) { message = "Unsaved changes: ^Q again to discard"; quit_pending = 1; }
             else running = 0;
