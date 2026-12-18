@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "terminal.h"
+#include "syntax.h"
 
 typedef struct { char *data; size_t len, cap; int eol; } Line;
 typedef struct {
@@ -14,11 +15,33 @@ typedef struct {
     const char *gutter_cur;
     const char *selection;
     const char *match;
+    const char *syn_kw;
+    const char *syn_type;
+    const char *syn_str;
+    const char *syn_num;
+    const char *syn_com;
+    const char *syn_pre;
 } Theme;
 static Theme theme = {
     "\033[44;97m", "\033[46;30m", "\033[40;37m",
-    "\033[44;97m", "\033[7m", "\033[44;97m", "\033[46;30m", "\033[1;33m"
+    "\033[44;97m", "\033[7m", "\033[44;97m", "\033[46;30m", "\033[1;33m",
+    "\033[1;36m", "\033[36m", "\033[33m", "\033[35m", "\033[32m", "\033[1;34m"
 };
+static int syntax_mode;
+static unsigned char line_toks[4096];
+static char export_msg[64];
+static const char *theme_syn(int tok)
+{
+    switch (tok) {
+    case TOK_KEYWORD: return theme.syn_kw;
+    case TOK_TYPE:    return theme.syn_type;
+    case TOK_STRING:  return theme.syn_str;
+    case TOK_NUMBER:  return theme.syn_num;
+    case TOK_COMMENT: return theme.syn_com;
+    case TOK_PREPROC: return theme.syn_pre;
+    default:          return "";
+    }
+}
 static Line *lines;
 static size_t count, capacity, row, col, top, left, prev_row, drawn_top;
 static int rows = 24, cols = 80, insert = 1, modified, default_eol = 1, show_numbers;
@@ -164,6 +187,43 @@ static int save_file(void)
     if (failed) { message = "Write failed; buffer still modified"; return 0; }
     modified = 0; message = "Saved"; return 1;
 }
+static int export_ansi(void)
+{
+    char outname[256];
+    FILE *f;
+    size_t i, j;
+    int in_com = 0, failed = 0;
+    if (strlen(filename) + 5 >= sizeof(outname)) {
+        message = lang_de ? "Dateiname zu lang" : "Filename too long";
+        return 0;
+    }
+    sprintf(outname, "%s.ans", filename);
+    f = fopen(outname, "wb");
+    if (!f) { message = lang_de ? "Export fehlgeschlagen" : "Export failed"; return 0; }
+    for (i = 0; i < count; i++) {
+        Line *l = &lines[i];
+        int cur_tok = TOK_TEXT;
+        in_com = syntax_highlight_line(syntax_mode, l->data, l->len, line_toks, sizeof(line_toks), in_com);
+        for (j = 0; j < l->len; j++) {
+            int tok = j < sizeof(line_toks) ? (int)line_toks[j] : TOK_TEXT;
+            if (tok != cur_tok) {
+                const char *esc = tok ? theme_syn(tok) : "\033[0m";
+                if (cur_tok && tok) { if (fputs("\033[0m", f) == EOF) failed = 1; }
+                if (*esc && fputs(esc, f) == EOF) failed = 1;
+                cur_tok = tok;
+            }
+            if (fputc((unsigned char)l->data[j], f) == EOF) failed = 1;
+        }
+        if (cur_tok && fputs("\033[0m", f) == EOF) failed = 1;
+        if ((l->eol == 2 || l->eol == 3) && fputc('\r', f) == EOF) failed = 1;
+        if ((l->eol == 1 || l->eol == 2) && fputc('\n', f) == EOF) failed = 1;
+    }
+    if (fclose(f)) failed = 1;
+    if (failed) { message = lang_de ? "Export-Schreibfehler" : "Export write failed"; return 0; }
+    sprintf(export_msg, "%s -> .ans", lang_de ? "Exportiert" : "Exported");
+    message = export_msg;
+    return 1;
+}
 static int is_utf8_cont(unsigned char c)
 {
     return (c & 0xc0) == 0x80;
@@ -217,10 +277,10 @@ static int menu_x(int m)
 static int menu_item_count(int m)
 {
     switch (m) {
-    case 0: return 2;
+    case 0: return 3;
     case 1: return 9;
     case 2: return 3;
-    case 3: return 4;
+    case 3: return 5;
     default: return 0;
     }
 }
@@ -229,6 +289,7 @@ static const char *menu_item_label(int m, int it)
     if (lang_de) {
         if (m == 0) {
             if (it == 0) return "Speichern";
+            if (it == 1) return "Als ANSI export.";
             return "Beenden";
         }
         if (m == 1) {
@@ -248,12 +309,19 @@ static const char *menu_item_label(int m, int it)
             return "Auswahl aufheben";
         }
         if (it == 0) return show_numbers ? "[x] Zeilennummern" : "[ ] Zeilennummern";
-        if (it == 1) return "Seite hoch";
-        if (it == 2) return "Seite runter";
+        if (it == 1) {
+            if (syntax_mode == SYN_C) return "Syntax: C";
+            if (syntax_mode == SYN_ASM) return "Syntax: 68k ASM";
+            if (syntax_mode == SYN_MD) return "Syntax: Markdown";
+            return "Syntax: Aus";
+        }
+        if (it == 2) return "Seite hoch";
+        if (it == 3) return "Seite runter";
         return "Sprache: DE -> EN";
     }
     if (m == 0) {
         if (it == 0) return "Save";
+        if (it == 1) return "Export ANSI";
         return "Quit";
     }
     if (m == 1) {
@@ -273,13 +341,23 @@ static const char *menu_item_label(int m, int it)
         return "Clear Selection";
     }
     if (it == 0) return show_numbers ? "[x] Line Numbers" : "[ ] Line Numbers";
-    if (it == 1) return "Page Up";
-    if (it == 2) return "Page Down";
+    if (it == 1) {
+        if (syntax_mode == SYN_C) return "Syntax: C";
+        if (syntax_mode == SYN_ASM) return "Syntax: 68k ASM";
+        if (syntax_mode == SYN_MD) return "Syntax: Markdown";
+        return "Syntax: OFF";
+    }
+    if (it == 2) return "Page Up";
+    if (it == 3) return "Page Down";
     return "Language: EN -> DE";
 }
 static const char *menu_item_shortcut(int m, int it)
 {
-    if (m == 0) return it == 0 ? "^S" : "^Q";
+    if (m == 0) {
+        if (it == 0) return "^S";
+        if (it == 1) return "";
+        return "^Q";
+    }
     if (m == 1) {
         if (it == 0) return "^Z";
         if (it == 1) return "^Y";
@@ -297,13 +375,18 @@ static const char *menu_item_shortcut(int m, int it)
         return "";
     }
     if (it == 0) return "^L";
-    if (it == 1) return "^U";
-    if (it == 2) return "^D";
+    if (it == 1) return "";
+    if (it == 2) return "^U";
+    if (it == 3) return "^D";
     return "";
 }
 static int menu_item_key(int m, int it)
 {
-    if (m == 0) return it == 0 ? 19 : 17;
+    if (m == 0) {
+        if (it == 0) return 19;
+        if (it == 1) return 1034; /* export ANSI */
+        return 17;
+    }
     if (m == 1) {
         if (it == 0) return 26;
         if (it == 1) return 25;
@@ -321,8 +404,9 @@ static int menu_item_key(int m, int it)
         return 1031; /* clear selection */
     }
     if (it == 0) return 12;
-    if (it == 1) return 21;
-    if (it == 2) return 4;
+    if (it == 1) return 1035; /* cycle syntax */
+    if (it == 2) return 21;
+    if (it == 3) return 4;
     return 1032; /* toggle language */
 }
 static void position(int r, int c);
@@ -514,6 +598,25 @@ static void draw_gutter(size_t index)
     }
     out_str("\033[0m");
 }
+static int comment_state_at(size_t target)
+{
+    int in_com = 0;
+    size_t i;
+    if (syntax_mode != SYN_C) return 0;
+    for (i = 0; i < target && i < count; i++) {
+        in_com = syntax_scan_comment(SYN_C, lines[i].data, lines[i].len, in_com);
+    }
+    return in_com;
+}
+static void apply_style(int *cur_style, int want_style)
+{
+    if (want_style == *cur_style) return;
+    if (*cur_style) out_str("\033[0m");
+    if (want_style == 1) out_str(theme.selection);
+    else if (want_style == 2) out_str(theme.match);
+    else if (want_style >= 10) out_str(theme_syn(want_style - 10));
+    *cur_style = want_style;
+}
 static void draw_line(size_t index, int screenrow)
 {
     size_t i, v = 0, sr = 0, sc = 0, er = 0, ec = 0, sv = 0, ev = 0;
@@ -525,6 +628,10 @@ static void draw_line(size_t index, int screenrow)
     draw_gutter(index);
     if (index < count) {
         Line *l = &lines[index];
+        if (syntax_mode != SYN_OFF && l->len > 0) {
+            int in_com = comment_state_at(index);
+            syntax_highlight_line(syntax_mode, l->data, l->len, line_toks, sizeof(line_toks), in_com);
+        }
         if (sel_bounds(&sr, &sc, &er, &ec) && index >= sr && index <= er) {
             has_sel = 1;
             sel_s = index == sr ? sc : 0;
@@ -539,6 +646,8 @@ static void draw_line(size_t index, int screenrow)
             size_t seq_end = i + 1;
             int want_stream = has_whole || (has_sel && i >= sel_s && i < sel_e);
             int in_match = 0;
+            int syn_tok = (syntax_mode != SYN_OFF && i < sizeof(line_toks)) ? (int)line_toks[i] : TOK_TEXT;
+            int base_style = syn_tok ? (10 + syn_tok) : 0;
             if (find_hl && find_len > 0) {
                 if (i >= match_end && i + find_len <= l->len &&
                     memcmp(l->data + i, find_buf, find_len) == 0) {
@@ -555,13 +664,8 @@ static void draw_line(size_t index, int screenrow)
                 for (j = 0; j < width && printed < text_cols; j++, v++) {
                     if (v >= left) {
                         int want_sel = has_blk ? (v >= sv && v < ev ? 1 : 0) : want_stream;
-                        int want_style = want_sel ? 1 : (in_match ? 2 : 0);
-                        if (want_style != cur_style) {
-                            if (cur_style) out_str("\033[0m");
-                            if (want_style == 1) out_str(theme.selection);
-                            else if (want_style == 2) out_str(theme.match);
-                            cur_style = want_style;
-                        }
+                        int want_style = want_sel ? 1 : (in_match ? 2 : base_style);
+                        apply_style(&cur_style, want_style);
                         out_char(' ');
                         printed++;
                     }
@@ -569,13 +673,8 @@ static void draw_line(size_t index, int screenrow)
             } else {
                 if (v >= left) {
                     int want_sel = has_blk ? (v >= sv && v < ev ? 1 : 0) : want_stream;
-                    int want_style = want_sel ? 1 : (in_match ? 2 : 0);
-                    if (want_style != cur_style) {
-                        if (cur_style) out_str("\033[0m");
-                        if (want_style == 1) out_str(theme.selection);
-                        else if (want_style == 2) out_str(theme.match);
-                        cur_style = want_style;
-                    }
+                    int want_style = want_sel ? 1 : (in_match ? 2 : base_style);
+                    apply_style(&cur_style, want_style);
                     if (c < 32 || c == 127) {
                         out_char('?');
                     } else {
@@ -589,24 +688,19 @@ static void draw_line(size_t index, int screenrow)
             i = seq_end;
         }
         if (has_whole) {
-            if (cur_style != 1) { if (cur_style) out_str("\033[0m"); out_str(theme.selection); cur_style = 1; }
+            apply_style(&cur_style, 1);
             while (printed < text_cols) { out_char(' '); printed++; }
         } else if (has_blk && ev > v) {
             while (v < ev && printed < text_cols) {
                 if (v >= left) {
-                    int want_style = (v >= sv && v < ev) ? 1 : 0;
-                    if (want_style != cur_style) {
-                        if (cur_style) out_str("\033[0m");
-                        if (want_style == 1) out_str(theme.selection);
-                        cur_style = want_style;
-                    }
+                    apply_style(&cur_style, (v >= sv && v < ev) ? 1 : 0);
                     out_char(' ');
                     printed++;
                 }
                 v++;
             }
         } else if (has_sel && index < er && printed < text_cols && v >= left) {
-            if (cur_style != 1) { if (cur_style) out_str("\033[0m"); out_str(theme.selection); cur_style = 1; }
+            apply_style(&cur_style, 1);
             out_char(' ');
             printed++;
         }
@@ -722,6 +816,11 @@ static void draw(int full, int line_dirty)
             out_str("  "); used += 2;
             if (insert) out_str("INS  "); else out_str("OVR  ");
             used += 5;
+            if (syntax_mode != SYN_OFF) {
+                const char *sn = syntax_name(syntax_mode);
+                out_char('['); out_str(sn); out_str("] ");
+                used += utf8_cols(sn) + 3;
+            }
             if (sel_active == 1) { out_str(sel_sticky ? "SEL* " : "SEL  "); used += 5; }
             else if (sel_active == 2 && sel_vcol == (sel_pinned ? sel_evcol : blk_vcol)) { out_str(sel_sticky ? "LIN* " : "LINE "); used += 5; }
             else if (sel_active == 2) { out_str(sel_sticky ? "BLK* " : "BLK  "); used += 5; }
@@ -1326,6 +1425,7 @@ int main(int argc, char **argv)
     if (argc != 2) { fprintf(stderr, "Usage: qe filename\n"); return 1; }
     filename = argv[1];
     init_language();
+    syntax_mode = syntax_detect(filename);
     if (!load_file()) { fprintf(stderr, "qe: %s\n", *message ? message : "Out of memory"); return 1; }
     if (term_open()) { fprintf(stderr, "qe: cannot configure terminal\n"); return 1; }
     printf("\033[2J\033[?1000h\033[?1002h\033[?1006h");
@@ -1421,6 +1521,12 @@ int main(int argc, char **argv)
         } else if (key == 1032) {
             lang_de = !lang_de;
             message = lang_de ? "Sprache: Deutsch" : "Language: English";
+            full = 1;
+        } else if (key == 1034) {
+            export_ansi();
+            full = 1;
+        } else if (key == 1035) {
+            syntax_mode = (syntax_mode + 1) % 4;
             full = 1;
         } else if (key == 17) {
             if (modified && !quit_pending) { message = "Unsaved changes: ^Q again to discard"; quit_pending = 1; }
