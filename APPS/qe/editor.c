@@ -7,15 +7,21 @@
 typedef struct { char *data; size_t len, cap; int eol; } Line;
 typedef struct {
     const char *menu;
+    const char *menu_sel;
+    const char *menu_box;
     const char *status;
     const char *gutter;
     const char *gutter_cur;
     const char *selection;
 } Theme;
-static Theme theme = { "\033[7m", "\033[7m", "\033[7m", "\033[44;97m", "\033[46;30m" };
+static Theme theme = {
+    "\033[44;97m", "\033[46;30m", "\033[40;37m",
+    "\033[44;97m", "\033[7m", "\033[44;97m", "\033[46;30m"
+};
 static Line *lines;
-static size_t count, capacity, row, col, top, left, prev_row;
+static size_t count, capacity, row, col, top, left, prev_row, drawn_top;
 static int rows = 24, cols = 80, insert = 1, modified, default_eol = 1, show_numbers;
+static int lang_de, menu_open, menu_idx, menu_item;
 static int sel_active; /* 0 = none, 1 = stream, 2 = block */
 static int sel_sticky; /* 1 = actively dragging with arrows */
 static int sel_pinned; /* 1 = frozen selection, stays while cursor moves */
@@ -142,6 +148,212 @@ static int save_file(void)
 static int is_utf8_cont(unsigned char c)
 {
     return (c & 0xc0) == 0x80;
+}
+static int utf8_cols(const char *s)
+{
+    int n = 0;
+    while (*s) {
+        if (!is_utf8_cont((unsigned char)*s)) n++;
+        s++;
+    }
+    return n;
+}
+static void init_language(void)
+{
+    const char *lang = getenv("LANGUAGE");
+    if (!lang || !*lang) lang = getenv("LANGDEFAULT");
+    if (lang && (lang[0] == 'd' || lang[0] == 'D') && (lang[1] == 'e' || lang[1] == 'E')) {
+        lang_de = 1;
+    } else {
+        lang_de = 0;
+    }
+}
+#define MENU_COUNT 4
+#define MENU_BOX_W 26
+static const char *menu_title(int m)
+{
+    if (lang_de) {
+        switch (m) {
+        case 0: return " Datei ";
+        case 1: return " Bearbeiten ";
+        case 2: return " Auswahl ";
+        case 3: return " Ansicht ";
+        default: return "";
+        }
+    }
+    switch (m) {
+    case 0: return " File ";
+    case 1: return " Edit ";
+    case 2: return " Select ";
+    case 3: return " View ";
+    default: return "";
+    }
+}
+static int menu_x(int m)
+{
+    int x = 2, i;
+    for (i = 0; i < m; i++) x += utf8_cols(menu_title(i)) + 1;
+    return x;
+}
+static int menu_item_count(int m)
+{
+    switch (m) {
+    case 0: return 2;
+    case 1: return 5;
+    case 2: return 3;
+    case 3: return 4;
+    default: return 0;
+    }
+}
+static const char *menu_item_label(int m, int it)
+{
+    if (lang_de) {
+        if (m == 0) {
+            if (it == 0) return "Speichern";
+            return "Beenden";
+        }
+        if (m == 1) {
+            if (it == 0) return "Kopieren";
+            if (it == 1) return "Ausschneiden";
+            if (it == 2) return "Einf\xc3\xbc" "gen";
+            if (it == 3) return "Alles markieren";
+            return insert ? "[ ] \xc3\x9c" "berschreiben" : "[x] \xc3\x9c" "berschreiben";
+        }
+        if (m == 2) {
+            if (it == 0) return "Text markieren";
+            if (it == 1) return "Block / Zeilen";
+            return "Auswahl aufheben";
+        }
+        if (it == 0) return show_numbers ? "[x] Zeilennummern" : "[ ] Zeilennummern";
+        if (it == 1) return "Seite hoch";
+        if (it == 2) return "Seite runter";
+        return "Sprache: DE -> EN";
+    }
+    if (m == 0) {
+        if (it == 0) return "Save";
+        return "Quit";
+    }
+    if (m == 1) {
+        if (it == 0) return "Copy";
+        if (it == 1) return "Cut";
+        if (it == 2) return "Paste";
+        if (it == 3) return "Select All";
+        return insert ? "[ ] Overwrite" : "[x] Overwrite";
+    }
+    if (m == 2) {
+        if (it == 0) return "Stream Select";
+        if (it == 1) return "Block / Lines";
+        return "Clear Selection";
+    }
+    if (it == 0) return show_numbers ? "[x] Line Numbers" : "[ ] Line Numbers";
+    if (it == 1) return "Page Up";
+    if (it == 2) return "Page Down";
+    return "Language: EN -> DE";
+}
+static const char *menu_item_shortcut(int m, int it)
+{
+    if (m == 0) return it == 0 ? "^S" : "^Q";
+    if (m == 1) {
+        if (it == 0) return "^C";
+        if (it == 1) return "^X";
+        if (it == 2) return "^V";
+        if (it == 3) return "^A";
+        return "Ins";
+    }
+    if (m == 2) {
+        if (it == 0) return "^E";
+        if (it == 1) return "^K";
+        return "";
+    }
+    if (it == 0) return "^L";
+    if (it == 1) return "^U";
+    if (it == 2) return "^D";
+    return "";
+}
+static int menu_item_key(int m, int it)
+{
+    if (m == 0) return it == 0 ? 19 : 17;
+    if (m == 1) {
+        if (it == 0) return 3;
+        if (it == 1) return 24;
+        if (it == 2) return 22;
+        if (it == 3) return 1;
+        return 1007;
+    }
+    if (m == 2) {
+        if (it == 0) return 5;
+        if (it == 1) return 11;
+        return 1031; /* clear selection */
+    }
+    if (it == 0) return 12;
+    if (it == 1) return 21;
+    if (it == 2) return 4;
+    return 1032; /* toggle language */
+}
+static void position(int r, int c);
+static void draw_menu_bar(void)
+{
+    int i, used = 0;
+    const char *hint = menu_open ? (lang_de ? "Pfeile Enter ESC " : "Arrows Enter ESC ")
+                                 : (lang_de ? "ESC Men\xc3\xbc " : "ESC Menu ");
+    int hlen = utf8_cols(hint);
+    position(1, 1);
+    out_str(theme.menu);
+    out_char(' '); used++;
+    for (i = 0; i < MENU_COUNT; i++) {
+        const char *t = menu_title(i);
+        int w = utf8_cols(t);
+        if (used + w >= cols) break;
+        if (menu_open && i == menu_idx) out_str(theme.menu_sel);
+        out_str(t);
+        if (menu_open && i == menu_idx) out_str(theme.menu);
+        used += w;
+        if (used < cols) { out_char(' '); used++; }
+    }
+    while (used < cols - hlen) { out_char(' '); used++; }
+    if (used + hlen <= cols) { out_str(hint); used += hlen; }
+    while (used < cols) { out_char(' '); used++; }
+    out_str("\033[0m");
+}
+static void draw_menu_dropdown(void)
+{
+    int x, n, i, j, w = MENU_BOX_W;
+    if (!menu_open) return;
+    x = menu_x(menu_idx);
+    if (x + w + 1 > cols) x = cols > w + 1 ? cols - w - 1 : 1;
+    n = menu_item_count(menu_idx);
+    if (rows < n + 4) return;
+    position(2, x);
+    out_str(theme.menu_box);
+    out_char('+');
+    for (j = 0; j < w - 2; j++) out_char('-');
+    out_char('+');
+    for (i = 0; i < n; i++) {
+        const char *lbl = menu_item_label(menu_idx, i);
+        const char *sc = menu_item_shortcut(menu_idx, i);
+        int lw = utf8_cols(lbl);
+        int sw = utf8_cols(sc);
+        int inner = w - 4;
+        int gap = inner - lw - sw;
+        if (gap < 1) gap = 1;
+        position(3 + i, x);
+        out_str(theme.menu_box);
+        out_char('|');
+        if (i == menu_item) out_str(theme.menu_sel);
+        out_char(' ');
+        out_str(lbl);
+        for (j = 0; j < gap; j++) out_char(' ');
+        out_str(sc);
+        out_char(' ');
+        if (i == menu_item) out_str(theme.menu_box);
+        out_char('|');
+    }
+    position(3 + n, x);
+    out_str(theme.menu_box);
+    out_char('+');
+    for (j = 0; j < w - 2; j++) out_char('-');
+    out_char('+');
+    out_str("\033[0m");
 }
 static size_t visual_col(Line *l, size_t pos)
 {
@@ -334,7 +546,7 @@ static void draw_line(size_t index, int screenrow)
 static void draw(int full, int line_dirty)
 {
     int i, nr, nc, hscrolled = 0, gutter, text_cols;
-    size_t old_top = top;
+    size_t old_top = drawn_top;
     size_t old_left = left;
     size_t v = (sel_active == 2 && !sel_pinned) ? blk_vcol : visual_col(&lines[row], col);
     term_size(&nr, &nc);
@@ -381,12 +593,7 @@ static void draw(int full, int line_dirty)
         }
     }
     if (full) {
-        const char *menu = " qe  ^S Save  ^Q Quit  ^E Sel  ^K Blk  ^C/^X/^V Clip  ^L Lines ";
-        position(1, 1); out_str(theme.menu);
-        for (i = 0; i < cols; i++) {
-            if (*menu) out_char(*menu++); else out_char(' ');
-        }
-        out_str("\033[0m");
+        draw_menu_bar();
         for (i = 0; i < rows - 2; i++) draw_line(top + (size_t)i, i + 2);
     } else if (hscrolled) {
         size_t min_left = old_left < left ? old_left : left;
@@ -413,6 +620,7 @@ static void draw(int full, int line_dirty)
         }
     }
     prev_row = row;
+    drawn_top = top;
     position(rows, 1);
     out_str(theme.status); out_str("\033[K");
     {
@@ -435,8 +643,13 @@ static void draw(int full, int line_dirty)
         }
     }
     out_str("\033[0m");
-    position((int)(row - top) + 2, (int)(v - left) + 1 + gutter);
-    out_str("\033[?25h");
+    if (menu_open) {
+        draw_menu_bar();
+        draw_menu_dropdown();
+    } else {
+        position((int)(row - top) + 2, (int)(v - left) + 1 + gutter);
+        out_str("\033[?25h");
+    }
     out_flush();
     fflush(stdout);
 }
@@ -678,7 +891,9 @@ static int paste_clipboard(void)
 }
 static int escape_key(void)
 {
-    int a = term_read(), b;
+    int a = term_read_timeout(40), b;
+    if (a == -2) return 1030; /* standalone ESC */
+    if (a < 0) return 0;
     if (a == 27) {
         int sub = term_read();
         if (sub == '[' || sub == 'O') {
@@ -787,23 +1002,88 @@ static int escape_key(void)
 }
 int main(int argc, char **argv)
 {
-    int full = 1, dirty = 0, quit_pending = 0, running = 1;
+    int full = 1, dirty = 0, quit_pending = 0, running = 1, skip = 0;
     if (argc != 2) { fprintf(stderr, "Usage: qe filename\n"); return 1; }
     filename = argv[1];
+    init_language();
     if (!load_file()) { fprintf(stderr, "qe: %s\n", *message ? message : "Out of memory"); return 1; }
     if (term_open()) { fprintf(stderr, "qe: cannot configure terminal\n"); return 1; }
     printf("\033[2J\033[?1000h\033[?1002h\033[?1006h");
+    draw(1, 0); full = 0;
     while (running) {
         int key;
         Line *l;
-        draw(full, dirty); full = dirty = 0;
+        if (!term_ready() || skip >= 8) { draw(full, dirty); full = dirty = 0; skip = 0; }
+        else skip++;
         key = term_read();
         if (key < 0) break;
         if (key == 27) { key = escape_key(); if (key == 0) continue; }
         message = "";
+        if (menu_open) {
+            if (key == 1030) { menu_open = 0; full = 1; continue; }
+            if (key == 1004) { menu_idx = (menu_idx + MENU_COUNT - 1) % MENU_COUNT; menu_item = 0; full = 1; continue; }
+            if (key == 1003) { menu_idx = (menu_idx + 1) % MENU_COUNT; menu_item = 0; full = 1; continue; }
+            if (key == 1001) {
+                int n = menu_item_count(menu_idx);
+                menu_item = (menu_item + n - 1) % n;
+                continue;
+            }
+            if (key == 1002) {
+                int n = menu_item_count(menu_idx);
+                menu_item = (menu_item + 1) % n;
+                continue;
+            }
+            if (key == 13 || key == 10) {
+                key = menu_item_key(menu_idx, menu_item);
+                menu_open = 0; full = 1;
+            } else if (key == 1020 && !mouse_release && mouse_btn == 0) {
+                if (mouse_y == 1) {
+                    int m, hit = -1;
+                    for (m = 0; m < MENU_COUNT; m++) {
+                        int x0 = menu_x(m), x1 = x0 + utf8_cols(menu_title(m));
+                        if (mouse_x >= x0 && mouse_x < x1) { hit = m; break; }
+                    }
+                    if (hit >= 0) { menu_idx = hit; menu_item = 0; full = 1; }
+                    else { menu_open = 0; full = 1; }
+                    continue;
+                } else {
+                    int x = menu_x(menu_idx), n = menu_item_count(menu_idx);
+                    if (x + MENU_BOX_W + 1 > cols) x = cols > MENU_BOX_W + 1 ? cols - MENU_BOX_W - 1 : 1;
+                    if (mouse_x >= x && mouse_x < x + MENU_BOX_W && mouse_y >= 3 && mouse_y < 3 + n) {
+                        key = menu_item_key(menu_idx, mouse_y - 3);
+                        menu_open = 0; full = 1;
+                    } else {
+                        menu_open = 0; full = 1;
+                        continue;
+                    }
+                }
+            } else if (key == 1020) {
+                continue;
+            } else {
+                continue;
+            }
+        } else if (key == 1030) {
+            menu_open = 1; menu_item = 0; full = 1; continue;
+        } else if (key == 1020 && !mouse_release && mouse_btn == 0 && mouse_y == 1) {
+            int m, hit = -1;
+            for (m = 0; m < MENU_COUNT; m++) {
+                int x0 = menu_x(m), x1 = x0 + utf8_cols(menu_title(m));
+                if (mouse_x >= x0 && mouse_x < x1) { hit = m; break; }
+            }
+            if (hit >= 0) { menu_open = 1; menu_idx = hit; menu_item = 0; full = 1; }
+            continue;
+        }
         if (key != 17) quit_pending = 0;
         l = &lines[row];
-        if (key == 17) {
+        if (key == 1031) {
+            sel_active = 0; sel_sticky = 0; sel_pinned = 0;
+            message = lang_de ? "Auswahl aufgehoben" : "Selection cleared";
+            full = 1;
+        } else if (key == 1032) {
+            lang_de = !lang_de;
+            message = lang_de ? "Sprache: Deutsch" : "Language: English";
+            full = 1;
+        } else if (key == 17) {
             if (modified && !quit_pending) { message = "Unsaved changes: ^Q again to discard"; quit_pending = 1; }
             else running = 0;
         } else if (key == 19) { save_file(); full = 1; }
@@ -834,26 +1114,69 @@ int main(int argc, char **argv)
         }
         else if (key == 12) { show_numbers = !show_numbers; full = 1; }
         else if (key == 1020) {
+            int text_rows = rows > 2 ? rows - 2 : 1;
             if (mouse_btn == 64) {
-                row = row > 3 ? row - 3 : 0;
-                if (col > lines[row].len) col = lines[row].len;
+                size_t step = 3;
+                top = top > step ? top - step : 0;
+                if (row >= top + (size_t)text_rows) {
+                    row = top + (size_t)(text_rows - 1);
+                    if (col > lines[row].len) col = lines[row].len;
+                }
             } else if (mouse_btn == 65) {
-                row = row + 3 < count ? row + 3 : count - 1;
-                if (col > lines[row].len) col = lines[row].len;
-            } else if ((mouse_btn == 0 || mouse_btn == 32) && mouse_y >= 2 && mouse_y < rows) {
+                size_t step = 3;
+                size_t max_top = count > (size_t)text_rows ? count - (size_t)text_rows : 0;
+                top = top + step < max_top ? top + step : max_top;
+                if (row < top) {
+                    row = top;
+                    if (col > lines[row].len) col = lines[row].len;
+                }
+            } else if (mouse_btn == 66) {
+                left = left > 8 ? left - 8 : 0;
+                full = 1;
+            } else if (mouse_btn == 67) {
+                left += 8;
+                full = 1;
+            } else if (mouse_y >= 2 && mouse_y < rows) {
                 size_t nr = top + (size_t)(mouse_y - 2);
                 int g = gutter_width();
                 size_t tv = left + (size_t)(mouse_x > g ? mouse_x - 1 - g : 0);
                 if (nr >= count) nr = count - 1;
                 if (mouse_release) {
-                    if (sel_active && sel_row == row && sel_col == col) sel_active = 0;
+                    if (sel_active == 1) {
+                        if (sel_row == row && sel_col == col) {
+                            sel_active = 0; sel_sticky = 0; sel_pinned = 0;
+                        } else {
+                            sel_erow = row; sel_ecol = col; sel_sticky = 0; sel_pinned = 1;
+                            message = "Selection set";
+                        }
+                        full = 1;
+                    } else if (sel_active == 2) {
+                        sel_erow = row; sel_evcol = blk_vcol;
+                        col = col_from_visual(&lines[row], blk_vcol);
+                        sel_sticky = 0; sel_pinned = 1;
+                        message = "Block set";
+                        full = 1;
+                    }
                 } else if (mouse_btn == 0) {
                     if (sel_active) full = 1;
                     row = nr; col = col_from_visual(&lines[row], tv);
-                    sel_active = 1; sel_row = row; sel_col = col;
+                    sel_active = 1; sel_sticky = 0; sel_pinned = 0;
+                    sel_row = row; sel_col = col;
                 } else if (mouse_btn == 32) {
-                    begin_selection(1);
+                    if (sel_active != 1 || sel_pinned) begin_selection(1);
                     row = nr; col = col_from_visual(&lines[row], tv);
+                    full = 1;
+                } else if (mouse_btn == 2 || mouse_btn == 8) {
+                    row = nr; blk_vcol = tv; col = col_from_visual(&lines[row], tv);
+                    sel_active = 2; sel_sticky = 0; sel_pinned = 0;
+                    sel_row = row; sel_vcol = tv;
+                    full = 1;
+                } else if (mouse_btn == 34 || mouse_btn == 40) {
+                    if (sel_active != 2 || sel_pinned) {
+                        sel_active = 2; sel_pinned = 0; sel_sticky = 0;
+                        sel_row = row; sel_vcol = visual_col(&lines[row], col);
+                    }
+                    row = nr; blk_vcol = tv; col = col_from_visual(&lines[row], tv);
                     full = 1;
                 }
             }

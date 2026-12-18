@@ -16,7 +16,7 @@ extern char **_q9_envvec(void);
 static char saved[128];
 static int term_rows = 24;
 static int term_cols = 80;
-static unsigned char pending_input[64];
+static unsigned char pending_input[512];
 static int pending_count;
 static int pending_pos;
 
@@ -26,6 +26,22 @@ static int input_byte(void)
     int count = 1;
     if (_os_read(0, (char *)&ch, &count) || count != 1) return -1;
     return ch;
+}
+
+static int refill_input(void)
+{
+    unsigned long ready = 0;
+    int count;
+    pending_pos = 0;
+    pending_count = 0;
+    if (_os_gs_ready(0, &ready) == 0 && ready > 1) {
+        count = ready > (unsigned long)sizeof(pending_input) ? (int)sizeof(pending_input) : (int)ready;
+        if (_os_read(0, (char *)pending_input, &count) == 0 && count > 0) {
+            pending_count = count;
+            return pending_input[pending_pos++];
+        }
+    }
+    return input_byte();
 }
 
 /* Probe only at startup; retain all input if the response is not a DSR. */
@@ -159,7 +175,27 @@ int term_close(void) { return _os_setstat(0, 0, saved) ? -1 : 0; }
 int term_read(void)
 {
     if (pending_pos < pending_count) return pending_input[pending_pos++];
-    return input_byte();
+    return refill_input();
+}
+int term_ready(void)
+{
+    unsigned long ready = 0;
+    if (pending_pos < pending_count) return 1;
+    return _os_gs_ready(0, &ready) == 0 && ready > 0;
+}
+int term_read_timeout(int ms)
+{
+    int tries = ms / 10;
+    int t;
+    if (tries < 3) tries = 3;
+    if (pending_pos < pending_count) return pending_input[pending_pos++];
+    for (t = 0; t < tries; t++) {
+        unsigned long ready = 0;
+        unsigned long tick = 1;
+        if (_os_gs_ready(0, &ready) == 0 && ready > 0) return refill_input();
+        _q9_sleep(&tick);
+    }
+    return -2;
 }
 void term_size(int *rows, int *cols) { *rows = term_rows; *cols = term_cols; }
 int file_missing(const char *name)
@@ -174,6 +210,7 @@ int file_missing(const char *name)
 #include <termios.h>
 #include <unistd.h>
 #include <sys/ioctl.h>
+#include <sys/select.h>
 static struct termios saved;
 int file_missing(const char *name) { (void)name; return errno == ENOENT; }
 int term_open(void)
@@ -191,6 +228,28 @@ int term_close(void) { return tcsetattr(0, TCSANOW, &saved); }
 int term_read(void)
 {
     unsigned char c;
+    return read(0, &c, 1) == 1 ? c : -1;
+}
+int term_ready(void)
+{
+    fd_set fds;
+    struct timeval tv;
+    FD_ZERO(&fds);
+    FD_SET(0, &fds);
+    tv.tv_sec = 0;
+    tv.tv_usec = 0;
+    return select(1, &fds, (fd_set *)0, (fd_set *)0, &tv) > 0;
+}
+int term_read_timeout(int ms)
+{
+    fd_set fds;
+    struct timeval tv;
+    unsigned char c;
+    FD_ZERO(&fds);
+    FD_SET(0, &fds);
+    tv.tv_sec = ms / 1000;
+    tv.tv_usec = (ms % 1000) * 1000;
+    if (select(1, &fds, (fd_set *)0, (fd_set *)0, &tv) <= 0) return -2;
     return read(0, &c, 1) == 1 ? c : -1;
 }
 void term_size(int *rows, int *cols)
