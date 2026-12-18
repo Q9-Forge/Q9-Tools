@@ -582,8 +582,11 @@ static int md_is_table_sep(const char *p)
     return dashes >= 2;
 }
 
+#define MD_CELL(t, r, c) ((t)->cells + (((r) * MD_TBL_MAX_COLS + (c)) * MD_CELL_MAX))
+#define MD_CELL_BUF(ctx, c) ((ctx)->cell_buf + ((c) * MD_CELL_REND))
+
 struct md_table {
-    char cells[MD_TBL_MAX_ROWS][MD_TBL_MAX_COLS][MD_CELL_MAX];
+    char cells[MD_TBL_MAX_ROWS * MD_TBL_MAX_COLS * MD_CELL_MAX];
     int is_sep[MD_TBL_MAX_ROWS];
     int row_cols[MD_TBL_MAX_ROWS];
     int col_w[MD_TBL_MAX_COLS];
@@ -596,7 +599,7 @@ struct md_ctx {
     char para[MD_PARA_MAX];
     size_t para_len;
     char rendered[MD_REND_MAX];
-    char cell_buf[MD_TBL_MAX_COLS][MD_CELL_REND];
+    char cell_buf[MD_TBL_MAX_COLS * MD_CELL_REND];
 };
 
 static void md_table_add_row(struct md_table *tbl, const char *p)
@@ -629,9 +632,12 @@ static void md_table_add_row(struct md_table *tbl, const char *p)
         while (e > s && (e[-1] == ' ' || e[-1] == '\t')) e--;
         len = (size_t)(e - s);
         if (len >= MD_CELL_MAX) len = MD_CELL_MAX - 1;
-        memcpy(tbl->cells[r][c], s, len);
-        tbl->cells[r][c][len] = 0;
-        w = md_display_len(tbl->cells[r][c]);
+        {
+            char *dst = MD_CELL(tbl, r, c);
+            memcpy(dst, s, len);
+            dst[len] = 0;
+            w = md_display_len(dst);
+        }
         if (w > tbl->col_w[c]) tbl->col_w[c] = w;
         c++;
         if (end == NULL) break;
@@ -692,9 +698,9 @@ static void md_table_flush(struct md_ctx *ctx, int max_cols, struct md_out *out,
         }
 
         for (c = 0; c < tbl->ncols; c++) {
-            const char *cell = (c < tbl->row_cols[r]) ? tbl->cells[r][c] : "";
-            md_render_inline_buf(cell, ctx->cell_buf[c], MD_CELL_REND, is_hdr ? 0 : ansi);
-            pos[c] = ctx->cell_buf[c];
+            const char *cell = (c < tbl->row_cols[r]) ? MD_CELL(tbl, r, c) : "";
+            md_render_inline_buf(cell, MD_CELL_BUF(ctx, c), MD_CELL_REND, is_hdr ? 0 : ansi);
+            pos[c] = MD_CELL_BUF(ctx, c);
             cur_sgr[c][0] = 0;
         }
 
@@ -933,7 +939,7 @@ static void md_render_core(FILE *in, struct md_out *out, int ansi,
         md_putc('\015', out);
     }
 
-    free(ctx);
+    free((char *)ctx);
 }
 
 static void md_render_file_ex(FILE *in, FILE *out, int ansi, const struct md_header *hdr)
