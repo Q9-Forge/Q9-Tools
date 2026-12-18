@@ -22,11 +22,99 @@ typedef struct {
     const char *syn_com;
     const char *syn_pre;
 } Theme;
-static Theme theme = {
-    "\033[44;97m", "\033[46;30m", "\033[40;37m",
-    "\033[44;97m", "\033[7m", "\033[44;97m", "\033[46;30m", "\033[1;33m",
-    "\033[1;36m", "\033[36m", "\033[33m", "\033[35m", "\033[32m", "\033[1;34m"
-};
+static Theme theme;
+static int theme_idx;
+#define THEME_COUNT 5
+static const char *theme_name(int idx)
+{
+    switch (idx) {
+    case 1: return "Green";
+    case 2: return "Amber";
+    case 3: return "Coffee";
+    case 4: return "Air";
+    default: return "Ocean";
+    }
+}
+static void apply_theme(int idx)
+{
+    theme_idx = idx % THEME_COUNT;
+    if (theme_idx == 1) { /* Green */
+        theme.menu       = "\033[42;30m";
+        theme.menu_sel   = "\033[102;30m";
+        theme.menu_box   = "\033[40;92m";
+        theme.status     = "\033[42;30m";
+        theme.gutter     = "\033[40;32m";
+        theme.gutter_cur = "\033[42;30m";
+        theme.selection  = "\033[102;30m";
+        theme.match      = "\033[1;97m";
+        theme.syn_kw     = "\033[1;92m";
+        theme.syn_type   = "\033[96m";
+        theme.syn_str    = "\033[93m";
+        theme.syn_num    = "\033[97m";
+        theme.syn_com    = "\033[2;32m";
+        theme.syn_pre    = "\033[1;32m";
+    } else if (theme_idx == 2) { /* Amber */
+        theme.menu       = "\033[43;30m";
+        theme.menu_sel   = "\033[103;30m";
+        theme.menu_box   = "\033[40;93m";
+        theme.status     = "\033[43;30m";
+        theme.gutter     = "\033[40;33m";
+        theme.gutter_cur = "\033[43;30m";
+        theme.selection  = "\033[103;30m";
+        theme.match      = "\033[1;97m";
+        theme.syn_kw     = "\033[1;93m";
+        theme.syn_type   = "\033[91m";
+        theme.syn_str    = "\033[97m";
+        theme.syn_num    = "\033[95m";
+        theme.syn_com    = "\033[2;33m";
+        theme.syn_pre    = "\033[1;31m";
+    } else if (theme_idx == 3) { /* Coffee */
+        theme.menu       = "\033[41;97m";
+        theme.menu_sel   = "\033[43;30m";
+        theme.menu_box   = "\033[40;33m";
+        theme.status     = "\033[41;97m";
+        theme.gutter     = "\033[40;31m";
+        theme.gutter_cur = "\033[43;30m";
+        theme.selection  = "\033[43;30m";
+        theme.match      = "\033[1;93m";
+        theme.syn_kw     = "\033[1;91m";
+        theme.syn_type   = "\033[33m";
+        theme.syn_str    = "\033[93m";
+        theme.syn_num    = "\033[95m";
+        theme.syn_com    = "\033[32m";
+        theme.syn_pre    = "\033[1;33m";
+    } else if (theme_idx == 4) { /* Air */
+        theme.menu       = "\033[47;30m";
+        theme.menu_sel   = "\033[44;97m";
+        theme.menu_box   = "\033[47;30m";
+        theme.status     = "\033[47;30m";
+        theme.gutter     = "\033[47;30m";
+        theme.gutter_cur = "\033[44;97m";
+        theme.selection  = "\033[107;30m";
+        theme.match      = "\033[1;96m";
+        theme.syn_kw     = "\033[1;94m";
+        theme.syn_type   = "\033[36m";
+        theme.syn_str    = "\033[33m";
+        theme.syn_num    = "\033[35m";
+        theme.syn_com    = "\033[32m";
+        theme.syn_pre    = "\033[1;97m";
+    } else { /* Ocean */
+        theme.menu       = "\033[44;97m";
+        theme.menu_sel   = "\033[46;30m";
+        theme.menu_box   = "\033[40;97m";
+        theme.status     = "\033[44;97m";
+        theme.gutter     = "\033[40;36m";
+        theme.gutter_cur = "\033[44;97m";
+        theme.selection  = "\033[46;30m";
+        theme.match      = "\033[1;93m";
+        theme.syn_kw     = "\033[1;96m";
+        theme.syn_type   = "\033[36m";
+        theme.syn_str    = "\033[93m";
+        theme.syn_num    = "\033[95m";
+        theme.syn_com    = "\033[32m";
+        theme.syn_pre    = "\033[1;94m";
+    }
+}
 static int syntax_mode;
 static unsigned char line_toks[4096];
 static char export_msg[64];
@@ -280,7 +368,7 @@ static int menu_item_count(int m)
     case 0: return 3;
     case 1: return 9;
     case 2: return 3;
-    case 3: return 5;
+    case 3: return 6;
     default: return 0;
     }
 }
@@ -315,8 +403,15 @@ static const char *menu_item_label(int m, int it)
             if (syntax_mode == SYN_MD) return "Syntax: Markdown";
             return "Syntax: Aus";
         }
-        if (it == 2) return "Seite hoch";
-        if (it == 3) return "Seite runter";
+        if (it == 2) {
+            if (theme_idx == 1) return "Theme: Green";
+            if (theme_idx == 2) return "Theme: Amber";
+            if (theme_idx == 3) return "Theme: Coffee";
+            if (theme_idx == 4) return "Theme: Air";
+            return "Theme: Ocean";
+        }
+        if (it == 3) return "Seite hoch";
+        if (it == 4) return "Seite runter";
         return "Sprache: DE -> EN";
     }
     if (m == 0) {
@@ -347,8 +442,15 @@ static const char *menu_item_label(int m, int it)
         if (syntax_mode == SYN_MD) return "Syntax: Markdown";
         return "Syntax: OFF";
     }
-    if (it == 2) return "Page Up";
-    if (it == 3) return "Page Down";
+    if (it == 2) {
+        if (theme_idx == 1) return "Theme: Green";
+        if (theme_idx == 2) return "Theme: Amber";
+        if (theme_idx == 3) return "Theme: Coffee";
+        if (theme_idx == 4) return "Theme: Air";
+        return "Theme: Ocean";
+    }
+    if (it == 3) return "Page Up";
+    if (it == 4) return "Page Down";
     return "Language: EN -> DE";
 }
 static const char *menu_item_shortcut(int m, int it)
@@ -376,8 +478,9 @@ static const char *menu_item_shortcut(int m, int it)
     }
     if (it == 0) return "^L";
     if (it == 1) return "";
-    if (it == 2) return "^U";
-    if (it == 3) return "^D";
+    if (it == 2) return "";
+    if (it == 3) return "^U";
+    if (it == 4) return "^D";
     return "";
 }
 static int menu_item_key(int m, int it)
@@ -405,8 +508,9 @@ static int menu_item_key(int m, int it)
     }
     if (it == 0) return 12;
     if (it == 1) return 1035; /* cycle syntax */
-    if (it == 2) return 21;
-    if (it == 3) return 4;
+    if (it == 2) return 1036; /* cycle theme */
+    if (it == 3) return 21;
+    if (it == 4) return 4;
     return 1032; /* toggle language */
 }
 static void position(int r, int c);
@@ -1425,6 +1529,7 @@ int main(int argc, char **argv)
     if (argc != 2) { fprintf(stderr, "Usage: qe filename\n"); return 1; }
     filename = argv[1];
     init_language();
+    apply_theme(0);
     syntax_mode = syntax_detect(filename);
     if (!load_file()) { fprintf(stderr, "qe: %s\n", *message ? message : "Out of memory"); return 1; }
     if (term_open()) { fprintf(stderr, "qe: cannot configure terminal\n"); return 1; }
@@ -1527,6 +1632,10 @@ int main(int argc, char **argv)
             full = 1;
         } else if (key == 1035) {
             syntax_mode = (syntax_mode + 1) % 4;
+            full = 1;
+        } else if (key == 1036) {
+            apply_theme(theme_idx + 1);
+            message = theme_name(theme_idx);
             full = 1;
         } else if (key == 17) {
             if (modified && !quit_pending) { message = "Unsaved changes: ^Q again to discard"; quit_pending = 1; }
