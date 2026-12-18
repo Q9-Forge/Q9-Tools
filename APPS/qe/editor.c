@@ -463,9 +463,9 @@ static void draw_menu_dropdown(void)
     if (rows < n + 4) return;
     position(2, x);
     out_str(config_ansi(CLR_MENU_BOX));
-    out_char('+');
-    for (j = 0; j < w - 2; j++) out_char('-');
-    out_char('+');
+    out_str("\xe2\x94\x8c");
+    for (j = 0; j < w - 2; j++) out_str("\xe2\x94\x80");
+    out_str("\xe2\x94\x90");
     for (i = 0; i < n; i++) {
         const char *lbl = menu_item_label(menu_idx, i);
         const char *sc = menu_item_shortcut(menu_idx, i);
@@ -476,7 +476,7 @@ static void draw_menu_dropdown(void)
         if (gap < 1) gap = 1;
         position(3 + i, x);
         out_str(config_ansi(CLR_MENU_BOX));
-        out_char('|');
+        out_str("\xe2\x94\x82");
         if (i == menu_item) out_str(config_ansi(CLR_MENU_SEL));
         out_char(' ');
         out_str(lbl);
@@ -484,13 +484,13 @@ static void draw_menu_dropdown(void)
         out_str(sc);
         out_char(' ');
         if (i == menu_item) out_str(config_ansi(CLR_MENU_BOX));
-        out_char('|');
+        out_str("\xe2\x94\x82");
     }
     position(3 + n, x);
     out_str(config_ansi(CLR_MENU_BOX));
-    out_char('+');
-    for (j = 0; j < w - 2; j++) out_char('-');
-    out_char('+');
+    out_str("\xe2\x94\x94");
+    for (j = 0; j < w - 2; j++) out_str("\xe2\x94\x80");
+    out_str("\xe2\x94\x98");
     out_str("\033[0m");
 }
 static void draw_color_editor(void)
@@ -510,9 +510,9 @@ static void draw_color_editor(void)
             config_theme_name(config_theme_index()));
     position(y0, x0);
     out_str(config_ansi(CLR_MENU));
-    out_char('+'); out_str(hdr);
-    for (j = utf8_cols(hdr) + 1; j < w - 1; j++) out_char('-');
-    out_char('+');
+    out_str("\xe2\x94\x8c"); out_str(hdr);
+    for (j = utf8_cols(hdr) + 1; j < w - 1; j++) out_str("\xe2\x94\x80");
+    out_str("\xe2\x94\x90");
     for (i = 0; i < CLR_COUNT; i++) {
         ColorSlot cs;
         const char *nm = config_color_name(i, lang_de);
@@ -526,7 +526,7 @@ static void draw_color_editor(void)
         ilen = (int)strlen(info);
         position(y0 + 1 + i, x0);
         out_str(config_ansi(CLR_MENU_BOX));
-        out_char('|');
+        out_str("\xe2\x94\x82");
         if (i == color_idx) out_str(config_ansi(CLR_MENU_SEL));
         out_char(' '); out_str(nm);
         for (pad = 16 - nw; pad > 0; pad--) out_char(' ');
@@ -538,11 +538,11 @@ static void draw_color_editor(void)
         out_char(' '); out_str(info);
         for (pad = w - 2 - 17 - 10 - 1 - ilen; pad > 0; pad--) out_char(' ');
         out_str(config_ansi(CLR_MENU_BOX));
-        out_char('|');
+        out_str("\xe2\x94\x82");
     }
     position(y0 + 1 + CLR_COUNT, x0);
     out_str(config_ansi(CLR_MENU));
-    out_char('|');
+    out_str("\xe2\x94\x82");
     {
         int hw = utf8_cols(help);
         if (hw <= w - 2) {
@@ -552,12 +552,12 @@ static void draw_color_editor(void)
             for (j = 0; j < w - 2 && help[j]; j++) out_char(help[j]);
         }
     }
-    out_char('|');
+    out_str("\xe2\x94\x82");
     position(y0 + 2 + CLR_COUNT, x0);
     out_str(config_ansi(CLR_MENU_BOX));
-    out_char('+');
-    for (j = 0; j < w - 2; j++) out_char('-');
-    out_char('+');
+    out_str("\xe2\x94\x94");
+    for (j = 0; j < w - 2; j++) out_str("\xe2\x94\x80");
+    out_str("\xe2\x94\x98");
     out_str("\033[0m");
 }
 static size_t visual_col(Line *l, size_t pos)
