@@ -90,6 +90,9 @@ static int find_mode, find_hl;
 static char find_buf[128];
 static char find_msg[48];
 static size_t find_len;
+static int wrap_width, wrap_mode;
+static char wrap_buf[16];
+static size_t wrap_len;
 
 #define UNDO_MAX 64
 typedef struct {
@@ -342,7 +345,7 @@ static int menu_item_count(int m)
     case 1: return 9;
     case 2: return 3;
     case 3: return 4;
-    case 4: return 4;
+    case 4: return 6;
     case 5: return THEME_COUNT + 1;
     case 6: return macro_menu_indices((int *)0, MACRO_MENU_MAX) + 2;
     default: return 0;
@@ -354,7 +357,15 @@ static const char *menu_item_label(int m, int it)
         if (it == 0) return syntax_mode == SYN_OFF ? (lang_de ? "[x] Aus" : "[x] Off") : (lang_de ? "[ ] Aus" : "[ ] Off");
         if (it == 1) return syntax_mode == SYN_C ? "[x] C" : "[ ] C";
         if (it == 2) return syntax_mode == SYN_ASM ? "[x] 68k ASM" : "[ ] 68k ASM";
-        return syntax_mode == SYN_MD ? "[x] Markdown" : "[ ] Markdown";
+        if (it == 3) return syntax_mode == SYN_MD ? "[x] Markdown" : "[ ] Markdown";
+        if (it == 4) {
+            if (wrap_width > 0)
+                sprintf(macro_menu_label_buf, "%s: %d...", lang_de ? "Umbruch" : "Wrap", wrap_width);
+            else
+                sprintf(macro_menu_label_buf, "%s: %s...", lang_de ? "Umbruch" : "Wrap", lang_de ? "Aus" : "Off");
+            return macro_menu_label_buf;
+        }
+        return lang_de ? "Zeile umbrechen" : "Wrap Line";
     }
     if (m == 5) {
         if (it < THEME_COUNT) {
@@ -498,7 +509,11 @@ static int menu_item_key(int m, int it)
         if (it == 1) return 11;
         return 1031; /* clear selection */
     }
-    if (m == 4) return 1040 + it; /* direct syntax select */
+    if (m == 4) {
+        if (it < 4) return 1040 + it; /* direct syntax select */
+        if (it == 4) return 1048; /* set wrap width */
+        return 1049; /* wrap current line */
+    }
     if (m == 5) {
         if (it < THEME_COUNT) return 1050 + it; /* direct theme select */
         return 1037; /* color editor */
@@ -1148,6 +1163,26 @@ static void draw(int full, int line_dirty)
     drawn_top = top;
     position(rows, 1);
     out_str(config_ansi(CLR_STATUS)); out_str("\033[K");
+    if (wrap_mode) {
+        char wp[48];
+        int used;
+        sprintf(wp, " %s [%s] (0=%s): ",
+                lang_de ? "Umbruch" : "Wrap",
+                syntax_mode == SYN_OFF ? (lang_de ? "Aus" : "Off") : syntax_name(syntax_mode),
+                lang_de ? "Aus" : "Off");
+        used = utf8_cols(wp);
+        out_str(wp);
+        for (i = 0; (size_t)i < wrap_len && used < cols - 1; i++) {
+            out_char(wrap_buf[i]);
+            used++;
+        }
+        out_str("\033[0m");
+        position(rows, used + 1);
+        out_str("\033[?25h");
+        out_flush();
+        fflush(stdout);
+        return;
+    }
     if (find_mode) {
         const char *prompt = lang_de ? " Suchen: " : " Find: ";
         int used = utf8_cols(prompt);
@@ -1180,6 +1215,12 @@ static void draw(int full, int line_dirty)
                 const char *sn = syntax_name(syntax_mode);
                 out_char('['); out_str(sn); out_str("] ");
                 used += utf8_cols(sn) + 3;
+            }
+            if (wrap_width > 0) {
+                char wb[16];
+                sprintf(wb, "W:%d ", wrap_width);
+                out_str(wb);
+                used += (int)strlen(wb);
             }
             if (sel_active == 1) { out_str(sel_sticky ? "SEL* " : "SEL  "); used += 5; }
             else if (sel_active == 2 && sel_vcol == (sel_pinned ? sel_evcol : blk_vcol)) { out_str(sel_sticky ? "LIN* " : "LINE "); used += 5; }
@@ -1219,6 +1260,68 @@ static int split_line(void)
     lines[row + 1].cap = tail.cap;
     lines[row + 1].eol = tail.eol;
     row++; col = 0; return 1;
+}
+static int auto_wrap_line(void)
+{
+    Line *l;
+    size_t lead = 0, cut = 0, v = 0, brk = 0, head_len, tail_start, tail_len, orig_col;
+    char *ndata;
+    if (wrap_width <= 0) return 0;
+    l = &lines[row];
+    if (visual_col(l, l->len) <= (size_t)wrap_width) return 0;
+    while (lead < l->len && lead < 32 && (l->data[lead] == ' ' || l->data[lead] == '\t')) lead++;
+    if (visual_col(l, lead) + 2 >= (size_t)wrap_width) lead = 0;
+    while (cut < l->len) {
+        unsigned char c = (unsigned char)l->data[cut];
+        size_t nv = v;
+        if (!is_utf8_cont(c)) nv += (c == '\t') ? (8 - v % 8) : 1;
+        if (nv > (size_t)wrap_width) break;
+        v = nv;
+        cut++;
+    }
+    while (cut < l->len && is_utf8_cont((unsigned char)l->data[cut])) cut++;
+    if (cut == 0) {
+        cut = 1;
+        while (cut < l->len && is_utf8_cont((unsigned char)l->data[cut])) cut++;
+    }
+    if (cut >= l->len) return 0;
+    {
+        size_t s = cut;
+        while (s > lead) {
+            if (l->data[s] == ' ' || l->data[s] == '\t') { brk = s; break; }
+            s--;
+        }
+        if (!brk && l->data[cut] == ' ') brk = cut;
+    }
+    if (brk > lead) {
+        head_len = brk;
+        tail_start = brk + 1;
+    } else {
+        head_len = cut;
+        tail_start = cut;
+    }
+    tail_len = l->len - tail_start;
+    orig_col = col;
+    ndata = (char *)malloc(lead + tail_len + 1);
+    if (!ndata) return 0;
+    if (lead) memcpy(ndata, l->data, lead);
+    if (tail_len) memcpy(ndata + lead, l->data + tail_start, tail_len);
+    if (!add_line(row + 1)) { free(ndata); return 0; }
+    l = &lines[row];
+    lines[row + 1].data = ndata;
+    lines[row + 1].len = lead + tail_len;
+    lines[row + 1].cap = lead + tail_len + 1;
+    lines[row + 1].eol = l->eol;
+    l->len = head_len;
+    if (orig_col >= tail_start) {
+        row++;
+        col = lead + (orig_col - tail_start);
+    } else if (orig_col > head_len) {
+        row++;
+        col = lead;
+    }
+    sync_vcol();
+    return 1;
 }
 static int join_next(size_t at)
 {
@@ -2184,6 +2287,7 @@ int main(int argc, char **argv)
     config_init_macros();
     config_load(&show_numbers, &lang_de);
     syntax_mode = syntax_detect(filename);
+    wrap_width = config_wrap_width(syntax_mode);
     if (!load_file()) { fprintf(stderr, "qe: %s\n", *message ? message : "Out of memory"); return 1; }
     if (term_open()) { fprintf(stderr, "qe: cannot configure terminal\n"); return 1; }
     printf("\033[2J\033[?1000h\033[?1002h\033[?1006h");
@@ -2220,6 +2324,29 @@ int main(int argc, char **argv)
                     message = lang_de ? "Speichern fehlgeschlagen" : "Config save failed";
                 }
                 color_open = 0; full = 1; continue;
+            }
+            continue;
+        }
+        if (wrap_mode) {
+            if (key == 1030) { wrap_mode = 0; full = 1; continue; }
+            if (key == 13 || key == 10) {
+                int v = 0;
+                size_t k;
+                for (k = 0; k < wrap_len; k++) v = v * 10 + (wrap_buf[k] - '0');
+                if (v > 500) v = 500;
+                wrap_width = v;
+                config_set_wrap_width(syntax_mode, v);
+                config_save(show_numbers, lang_de);
+                wrap_mode = 0;
+                full = 1;
+                continue;
+            }
+            if (key == 127 || key == 8) {
+                if (wrap_len) wrap_len--;
+                continue;
+            }
+            if (key >= '0' && key <= '9' && wrap_len < 3) {
+                wrap_buf[wrap_len++] = (char)key;
             }
             continue;
         }
@@ -2311,7 +2438,21 @@ int main(int argc, char **argv)
             full = 1;
         } else if (key >= 1040 && key < 1044) {
             syntax_mode = key - 1040;
+            wrap_width = config_wrap_width(syntax_mode);
             full = 1;
+        } else if (key == 1048) {
+            wrap_len = (size_t)sprintf(wrap_buf, "%d", wrap_width);
+            wrap_mode = 1;
+        } else if (key == 1049) {
+            if (wrap_width <= 0) {
+                message = lang_de ? "Umbruch ist Aus" : "Wrap is Off";
+            } else {
+                size_t added = 0;
+                undo_begin(row, 1);
+                while (auto_wrap_line()) added++;
+                if (added) { modified = 1; full = 1; undo_end(1 + added); }
+                else undo_cancel();
+            }
         } else if (key >= 1050 && key < 1050 + THEME_COUNT) {
             config_apply_theme(key - 1050);
             message = config_theme_name(config_theme_index());
@@ -2553,14 +2694,15 @@ int main(int argc, char **argv)
                 undo_begin(0, count);
                 if (delete_selection()) { l = &lines[row]; full = 1; }
                 if (!pad_to_vcol(l, blk_vcol)) { undo_cancel(); message = "Out of memory"; }
-                else if (!insert && col < l->len) { l->data[col++] = (char)key; sync_vcol(); modified = dirty = 1; undo_end(count); }
-                else if (reserve_line(l, l->len + 1)) { memmove(l->data + col + 1, l->data + col, l->len - col); l->data[col++] = (char)key; l->len++; sync_vcol(); modified = dirty = 1; undo_end(count); }
+                else if (!insert && col < l->len) { l->data[col++] = (char)key; sync_vcol(); modified = dirty = 1; while (auto_wrap_line()) full = 1; undo_end(count); }
+                else if (reserve_line(l, l->len + 1)) { memmove(l->data + col + 1, l->data + col, l->len - col); l->data[col++] = (char)key; l->len++; sync_vcol(); modified = dirty = 1; while (auto_wrap_line()) full = 1; undo_end(count); }
                 else { undo_cancel(); message = "Out of memory"; }
             } else {
+                size_t added = 0;
                 undo_begin(row, 1);
                 if (!pad_to_vcol(l, blk_vcol)) { undo_cancel(); message = "Out of memory"; }
-                else if (!insert && col < l->len) { l->data[col++] = (char)key; sync_vcol(); modified = dirty = 1; undo_end(1); }
-                else if (reserve_line(l, l->len + 1)) { memmove(l->data + col + 1, l->data + col, l->len - col); l->data[col++] = (char)key; l->len++; sync_vcol(); modified = dirty = 1; undo_end(1); }
+                else if (!insert && col < l->len) { l->data[col++] = (char)key; sync_vcol(); modified = dirty = 1; while (auto_wrap_line()) { added++; full = 1; } undo_end(1 + added); }
+                else if (reserve_line(l, l->len + 1)) { memmove(l->data + col + 1, l->data + col, l->len - col); l->data[col++] = (char)key; l->len++; sync_vcol(); modified = dirty = 1; while (auto_wrap_line()) { added++; full = 1; } undo_end(1 + added); }
                 else { undo_cancel(); message = "Out of memory"; }
             }
         }

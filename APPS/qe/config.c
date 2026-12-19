@@ -12,6 +12,31 @@ static char cfg_path_buf[256];
 static MacroDef cfg_macros[MACRO_MAX];
 static int cfg_macro_cnt;
 static char cfg_line_buf[1280];
+static int cfg_wrap[MACRO_SCOPE_COUNT] = { 0, 100, 0, 0 };
+
+int config_wrap_width(int scope)
+{
+    if (scope < 0 || scope >= MACRO_SCOPE_COUNT) return 0;
+    return cfg_wrap[scope];
+}
+
+void config_set_wrap_width(int scope, int width)
+{
+    if (scope < 0 || scope >= MACRO_SCOPE_COUNT) return;
+    if (width < 0) width = 0;
+    if (width > 500) width = 500;
+    cfg_wrap[scope] = width;
+}
+
+static const char *wrap_key(int scope)
+{
+    switch (scope) {
+    case MACRO_SCOPE_C:   return "c";
+    case MACRO_SCOPE_ASM: return "asm";
+    case MACRO_SCOPE_MD:  return "md";
+    default:              return "off";
+    }
+}
 
 static void copy_str(char *dst, size_t cap, const char *src)
 {
@@ -392,6 +417,15 @@ int config_load(int *show_numbers, int *lang_de)
                 if (!saw_macro) { cfg_macro_cnt = 0; saw_macro = 1; }
                 config_macro_add(parse_scope_key(eq + 1), p1 + 1, p2 + 1);
             }
+        } else if (strncmp(cfg_line_buf, "wrap.", 5) == 0) {
+            for (i = 0; i < MACRO_SCOPE_COUNT; i++) {
+                if (strcmp(cfg_line_buf + 5, wrap_key(i)) == 0) {
+                    const char *p = eq + 1;
+                    int w = 0;
+                    if (parse_int(&p, &w)) config_set_wrap_width(i, w);
+                    break;
+                }
+            }
         } else if (strncmp(cfg_line_buf, "color.", 6) == 0) {
             for (i = 0; i < CLR_COUNT; i++) {
                 if (strcmp(cfg_line_buf + 6, config_color_key(i)) == 0) {
@@ -427,6 +461,9 @@ int config_save(int show_numbers, int lang_de)
         fprintf(f, "color.%s=%d,%d,%d\r",
                 config_color_key(i), cfg_slots[i].fg, cfg_slots[i].bg, cfg_slots[i].bold);
     }
+    for (i = 0; i < MACRO_SCOPE_COUNT; i++) {
+        fprintf(f, "wrap.%s=%d\r", wrap_key(i), cfg_wrap[i]);
+    }
     for (i = 0; i < cfg_macro_cnt; i++) {
         fprintf(f, "macro=%s|%s|%s\r",
                 config_scope_key(cfg_macros[i].scope), cfg_macros[i].name, cfg_macros[i].body);
@@ -439,6 +476,9 @@ int config_save(int show_numbers, int lang_de)
     for (i = 0; i < CLR_COUNT; i++) {
         fprintf(f, "color.%s=%d,%d,%d\n",
                 config_color_key(i), cfg_slots[i].fg, cfg_slots[i].bg, cfg_slots[i].bold);
+    }
+    for (i = 0; i < MACRO_SCOPE_COUNT; i++) {
+        fprintf(f, "wrap.%s=%d\n", wrap_key(i), cfg_wrap[i]);
     }
     for (i = 0; i < cfg_macro_cnt; i++) {
         fprintf(f, "macro=%s|%s|%s\n",

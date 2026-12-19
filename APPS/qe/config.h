@@ -60,6 +60,9 @@ int config_macro_delete(int idx);
 const char *config_scope_name(int scope, int de);
 const char *config_scope_key(int scope);
 
+int config_wrap_width(int scope);
+void config_set_wrap_width(int scope, int width);
+
 int config_load(int *show_numbers, int *lang_de);
 int config_save(int show_numbers, int lang_de);
 const char *config_path(void);
