@@ -1154,7 +1154,7 @@ static void draw(int full, int line_dirty)
     term_size(&nr, &nc);
     if (nr < 3) nr = 3;
     if (nc < 10) nc = 10;
-    if (nr != rows || nc != cols) { rows = nr; cols = nc; full = 1; }
+    if (nr != rows || nc != cols) { rows = nr; cols = nc; out_str("\033[2J"); full = 1; }
     gutter = gutter_width();
     text_cols = editor_text_cols();
     if (text_cols < 1) text_cols = 1;
@@ -2498,11 +2498,18 @@ int main(int argc, char **argv)
             menu_open = 1; menu_item = 0; full = 1; continue;
         } else if (key == 1020 && !mouse_release && mouse_btn == 0 && mouse_y == 1) {
             int m, hit = -1;
+            term_refresh_size();
             for (m = 0; m < MENU_COUNT; m++) {
                 int x0 = menu_x(m), x1 = x0 + utf8_cols(menu_title(m));
                 if (mouse_x >= x0 && mouse_x < x1) { hit = m; break; }
             }
             if (hit >= 0) { menu_open = 1; menu_idx = hit; menu_item = 0; full = 1; }
+            else { printf("\033[2J"); full = 1; }
+            continue;
+        } else if (key == 1020 && !mouse_release && mouse_btn == 0 && (mouse_y >= rows || mouse_x > cols)) {
+            term_refresh_size();
+            printf("\033[2J");
+            full = 1;
             continue;
         }
         if (key != 17) quit_pending = 0;
