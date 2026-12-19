@@ -153,7 +153,7 @@ static int file_byte(FILE *f)
 static int reserve_line(Line *l, size_t needed)
 {
     char *p;
-    size_t n = l->cap ? l->cap : 32;
+    size_t n = l->cap != 0 ? l->cap : 32;
     if (needed <= l->cap) return 1;
     while (n < needed) { if (n > (size_t)-1 / 2) return 0; n *= 2; }
     p = (char *)realloc(l->data, n);
@@ -166,7 +166,7 @@ static int add_line(size_t at)
     Line *p;
     size_t n;
     if (count == capacity) {
-        n = capacity ? capacity * 2 : 32;
+        n = capacity != 0 ? capacity * 2 : 32;
         if (n < capacity || n > (size_t)-1 / sizeof(Line)) return 0;
         p = (Line *)realloc((char *)lines, n * sizeof(Line));
         if (!p) return 0;
@@ -1458,7 +1458,7 @@ static int apply_lines(size_t sr, size_t cur_cnt, Line *src, size_t src_cnt)
         }
     }
     if (new_total > capacity) {
-        size_t n = capacity ? capacity * 2 : 32;
+        size_t n = capacity != 0 ? capacity * 2 : 32;
         Line *p;
         while (n < new_total) n *= 2;
         p = (Line *)realloc((char *)lines, n * sizeof(Line));

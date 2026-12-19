@@ -8,7 +8,9 @@
 static ColorSlot cfg_slots[CLR_COUNT];
 static char cfg_ansi[CLR_COUNT * ANSI_STRIDE];
 static int cfg_theme;
+#if !defined(Q9_OS9) && !(defined(Q9_TOOL_RUNTIME) && Q9_TOOL_RUNTIME)
 static char cfg_path_buf[256];
+#endif
 static MacroDef cfg_macros[MACRO_MAX];
 static int cfg_macro_cnt;
 static char cfg_line_buf[1280];
@@ -356,7 +358,7 @@ const char *config_path(void)
 {
     const char *env = getenv("QECONF");
     if (env && *env) return env;
-#ifdef Q9_OS9
+#if defined(Q9_OS9) || (defined(Q9_TOOL_RUNTIME) && Q9_TOOL_RUNTIME)
     return "/dd/SYS/qe.conf";
 #else
     {
@@ -452,7 +454,7 @@ int config_save(int show_numbers, int lang_de)
     FILE *f = fopen(config_path(), "wb");
     int i;
     if (!f) return 0;
-#ifdef Q9_OS9
+#if defined(Q9_OS9) || (defined(Q9_TOOL_RUNTIME) && Q9_TOOL_RUNTIME)
     fprintf(f, "# qe configuration\r");
     fprintf(f, "theme=%s\r", config_theme_name(cfg_theme));
     fprintf(f, "numbers=%d\r", show_numbers ? 1 : 0);
