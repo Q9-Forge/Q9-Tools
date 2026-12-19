@@ -1,4 +1,4 @@
-# Build Qmd (Markdown viewer) for Q9/68k.
+# Build Qmd (Markdown viewer) for Q9/68k. Lives in APPS/, shares UNIX/common.
 [global]
 TOOLCHAIN_FILE = ../../../Q9-QCC/Q9-Make/toolchains/qmake.conf
 APP = Qmd
@@ -11,35 +11,35 @@ STACK = 16K
 
 [AQQ]
 all: $(TARGET_OUTPUT_DIR)/$(APP)
-$(TARGET_OUTPUT_DIR)/$(APP): $(SOURCE) ../common/unix.h ../common/mdrender.h $(TARGET_CC) $(DEFS)/stdio.h $(LIBS)/qclib.l $(LIBS)/q9_start.r
+$(TARGET_OUTPUT_DIR)/$(APP): $(SOURCE) ../../UNIX/common/unix.h ../../UNIX/common/mdrender.h $(TARGET_CC) $(DEFS)/stdio.h $(LIBS)/qclib.l $(LIBS)/q9_start.r
 	mkdir -p "$(TARGET_OUTPUT_DIR)" && PATH="$(HOST_OUTPUT_DIR):$PATH" $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) --largedata --stack $(STACK) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" $(SOURCE)
 clean:
 	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
 
 [IQQ]
 all: $(TARGET_OUTPUT_DIR)/$(APP)
-$(TARGET_OUTPUT_DIR)/$(APP): $(SOURCE) ../common/unix.h ../common/mdrender.h $(TARGET_CC) $(DEFS)/stdio.h $(LIBS)/qclib.l $(LIBS)/q9_start.r
+$(TARGET_OUTPUT_DIR)/$(APP): $(SOURCE) ../../UNIX/common/unix.h ../../UNIX/common/mdrender.h $(TARGET_CC) $(DEFS)/stdio.h $(LIBS)/qclib.l $(LIBS)/q9_start.r
 	mkdir -p "$(TARGET_OUTPUT_DIR)" && PATH="$(HOST_OUTPUT_DIR):$PATH" $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) --largedata --stack $(STACK) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" $(SOURCE)
 clean:
 	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
 
 [LQQ]
 all: $(TARGET_OUTPUT_DIR)/$(APP)
-$(TARGET_OUTPUT_DIR)/$(APP): $(SOURCE) ../common/unix.h ../common/mdrender.h $(TARGET_CC) $(DEFS)/stdio.h $(LIBS)/qclib.l $(LIBS)/q9_start.r
+$(TARGET_OUTPUT_DIR)/$(APP): $(SOURCE) ../../UNIX/common/unix.h ../../UNIX/common/mdrender.h $(TARGET_CC) $(DEFS)/stdio.h $(LIBS)/qclib.l $(LIBS)/q9_start.r
 	mkdir -p "$(TARGET_OUTPUT_DIR)" && PATH="$(HOST_OUTPUT_DIR):$PATH" $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) --largedata --stack $(STACK) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" $(SOURCE)
 clean:
 	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
 
 [RQQ]
 all: $(TARGET_OUTPUT_DIR)/$(APP)
-$(TARGET_OUTPUT_DIR)/$(APP): $(SOURCE) ../common/unix.h ../common/mdrender.h $(TARGET_CC) $(DEFS)/stdio.h $(LIBS)/qclib.l $(LIBS)/q9_start.r
+$(TARGET_OUTPUT_DIR)/$(APP): $(SOURCE) ../../UNIX/common/unix.h ../../UNIX/common/mdrender.h $(TARGET_CC) $(DEFS)/stdio.h $(LIBS)/qclib.l $(LIBS)/q9_start.r
 	mkdir -p "$(TARGET_OUTPUT_DIR)" && PATH="$(HOST_OUTPUT_DIR):$PATH" $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) --largedata --stack $(STACK) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" $(SOURCE)
 clean:
 	rm -f "$(TARGET_OUTPUT_DIR)/$(APP)"
 
 [WQQ]
 all: $(TARGET_OUTPUT_DIR)/$(APP)
-$(TARGET_OUTPUT_DIR)/$(APP): $(SOURCE) ../common/unix.h ../common/mdrender.h
+$(TARGET_OUTPUT_DIR)/$(APP): $(SOURCE) ../../UNIX/common/unix.h ../../UNIX/common/mdrender.h
 	$(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) --largedata --stack $(STACK) -I$(DEFS) -o "$(TARGET_OUTPUT_DIR)/$(APP)" $(SOURCE)
 clean:
 	del "$(TARGET_OUTPUT_DIR)/$(APP)"

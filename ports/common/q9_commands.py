@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-AREAS = ('SYSTEM', 'UNIX', 'NETWORK', 'DEVELOPMENT', 'MEDIA')
+AREAS = ('SYSTEM', 'UNIX', 'NETWORK', 'DEVELOPMENT', 'MEDIA', 'APPS')
 
 
 def _unique(pairs):

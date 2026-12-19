@@ -1,0 +1,32 @@
+# Standalone host builds and Q9/68k cross-build with QCC.
+[global]
+PROGRAM = build/qe
+CFLAGS_QE = -std=c11 -O2 -Wall -Wextra -Wpedantic
+
+[ACA]
+all: $(PROGRAM)
+$(PROGRAM): editor.c terminal.c terminal.h syntax.c syntax.h config.c config.h q9makefile
+	mkdir -p build && clang $(CFLAGS_QE) editor.c terminal.c syntax.c config.c -o $(PROGRAM)
+clean:
+	rm -f $(PROGRAM)
+
+[ACI]
+all: $(PROGRAM)
+$(PROGRAM): editor.c terminal.c terminal.h syntax.c syntax.h config.c config.h q9makefile
+	mkdir -p build && clang $(CFLAGS_QE) editor.c terminal.c syntax.c config.c -o $(PROGRAM)
+clean:
+	rm -f $(PROGRAM)
+
+[LGL]
+all: $(PROGRAM)
+$(PROGRAM): editor.c terminal.c terminal.h syntax.c syntax.h config.c config.h q9makefile
+	mkdir -p build && gcc $(CFLAGS_QE) editor.c terminal.c syntax.c config.c -o $(PROGRAM)
+clean:
+	rm -f $(PROGRAM)
+
+[AQQ]
+all: build/qe-68k
+build/qe-68k: qe_q9.c editor.c terminal.c terminal.h syntax.c syntax.h config.c config.h q9makefile
+	mkdir -p build && PATH="$(HOST_OUTPUT_DIR):$PATH" $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) --largedata -I$(DEFS) -c -o build/qe-68k.r qe_q9.c && $(HOST_OUTPUT_DIR)/ql68k $(LIBS)/q9_start.r build/qe-68k.r -l=$(LIBS)/qclib.l -a -M=32K -n=qe -O=build/qe-68k
+clean:
+	rm -f build/qe-68k.r build/qe-68k
