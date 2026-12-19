@@ -9,6 +9,113 @@ static ColorSlot cfg_slots[CLR_COUNT];
 static char cfg_ansi[CLR_COUNT * ANSI_STRIDE];
 static int cfg_theme;
 static char cfg_path_buf[256];
+static MacroDef cfg_macros[MACRO_MAX];
+static int cfg_macro_cnt;
+static char cfg_line_buf[768];
+
+static void copy_str(char *dst, size_t cap, const char *src)
+{
+    size_t i = 0;
+    if (!cap) return;
+    if (src) {
+        while (src[i] && i + 1 < cap) {
+            dst[i] = src[i];
+            i++;
+        }
+    }
+    dst[i] = 0;
+}
+
+const char *config_scope_name(int scope, int de)
+{
+    switch (scope) {
+    case MACRO_SCOPE_C:   return "C";
+    case MACRO_SCOPE_ASM: return "68k ASM";
+    case MACRO_SCOPE_MD:  return "Markdown";
+    default:              return de ? "Global" : "Global";
+    }
+}
+
+const char *config_scope_key(int scope)
+{
+    switch (scope) {
+    case MACRO_SCOPE_C:   return "c";
+    case MACRO_SCOPE_ASM: return "asm";
+    case MACRO_SCOPE_MD:  return "md";
+    default:              return "all";
+    }
+}
+
+static int parse_scope_key(const char *s)
+{
+    if (strcmp(s, "c") == 0 || strcmp(s, "C") == 0) return MACRO_SCOPE_C;
+    if (strcmp(s, "asm") == 0 || strcmp(s, "ASM") == 0) return MACRO_SCOPE_ASM;
+    if (strcmp(s, "md") == 0 || strcmp(s, "MD") == 0) return MACRO_SCOPE_MD;
+    return MACRO_SCOPE_ALL;
+}
+
+int config_macro_count(void)
+{
+    return cfg_macro_cnt;
+}
+
+int config_macro_get(int idx, MacroDef *out)
+{
+    if (!out || idx < 0 || idx >= cfg_macro_cnt) return 0;
+    out->scope = cfg_macros[idx].scope;
+    copy_str(out->name, MACRO_NAME_MAX, cfg_macros[idx].name);
+    copy_str(out->body, MACRO_BODY_MAX, cfg_macros[idx].body);
+    return 1;
+}
+
+int config_macro_set(int idx, int scope, const char *name, const char *body)
+{
+    if (idx < 0 || idx >= cfg_macro_cnt) return 0;
+    if (scope < 0 || scope >= MACRO_SCOPE_COUNT) scope = MACRO_SCOPE_ALL;
+    cfg_macros[idx].scope = scope;
+    copy_str(cfg_macros[idx].name, MACRO_NAME_MAX, name);
+    copy_str(cfg_macros[idx].body, MACRO_BODY_MAX, body);
+    return 1;
+}
+
+int config_macro_add(int scope, const char *name, const char *body)
+{
+    int idx;
+    if (cfg_macro_cnt >= MACRO_MAX) return -1;
+    idx = cfg_macro_cnt++;
+    config_macro_set(idx, scope, name, body);
+    return idx;
+}
+
+int config_macro_delete(int idx)
+{
+    int i;
+    if (idx < 0 || idx >= cfg_macro_cnt) return 0;
+    for (i = idx; i + 1 < cfg_macro_cnt; i++) {
+        cfg_macros[i].scope = cfg_macros[i + 1].scope;
+        copy_str(cfg_macros[i].name, MACRO_NAME_MAX, cfg_macros[i + 1].name);
+        copy_str(cfg_macros[i].body, MACRO_BODY_MAX, cfg_macros[i + 1].body);
+    }
+    cfg_macro_cnt--;
+    return 1;
+}
+
+void config_init_macros(void)
+{
+    cfg_macro_cnt = 0;
+    config_macro_add(MACRO_SCOPE_C, "File Header",
+        "@{TOP}/*\\n * File: ${FILE}\\n * Date: ${DATE}\\n * Author: ${USER}\\n * Description: ${CURSOR}\\n */\\n\\n");
+    config_macro_add(MACRO_SCOPE_C, "Function Header",
+        "/*\\n * Function: ${CURSOR}\\n * Params:   \\n * Returns:  \\n */\\n");
+    config_macro_add(MACRO_SCOPE_C, "Block Header",
+        "/* ==========================================================================\\n * ${CURSOR}\\n * ========================================================================== */\\n");
+    config_macro_add(MACRO_SCOPE_ALL, "Date Stamp",
+        "${DATE}");
+    config_macro_add(MACRO_SCOPE_ALL, "Comment Lines",
+        "@{COMMENT}");
+    config_macro_add(MACRO_SCOPE_ALL, "Uncomment Lines",
+        "@{UNCOMMENT}");
+}
 
 static void rebuild_ansi(int slot)
 {
@@ -254,32 +361,40 @@ static int parse_int(const char **pp, int *out)
 int config_load(int *show_numbers, int *lang_de)
 {
     FILE *f = fopen(config_path(), "rb");
-    char line[128];
-    int i;
+    int i, saw_macro = 0;
     if (!f) return 0;
-    while (fgets(line, (int)sizeof(line), f)) {
-        char *eq = strchr(line, '=');
+    while (fgets(cfg_line_buf, (int)sizeof(cfg_line_buf), f)) {
+        char *eq = strchr(cfg_line_buf, '=');
         char *end;
-        if (!eq || line[0] == '#' || line[0] == ';') continue;
+        if (!eq || cfg_line_buf[0] == '#' || cfg_line_buf[0] == ';') continue;
         *eq = 0;
         end = eq + 1;
         while (*end && *end != '\r' && *end != '\n') end++;
         *end = 0;
-        if (strcmp(line, "theme") == 0) {
+        if (strcmp(cfg_line_buf, "theme") == 0) {
             for (i = 0; i < THEME_COUNT; i++) {
                 if (strcmp(eq + 1, config_theme_name(i)) == 0) {
                     config_apply_theme(i);
                     break;
                 }
             }
-        } else if (strcmp(line, "numbers") == 0 && show_numbers) {
+        } else if (strcmp(cfg_line_buf, "numbers") == 0 && show_numbers) {
             *show_numbers = (eq[1] == '1') ? 1 : 0;
-        } else if (strcmp(line, "language") == 0 && lang_de) {
+        } else if (strcmp(cfg_line_buf, "language") == 0 && lang_de) {
             if (eq[1] == 'D' || eq[1] == 'd') *lang_de = 1;
             else if (eq[1] == 'E' || eq[1] == 'e') *lang_de = 0;
-        } else if (strncmp(line, "color.", 6) == 0) {
+        } else if (strcmp(cfg_line_buf, "macro") == 0) {
+            char *p1 = strchr(eq + 1, '|');
+            char *p2 = p1 ? strchr(p1 + 1, '|') : 0;
+            if (p1 && p2) {
+                *p1 = 0;
+                *p2 = 0;
+                if (!saw_macro) { cfg_macro_cnt = 0; saw_macro = 1; }
+                config_macro_add(parse_scope_key(eq + 1), p1 + 1, p2 + 1);
+            }
+        } else if (strncmp(cfg_line_buf, "color.", 6) == 0) {
             for (i = 0; i < CLR_COUNT; i++) {
-                if (strcmp(line + 6, config_color_key(i)) == 0) {
+                if (strcmp(cfg_line_buf + 6, config_color_key(i)) == 0) {
                     const char *p = eq + 1;
                     int fg = -1, bg = -1, bold = 0;
                     if (parse_int(&p, &fg)) {
@@ -312,6 +427,10 @@ int config_save(int show_numbers, int lang_de)
         fprintf(f, "color.%s=%d,%d,%d\r",
                 config_color_key(i), cfg_slots[i].fg, cfg_slots[i].bg, cfg_slots[i].bold);
     }
+    for (i = 0; i < cfg_macro_cnt; i++) {
+        fprintf(f, "macro=%s|%s|%s\r",
+                config_scope_key(cfg_macros[i].scope), cfg_macros[i].name, cfg_macros[i].body);
+    }
 #else
     fprintf(f, "# qe configuration\n");
     fprintf(f, "theme=%s\n", config_theme_name(cfg_theme));
@@ -320,6 +439,10 @@ int config_save(int show_numbers, int lang_de)
     for (i = 0; i < CLR_COUNT; i++) {
         fprintf(f, "color.%s=%d,%d,%d\n",
                 config_color_key(i), cfg_slots[i].fg, cfg_slots[i].bg, cfg_slots[i].bold);
+    }
+    for (i = 0; i < cfg_macro_cnt; i++) {
+        fprintf(f, "macro=%s|%s|%s\n",
+                config_scope_key(cfg_macros[i].scope), cfg_macros[i].name, cfg_macros[i].body);
     }
 #endif
     return fclose(f) == 0;

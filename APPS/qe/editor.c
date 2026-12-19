@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include "terminal.h"
 #include "syntax.h"
 #include "config.h"
@@ -9,6 +10,12 @@
 typedef struct { char *data; size_t len, cap; int eol; } Line;
 static int syntax_mode;
 static int color_open, color_idx;
+static int macro_open, macro_idx, macro_top, macro_edit_mode, macro_edit_is_new, macro_field;
+static int macro_ed_scope;
+static char macro_ed_name[MACRO_NAME_MAX];
+static char macro_ed_body[MACRO_BODY_MAX];
+static char macro_menu_label_buf[40];
+static char macro_status_msg[64];
 static unsigned char line_toks[4096];
 static char export_msg[64];
 static const char *theme_syn(int tok)
@@ -246,8 +253,23 @@ static void init_language(void)
         lang_de = 0;
     }
 }
-#define MENU_COUNT 4
-#define MENU_BOX_W 26
+#define MENU_COUNT 5
+#define MENU_BOX_W 28
+#define MACRO_MENU_MAX 12
+static int macro_menu_indices(int *out, int max_n)
+{
+    int i, n = 0, total = config_macro_count();
+    for (i = 0; i < total && n < max_n; i++) {
+        MacroDef m;
+        if (config_macro_get(i, &m)) {
+            if (m.scope == MACRO_SCOPE_ALL || m.scope == syntax_mode) {
+                if (out) out[n] = i;
+                n++;
+            }
+        }
+    }
+    return n;
+}
 static const char *menu_title(int m)
 {
     if (lang_de) {
@@ -256,6 +278,7 @@ static const char *menu_title(int m)
         case 1: return " Bearbeiten ";
         case 2: return " Auswahl ";
         case 3: return " Ansicht ";
+        case 4: return " Makros ";
         default: return "";
         }
     }
@@ -264,6 +287,7 @@ static const char *menu_title(int m)
     case 1: return " Edit ";
     case 2: return " Select ";
     case 3: return " View ";
+    case 4: return " Macros ";
     default: return "";
     }
 }
@@ -280,11 +304,24 @@ static int menu_item_count(int m)
     case 1: return 9;
     case 2: return 3;
     case 3: return 7;
+    case 4: return macro_menu_indices((int *)0, MACRO_MENU_MAX) + 1;
     default: return 0;
     }
 }
 static const char *menu_item_label(int m, int it)
 {
+    if (m == 4) {
+        int idxs[MACRO_MENU_MAX];
+        int n = macro_menu_indices(idxs, MACRO_MENU_MAX);
+        if (it < n) {
+            MacroDef md;
+            if (config_macro_get(idxs[it], &md)) {
+                sprintf(macro_menu_label_buf, "%.*s", 22, md.name);
+                return macro_menu_label_buf;
+            }
+        }
+        return lang_de ? "Makro-Editor..." : "Macro Editor...";
+    }
     if (lang_de) {
         if (m == 0) {
             if (it == 0) return "Speichern";
@@ -391,6 +428,20 @@ static const char *menu_item_shortcut(int m, int it)
         if (it == 1) return "^K";
         return "";
     }
+    if (m == 4) {
+        int idxs[MACRO_MENU_MAX];
+        int n = macro_menu_indices(idxs, MACRO_MENU_MAX);
+        if (it < n) {
+            MacroDef md;
+            if (config_macro_get(idxs[it], &md)) {
+                if (md.scope == MACRO_SCOPE_C) return "C";
+                if (md.scope == MACRO_SCOPE_ASM) return "ASM";
+                if (md.scope == MACRO_SCOPE_MD) return "MD";
+                return "*";
+            }
+        }
+        return "^P";
+    }
     if (it == 0) return "^L";
     if (it == 1 || it == 2 || it == 3) return "";
     if (it == 4) return "^U";
@@ -419,6 +470,12 @@ static int menu_item_key(int m, int it)
         if (it == 0) return 5;
         if (it == 1) return 11;
         return 1031; /* clear selection */
+    }
+    if (m == 4) {
+        int idxs[MACRO_MENU_MAX];
+        int n = macro_menu_indices(idxs, MACRO_MENU_MAX);
+        if (it < n) return 2000 + idxs[it];
+        return 1038; /* macro editor */
     }
     if (it == 0) return 12;
     if (it == 1) return 1035; /* cycle syntax */
@@ -554,6 +611,135 @@ static void draw_color_editor(void)
     }
     out_str("\xe2\x94\x82");
     position(y0 + 2 + CLR_COUNT, x0);
+    out_str(config_ansi(CLR_MENU_BOX));
+    out_str("\xe2\x94\x94");
+    for (j = 0; j < w - 2; j++) out_str("\xe2\x94\x80");
+    out_str("\xe2\x94\x98");
+    out_str("\033[0m");
+}
+static void draw_box_row_text(int y, int x0, int w, const char *style, const char *text)
+{
+    int j, used = 0;
+    position(y, x0);
+    out_str(config_ansi(CLR_MENU_BOX));
+    out_str("\xe2\x94\x82");
+    out_str(style);
+    for (j = 0; text[j] && used < w - 2; j++) {
+        out_char(text[j]);
+        if (!is_utf8_cont((unsigned char)text[j])) used++;
+    }
+    while (used < w - 2) { out_char(' '); used++; }
+    out_str(config_ansi(CLR_MENU_BOX));
+    out_str("\xe2\x94\x82");
+}
+static void draw_macro_editor(void)
+{
+    int w = 68, list_rows = 10, h, x0, y0, i, j, total = config_macro_count();
+    char hdr[64], linebuf[128];
+    if (!macro_open || cols < 44) return;
+    if (w > cols - 2) w = cols - 2;
+    if (macro_edit_mode) {
+        h = 10;
+        if (rows < h + 2) return;
+        x0 = (cols - w) / 2 + 1;
+        y0 = (rows - h) / 2 + 1;
+        if (y0 < 2) y0 = 2;
+        sprintf(hdr, " %s ", lang_de ? (macro_edit_is_new ? "Neues Makro" : "Makro bearbeiten")
+                                     : (macro_edit_is_new ? "New Macro" : "Edit Macro"));
+        position(y0, x0);
+        out_str(config_ansi(CLR_MENU));
+        out_str("\xe2\x94\x8c"); out_str(hdr);
+        for (j = utf8_cols(hdr) + 1; j < w - 1; j++) out_str("\xe2\x94\x80");
+        out_str("\xe2\x94\x90");
+
+        sprintf(linebuf, " %-8s: %s%s", lang_de ? "Name" : "Name", macro_ed_name, macro_field == 0 ? "_" : "");
+        draw_box_row_text(y0 + 1, x0, w, macro_field == 0 ? config_ansi(CLR_MENU_SEL) : config_ansi(CLR_MENU_BOX), linebuf);
+
+        sprintf(linebuf, " %-8s: < %s >", "Syntax", config_scope_name(macro_ed_scope, lang_de));
+        draw_box_row_text(y0 + 2, x0, w, macro_field == 1 ? config_ansi(CLR_MENU_SEL) : config_ansi(CLR_MENU_BOX), linebuf);
+
+        {
+            int blen = (int)strlen(macro_ed_body);
+            int avail = w - 16;
+            int start = 0;
+            if (avail < 10) avail = 10;
+            if (blen > avail) start = blen - avail;
+            sprintf(linebuf, " %-8s: %s%s", lang_de ? "Inhalt" : "Body", macro_ed_body + start, macro_field == 2 ? "_" : "");
+            draw_box_row_text(y0 + 3, x0, w, macro_field == 2 ? config_ansi(CLR_MENU_SEL) : config_ansi(CLR_MENU_BOX), linebuf);
+        }
+
+        draw_box_row_text(y0 + 4, x0, w, config_ansi(CLR_MENU_BOX), "");
+        draw_box_row_text(y0 + 5, x0, w, config_ansi(CLR_MENU_BOX),
+            " Vars: ${FILE} ${NAME} ${GUARD} ${DATE} ${TIME} ${USER} ${CURSOR}");
+        draw_box_row_text(y0 + 6, x0, w, config_ansi(CLR_MENU_BOX),
+            " Cmds: \\n \\t @{TOP} @{BOL} @{EOL} @{INDENT} @{COMMENT} @{UNCOMMENT}");
+        draw_box_row_text(y0 + 7, x0, w, config_ansi(CLR_MENU_BOX),
+            "       @{BOT} @{UP} @{DOWN} @{LEFT} @{RIGHT} @{DEL} @{BS} @{SAVE}");
+        draw_box_row_text(y0 + 8, x0, w, config_ansi(CLR_MENU),
+            lang_de ? " Tab/\xe2\x86\x91\xe2\x86\x93:Feld  \xe2\x86\x90\xe2\x86\x92:Syntax  Enter:\xc3\x9c" "bernehmen  ESC:Zur\xc3\xbc" "ck "
+                    : " Tab/Up/Dn:Field  L/R:Syntax  Enter:Accept  ESC:Cancel ");
+
+        position(y0 + 9, x0);
+        out_str(config_ansi(CLR_MENU_BOX));
+        out_str("\xe2\x94\x94");
+        for (j = 0; j < w - 2; j++) out_str("\xe2\x94\x80");
+        out_str("\xe2\x94\x98");
+        out_str("\033[0m");
+        return;
+    }
+    if (rows < 16) list_rows = rows - 7;
+    if (list_rows < 3) return;
+    h = list_rows + 5;
+    x0 = (cols - w) / 2 + 1;
+    y0 = (rows - h) / 2 + 1;
+    if (y0 < 2) y0 = 2;
+    if (macro_idx < 0) macro_idx = 0;
+    if (total > 0 && macro_idx >= total) macro_idx = total - 1;
+    if (macro_idx < macro_top) macro_top = macro_idx;
+    if (macro_idx >= macro_top + list_rows) macro_top = macro_idx - list_rows + 1;
+    if (macro_top < 0) macro_top = 0;
+
+    sprintf(hdr, " %s (%d/%d) ", lang_de ? "Makro-Editor" : "Macro Editor", total, MACRO_MAX);
+    position(y0, x0);
+    out_str(config_ansi(CLR_MENU));
+    out_str("\xe2\x94\x8c"); out_str(hdr);
+    for (j = utf8_cols(hdr) + 1; j < w - 1; j++) out_str("\xe2\x94\x80");
+    out_str("\xe2\x94\x90");
+
+    for (i = 0; i < list_rows; i++) {
+        int idx = macro_top + i;
+        if (idx < total) {
+            MacroDef m;
+            config_macro_get(idx, &m);
+            sprintf(linebuf, " [%-8s] %-22s %.*s",
+                    config_scope_name(m.scope, lang_de), m.name, 26, m.body);
+            draw_box_row_text(y0 + 1 + i, x0, w,
+                idx == macro_idx ? config_ansi(CLR_MENU_SEL) : config_ansi(CLR_MENU_BOX), linebuf);
+        } else {
+            draw_box_row_text(y0 + 1 + i, x0, w, config_ansi(CLR_MENU_BOX), "");
+        }
+    }
+    if (total > 0) {
+        MacroDef selm;
+        config_macro_get(macro_idx, &selm);
+        sprintf(linebuf, " > %.*s", w - 6, selm.body);
+        draw_box_row_text(y0 + 1 + list_rows, x0, w, config_ansi(CLR_MENU_BOX), linebuf);
+        if ((int)strlen(selm.body) > w - 6) {
+            sprintf(linebuf, "   %.*s", w - 6, selm.body + (w - 6));
+        } else {
+            linebuf[0] = 0;
+        }
+        draw_box_row_text(y0 + 2 + list_rows, x0, w, config_ansi(CLR_MENU_BOX), linebuf);
+    } else {
+        draw_box_row_text(y0 + 1 + list_rows, x0, w, config_ansi(CLR_MENU_BOX),
+            lang_de ? " (Keine Makros - N f\xc3\xbc" "r neu)" : " (No macros - press N to add)");
+        draw_box_row_text(y0 + 2 + list_rows, x0, w, config_ansi(CLR_MENU_BOX), "");
+    }
+    draw_box_row_text(y0 + 3 + list_rows, x0, w, config_ansi(CLR_MENU),
+        lang_de ? " Enter:Ausf. E:Bearb. N:Neu D:L\xc3\xb6" "sch. R:Reset S:Speich. ESC "
+                : " Enter:Run  E:Edit  N:New  D:Del  R:Reset  S:Save  ESC ");
+
+    position(y0 + 4 + list_rows, x0);
     out_str(config_ansi(CLR_MENU_BOX));
     out_str("\xe2\x94\x94");
     for (j = 0; j < w - 2; j++) out_str("\xe2\x94\x80");
@@ -914,7 +1100,10 @@ static void draw(int full, int line_dirty)
         }
     }
     out_str("\033[0m");
-    if (color_open) {
+    if (macro_open) {
+        draw_menu_bar();
+        draw_macro_editor();
+    } else if (color_open) {
         draw_menu_bar();
         draw_color_editor();
     } else if (menu_open) {
@@ -1395,6 +1584,235 @@ static int paste_clipboard(void)
     modified = 1; message = clip_block ? "Pasted block" : "Pasted";
     return 1;
 }
+static int macro_insert_text(const char *s, size_t n)
+{
+    Line *l;
+    size_t i;
+    if (!n) return 1;
+    l = &lines[row];
+    if (!pad_to_vcol(l, blk_vcol)) return 0;
+    for (i = 0; i < n; i++) {
+        if (s[i] == '\n') {
+            if (!split_line()) return 0;
+            blk_vcol = 0;
+            l = &lines[row];
+        } else {
+            if (!reserve_line(l, l->len + 1)) return 0;
+            memmove(l->data + col + 1, l->data + col, l->len - col);
+            l->data[col++] = s[i];
+            l->len++;
+            sync_vcol();
+        }
+    }
+    return 1;
+}
+static const char *macro_comment_prefix(void)
+{
+    if (syntax_mode == SYN_ASM) return "; ";
+    if (syntax_mode == SYN_MD) return "> ";
+    return "// ";
+}
+static void macro_comment_lines(int uncomment)
+{
+    size_t sr, er, r;
+    const char *pfx = macro_comment_prefix();
+    size_t plen = strlen(pfx);
+    if (sel_active) {
+        if (sel_active == 2) {
+            size_t sv, ev;
+            block_bounds(&sr, &er, &sv, &ev);
+        } else {
+            size_t sc, ec;
+            sel_bounds(&sr, &sc, &er, &ec);
+        }
+    } else {
+        sr = row; er = row;
+    }
+    for (r = sr; r <= er && r < count; r++) {
+        Line *l = &lines[r];
+        if (!uncomment) {
+            if (reserve_line(l, l->len + plen)) {
+                memmove(l->data + plen, l->data, l->len);
+                memcpy(l->data, pfx, plen);
+                l->len += plen;
+                if (r == row) col += plen;
+            }
+        } else {
+            size_t lead = 0, rem = 0;
+            while (lead < l->len && (l->data[lead] == ' ' || l->data[lead] == '\t')) lead++;
+            if (lead + plen <= l->len && memcmp(l->data + lead, pfx, plen) == 0) {
+                rem = plen;
+            } else if (plen > 1 && lead + plen - 1 <= l->len && memcmp(l->data + lead, pfx, plen - 1) == 0) {
+                rem = plen - 1;
+            }
+            if (rem) {
+                memmove(l->data + lead, l->data + lead + rem, l->len - lead - rem);
+                l->len -= rem;
+                if (r == row) {
+                    if (col > lead + rem) col -= rem;
+                    else if (col > lead) col = lead;
+                }
+            }
+        }
+    }
+    sync_vcol();
+}
+static void macro_expand_var(const char *var, char *out, size_t cap)
+{
+    const char *base = filename ? filename : "";
+    const char *p = base;
+    out[0] = 0;
+    while (*p) {
+        if (*p == '/' || *p == '\\') base = p + 1;
+        p++;
+    }
+    if (strcmp(var, "FILE") == 0) {
+        sprintf(out, "%.*s", (int)(cap - 1), base);
+    } else if (strcmp(var, "PATH") == 0) {
+        sprintf(out, "%.*s", (int)(cap - 1), filename ? filename : "");
+    } else if (strcmp(var, "NAME") == 0) {
+        const char *dot = strrchr(base, '.');
+        size_t n = dot ? (size_t)(dot - base) : strlen(base);
+        if (n >= cap) n = cap - 1;
+        memcpy(out, base, n);
+        out[n] = 0;
+    } else if (strcmp(var, "GUARD") == 0) {
+        size_t i = 0;
+        while (base[i] && i + 1 < cap) {
+            unsigned char c = (unsigned char)base[i];
+            if (c >= 'a' && c <= 'z') out[i] = (char)(c - 32);
+            else if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) out[i] = (char)c;
+            else out[i] = '_';
+            i++;
+        }
+        out[i] = 0;
+    } else if (strcmp(var, "DATE") == 0 || strcmp(var, "YEAR") == 0 || strcmp(var, "TIME") == 0) {
+        time_t now = time((time_t *)0);
+        struct tm *tmv = localtime(&now);
+        if (tmv) {
+            if (strcmp(var, "DATE") == 0)
+                sprintf(out, "%04d-%02d-%02d", tmv->tm_year + 1900, tmv->tm_mon + 1, tmv->tm_mday);
+            else if (strcmp(var, "YEAR") == 0)
+                sprintf(out, "%04d", tmv->tm_year + 1900);
+            else
+                sprintf(out, "%02d:%02d", tmv->tm_hour, tmv->tm_min);
+        } else {
+            if (strcmp(var, "DATE") == 0) sprintf(out, "2026-01-01");
+            else if (strcmp(var, "YEAR") == 0) sprintf(out, "2026");
+            else sprintf(out, "00:00");
+        }
+    } else if (strcmp(var, "USER") == 0) {
+        const char *u = getenv("USER");
+        sprintf(out, "%.*s", (int)(cap - 1), (u && *u) ? u : "Q9");
+    } else if (strcmp(var, "LINE") == 0) {
+        sprintf(out, "%lu", (unsigned long)(row + 1));
+    }
+}
+static int execute_macro(int idx)
+{
+    MacroDef m;
+    const char *p;
+    char indent_buf[64];
+    size_t indent_len = 0;
+    int has_cursor = 0;
+    size_t cur_row = 0, cur_col = 0;
+    if (!config_macro_get(idx, &m)) return 0;
+    {
+        Line *l = &lines[row];
+        while (indent_len < l->len && indent_len + 1 < sizeof(indent_buf) &&
+               (l->data[indent_len] == ' ' || l->data[indent_len] == '\t')) {
+            indent_buf[indent_len] = l->data[indent_len];
+            indent_len++;
+        }
+        indent_buf[indent_len] = 0;
+    }
+    undo_begin(0, count);
+    p = m.body;
+    while (*p) {
+        if (p[0] == '\\' && p[1]) {
+            char ch = p[1];
+            p += 2;
+            if (ch == 'n') {
+                if (!split_line()) { undo_cancel(); message = "Out of memory"; return 0; }
+                blk_vcol = 0;
+            } else if (ch == 't') {
+                char tb = '\t';
+                if (!macro_insert_text(&tb, 1)) { undo_cancel(); message = "Out of memory"; return 0; }
+            } else {
+                if (!macro_insert_text(&ch, 1)) { undo_cancel(); message = "Out of memory"; return 0; }
+            }
+        } else if (p[0] == '$' && p[1] == '{') {
+            const char *end = strchr(p + 2, '}');
+            if (end && (size_t)(end - (p + 2)) < 32) {
+                char vname[32], vval[128];
+                size_t vl = (size_t)(end - (p + 2));
+                memcpy(vname, p + 2, vl);
+                vname[vl] = 0;
+                p = end + 1;
+                if (strcmp(vname, "CURSOR") == 0) {
+                    has_cursor = 1; cur_row = row; cur_col = col;
+                } else {
+                    macro_expand_var(vname, vval, sizeof(vval));
+                    if (!macro_insert_text(vval, strlen(vval))) { undo_cancel(); message = "Out of memory"; return 0; }
+                }
+            } else {
+                if (!macro_insert_text(p, 1)) { undo_cancel(); message = "Out of memory"; return 0; }
+                p++;
+            }
+        } else if (p[0] == '@' && p[1] == '{') {
+            const char *end = strchr(p + 2, '}');
+            if (end && (size_t)(end - (p + 2)) < 32) {
+                char cmd[32];
+                size_t cl = (size_t)(end - (p + 2));
+                memcpy(cmd, p + 2, cl);
+                cmd[cl] = 0;
+                p = end + 1;
+                if (strcmp(cmd, "TOP") == 0) { row = 0; col = 0; sync_vcol(); }
+                else if (strcmp(cmd, "BOT") == 0) { row = count - 1; col = lines[row].len; sync_vcol(); }
+                else if (strcmp(cmd, "BOL") == 0) { col = 0; sync_vcol(); }
+                else if (strcmp(cmd, "EOL") == 0) { col = lines[row].len; sync_vcol(); }
+                else if (strcmp(cmd, "UP") == 0) { if (row > 0) { row--; col = col_from_visual(&lines[row], blk_vcol); } }
+                else if (strcmp(cmd, "DOWN") == 0) { if (row + 1 < count) { row++; col = col_from_visual(&lines[row], blk_vcol); } }
+                else if (strcmp(cmd, "LEFT") == 0) { if (col > 0) { col--; sync_vcol(); } else if (row > 0) { row--; col = lines[row].len; sync_vcol(); } }
+                else if (strcmp(cmd, "RIGHT") == 0) { if (col < lines[row].len) { col++; sync_vcol(); } else if (row + 1 < count) { row++; col = 0; sync_vcol(); } }
+                else if (strcmp(cmd, "NL") == 0) { if (!split_line()) { undo_cancel(); return 0; } blk_vcol = 0; }
+                else if (strcmp(cmd, "DEL") == 0) {
+                    Line *l = &lines[row];
+                    if (col < l->len) { memmove(l->data + col, l->data + col + 1, l->len - col - 1); l->len--; sync_vcol(); }
+                    else if (row + 1 < count) { join_next(row); sync_vcol(); }
+                } else if (strcmp(cmd, "BS") == 0) {
+                    Line *l = &lines[row];
+                    if (col > 0) { memmove(l->data + col - 1, l->data + col, l->len - col); l->len--; col--; sync_vcol(); }
+                    else if (row > 0) { size_t pos = lines[row - 1].len; if (join_next(row - 1)) { row--; col = pos; sync_vcol(); } }
+                } else if (strcmp(cmd, "INDENT") == 0) {
+                    if (indent_len && !macro_insert_text(indent_buf, indent_len)) { undo_cancel(); return 0; }
+                } else if (strcmp(cmd, "COMMENT") == 0) {
+                    macro_comment_lines(0);
+                } else if (strcmp(cmd, "UNCOMMENT") == 0) {
+                    macro_comment_lines(1);
+                } else if (strcmp(cmd, "SAVE") == 0) {
+                    save_file();
+                }
+            } else {
+                if (!macro_insert_text(p, 1)) { undo_cancel(); message = "Out of memory"; return 0; }
+                p++;
+            }
+        } else {
+            if (!macro_insert_text(p, 1)) { undo_cancel(); message = "Out of memory"; return 0; }
+            p++;
+        }
+    }
+    if (has_cursor) {
+        row = cur_row < count ? cur_row : count - 1;
+        col = cur_col <= lines[row].len ? cur_col : lines[row].len;
+        sync_vcol();
+    }
+    modified = 1;
+    undo_end(count);
+    sprintf(macro_status_msg, "%s: %s", lang_de ? "Makro" : "Macro", m.name);
+    message = macro_status_msg;
+    return 1;
+}
 static int escape_key(void)
 {
     int a = term_read_timeout(40), b;
@@ -1515,6 +1933,7 @@ int main(int argc, char **argv)
     filename = argv[1];
     init_language();
     config_apply_theme(0);
+    config_init_macros();
     config_load(&show_numbers, &lang_de);
     syntax_mode = syntax_detect(filename);
     if (!load_file()) { fprintf(stderr, "qe: %s\n", *message ? message : "Out of memory"); return 1; }
@@ -1530,6 +1949,98 @@ int main(int argc, char **argv)
         if (key < 0) break;
         if (key == 27) { key = escape_key(); if (key == 0) continue; }
         message = "";
+        if (macro_open) {
+            int total = config_macro_count();
+            if (macro_edit_mode) {
+                if (key == 1030) { macro_edit_mode = 0; full = 1; continue; }
+                if (key == 9 || key == 1002) { macro_field = (macro_field + 1) % 3; continue; }
+                if (key == 1001) { macro_field = (macro_field + 2) % 3; continue; }
+                if (key == 13 || key == 10) {
+                    if (macro_ed_name[0]) {
+                        if (macro_edit_is_new) {
+                            int ni = config_macro_add(macro_ed_scope, macro_ed_name, macro_ed_body);
+                            if (ni >= 0) macro_idx = ni;
+                        } else {
+                            config_macro_set(macro_idx, macro_ed_scope, macro_ed_name, macro_ed_body);
+                        }
+                        macro_edit_mode = 0;
+                        full = 1;
+                    }
+                    continue;
+                }
+                if (macro_field == 1) {
+                    if (key == 1004) macro_ed_scope = (macro_ed_scope + MACRO_SCOPE_COUNT - 1) % MACRO_SCOPE_COUNT;
+                    else if (key == 1003 || key == ' ') macro_ed_scope = (macro_ed_scope + 1) % MACRO_SCOPE_COUNT;
+                    continue;
+                }
+                {
+                    char *buf = macro_field == 0 ? macro_ed_name : macro_ed_body;
+                    size_t cap = macro_field == 0 ? MACRO_NAME_MAX : MACRO_BODY_MAX;
+                    size_t bl = strlen(buf);
+                    if (key == 127 || key == 8) {
+                        if (bl > 0) buf[bl - 1] = 0;
+                    } else if (key >= 32 && key <= 126 && bl + 1 < cap && !(macro_field == 0 && key == '|')) {
+                        buf[bl] = (char)key;
+                        buf[bl + 1] = 0;
+                    }
+                }
+                continue;
+            }
+            if (key == 1030) { macro_open = 0; full = 1; continue; }
+            if (key == 1001 && total > 0) { macro_idx = (macro_idx + total - 1) % total; continue; }
+            if (key == 1002 && total > 0) { macro_idx = (macro_idx + 1) % total; continue; }
+            if ((key == 13 || key == 10) && total > 0) {
+                macro_open = 0;
+                execute_macro(macro_idx);
+                full = 1; continue;
+            }
+            if ((key == 'e' || key == 'E') && total > 0) {
+                MacroDef md;
+                if (config_macro_get(macro_idx, &md)) {
+                    macro_ed_scope = md.scope;
+                    strcpy(macro_ed_name, md.name);
+                    strcpy(macro_ed_body, md.body);
+                    macro_edit_is_new = 0;
+                    macro_edit_mode = 1;
+                    macro_field = 0;
+                    full = 1;
+                }
+                continue;
+            }
+            if ((key == 'n' || key == 'N') && total < MACRO_MAX) {
+                macro_ed_scope = syntax_mode;
+                macro_ed_name[0] = 0;
+                macro_ed_body[0] = 0;
+                macro_edit_is_new = 1;
+                macro_edit_mode = 1;
+                macro_field = 0;
+                full = 1;
+                continue;
+            }
+            if ((key == 'd' || key == 'D') && total > 0) {
+                config_macro_delete(macro_idx);
+                if (macro_idx >= config_macro_count() && macro_idx > 0) macro_idx--;
+                full = 1;
+                continue;
+            }
+            if (key == 'r' || key == 'R') {
+                config_init_macros();
+                macro_idx = 0; macro_top = 0;
+                message = lang_de ? "Standard-Makros geladen" : "Default macros restored";
+                full = 1;
+                continue;
+            }
+            if (key == 's' || key == 'S') {
+                if (config_save(show_numbers, lang_de)) {
+                    message = lang_de ? "Konfig gespeichert" : "Config saved";
+                } else {
+                    message = lang_de ? "Speichern fehlgeschlagen" : "Config save failed";
+                }
+                macro_open = 0; full = 1;
+                continue;
+            }
+            continue;
+        }
         if (color_open) {
             ColorSlot cs;
             config_get_slot(color_idx, &cs);
@@ -1647,6 +2158,13 @@ int main(int argc, char **argv)
             full = 1;
         } else if (key == 1037) {
             color_open = 1; color_idx = 0; full = 1;
+        } else if (key == 1038) {
+            macro_open = 1; macro_edit_mode = 0; full = 1;
+        } else if (key == 16) {
+            menu_open = 1; menu_idx = 4; menu_item = 0; full = 1;
+        } else if (key >= 2000 && key < 2000 + MACRO_MAX) {
+            execute_macro(key - 2000);
+            full = 1;
         } else if (key == 17) {
             if (modified && !quit_pending) { message = "Unsaved changes: ^Q again to discard"; quit_pending = 1; }
             else running = 0;
