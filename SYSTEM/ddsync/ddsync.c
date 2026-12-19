@@ -155,12 +155,25 @@ static int store(struct workspace *w,char *name,unsigned leaf,int boot,unsigned 
     if(q9_close(dir)<0 || rc) return -1;
     return 1;
 }
+#ifdef Q9_SYNC_BOOT_ADAPTER
+#include "banked.h"
+#endif
 static int sync_file(struct workspace *w)
 {
     uint8_t *b=w->buf;
     unsigned size=q9_getle32(b,0),sum=q9_getle32(b,4),packed=q9_getle32(b,8);
-    if(size>LIMIT || packed>size || !size || !packed || b[107]) return -1;
+    if(packed>size || !size || !packed || b[107]) return -1;
     const char *target=(const char *)b+12;
+#ifdef Q9_SYNC_BOOT_ADAPTER
+    if(q9_strieq(target,Q9_BOOT_PRIMARY)) {
+        if(size<96 || size>BANK_LIMIT || packed!=size)return -1;
+        int dir=q9_open(ROOT,Q9_DIR|Q9_UPDATE);
+        if(dir<0)return -1;
+        int result=sync_bank(w,dir,size,sum);
+        return q9_close(dir)<0?-1:result;
+    }
+#endif
+    if(size>LIMIT)return -1;
     if(!allowed(target,size)) return -1;
     char name[100]=ROOT "/";
     unsigned leaf=sizeof(ROOT);
@@ -212,6 +225,9 @@ static int sync_file(struct workspace *w)
 }
 static int session(struct workspace *w)
 {
+#ifdef Q9_SYNC_BOOT_ADAPTER
+    if(emit("Q9BANKS ")) return 244;
+#endif
 #ifdef Q9_SYNC_FIXED_BOOT
     if(emit("Q9FIXED Q9SYNC1")) return 244;
 #else

@@ -80,6 +80,11 @@
   },
   "groups": [
     {
+      "role": "unavailable",
+      "reason": "Experimental editor; Q9 runtime integration and target builds are not yet verified.",
+      "paths": ["APPS/qe"]
+    },
+    {
       "role": "support",
       "reason": "Shared UNIX utility headers and service bindings.",
       "paths": [

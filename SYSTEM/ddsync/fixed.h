@@ -1,5 +1,5 @@
-/* A linked bootfile cannot be moved by the filesystem. Only install
- * individual commands. Reserve four bytes of the RBF leaf for staging. */
+/* The ordinary file path accepts individual commands. A bank adapter
+ * handles Q9Boot separately. Reserve four bytes of the RBF leaf for staging. */
 #define ROOT "/dd"
 #define PERMS 0x3f
 #define STAGE_ALL 1

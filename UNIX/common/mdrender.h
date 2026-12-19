@@ -52,9 +52,59 @@ struct md_header {
     int skip_first_h1;   // 1 = omit leading "# ..." when header bar already shows title
 };
 
-static void md_puts(const char *s, FILE *out)
+struct md_out {
+    FILE *fp;
+    char *buf;
+    size_t len;
+    size_t cap;
+};
+
+static int md_out_grow(struct md_out *out, size_t extra)
 {
-    fputs(s, out);
+    size_t newcap;
+    char *grown;
+
+    if (out->len + extra + 1 <= out->cap) return 1;
+    newcap = out->cap ? (out->cap * 2) : 16384;
+    while (newcap < out->len + extra + 1) newcap *= 2;
+    grown = (char *)realloc(out->buf, newcap);
+    if (!grown) return 0;
+    out->buf = grown;
+    out->cap = newcap;
+    return 1;
+}
+
+static void md_putc(int ch, struct md_out *out)
+{
+    if (out->fp) {
+        fputc(ch, out->fp);
+        return;
+    }
+    if (!md_out_grow(out, 1)) return;
+    out->buf[out->len++] = (char)ch;
+    out->buf[out->len] = 0;
+}
+
+static void md_write(const char *s, size_t n, struct md_out *out)
+{
+    if (n == 0) return;
+    if (out->fp) {
+        fwrite(s, 1, n, out->fp);
+        return;
+    }
+    if (!md_out_grow(out, n)) return;
+    memcpy(out->buf + out->len, s, n);
+    out->len += n;
+    out->buf[out->len] = 0;
+}
+
+static void md_puts(const char *s, struct md_out *out)
+{
+    if (out->fp) {
+        fputs(s, out->fp);
+        return;
+    }
+    md_write(s, strlen(s), out);
 }
 
 #if defined(Q9_TOOL_RUNTIME) && Q9_TOOL_RUNTIME
@@ -222,7 +272,7 @@ static void md_render_inline_buf(const char *s, char *dst, size_t cap, int ansi)
 }
 
 // Track active ANSI SGR sequence ("\033[...m") while emitting bytes.
-static const char *md_emit_sgr(const char *p, FILE *out, char cur_sgr[16])
+static const char *md_emit_sgr(const char *p, struct md_out *out, char cur_sgr[16])
 {
     const char *end = p + 2;
     size_t len;
@@ -230,7 +280,7 @@ static const char *md_emit_sgr(const char *p, FILE *out, char cur_sgr[16])
     while (*end && *end != 'm' && (size_t)(end - p) < 15) end++;
     if (*end == 'm') {
         len = (size_t)(end - p + 1);
-        fwrite(p, 1, len, out);
+        md_write(p, len, out);
         if (len == 4 && memcmp(p, MD_RST, 4) == 0) {
             cur_sgr[0] = 0;
         } else if (len < 16) {
@@ -239,7 +289,7 @@ static const char *md_emit_sgr(const char *p, FILE *out, char cur_sgr[16])
         }
         return end + 1;
     }
-    fputc(*p, out);
+    md_putc(*p, out);
     return p + 1;
 }
 
@@ -264,7 +314,7 @@ static const char *md_scan_word(const char *p, int *vis_w)
     return p;
 }
 
-static void md_emit_span(const char *start, const char *end, FILE *out, char cur_sgr[16])
+static void md_emit_span(const char *start, const char *end, struct md_out *out, char cur_sgr[16])
 {
     const char *p = start;
 
@@ -273,7 +323,7 @@ static void md_emit_span(const char *start, const char *end, FILE *out, char cur
             p = md_emit_sgr(p, out, cur_sgr);
             continue;
         }
-        fputc(*p++, out);
+        md_putc(*p++, out);
     }
 }
 
@@ -281,7 +331,7 @@ static void md_emit_span(const char *start, const char *end, FILE *out, char cur
 static void md_wrap_emit(const char *rendered, int max_cols,
                          const char *first_pfx, int first_pfx_w,
                          const char *cont_pfx, int cont_pfx_w,
-                         const char *base_sgr, FILE *out, int ansi)
+                         const char *base_sgr, struct md_out *out, int ansi)
 {
     const char *p = rendered;
     char cur_sgr[16];
@@ -310,14 +360,14 @@ static void md_wrap_emit(const char *rendered, int max_cols,
 
         if (line_has_word && col + (had_space ? 1 : 0) + wlen > max_cols) {
             if (ansi && (cur_sgr[0] || (base_sgr && *base_sgr))) md_puts(MD_RST, out);
-            fputc('\015', out);
+            md_putc('\015', out);
             if (cont_pfx && *cont_pfx) md_puts(cont_pfx, out);
             if (ansi && base_sgr && *base_sgr) md_puts(base_sgr, out);
             if (ansi && cur_sgr[0]) md_puts(cur_sgr, out);
             col = cont_pfx_w;
             line_has_word = 0;
         } else if (line_has_word && had_space) {
-            fputc(' ', out);
+            md_putc(' ', out);
             col++;
         }
 
@@ -328,12 +378,12 @@ static void md_wrap_emit(const char *rendered, int max_cols,
     }
 
     if (ansi && (cur_sgr[0] || (base_sgr && *base_sgr))) md_puts(MD_RST, out);
-    fputc('\015', out);
+    md_putc('\015', out);
 }
 
 // Emit one wrapped slice of an ANSI-rendered table cell up to max_w columns.
 // Advances *pp to remaining text; returns number of visible columns emitted.
-static int md_cell_emit_line(const char **pp, int max_w, FILE *out, char cur_sgr[16],
+static int md_cell_emit_line(const char **pp, int max_w, struct md_out *out, char cur_sgr[16],
                              const char *base_sgr, int ansi)
 {
     const char *p = *pp;
@@ -376,9 +426,9 @@ static int md_cell_emit_line(const char **pp, int max_w, FILE *out, char cur_sgr
                     q = md_emit_sgr(q, out, cur_sgr);
                     continue;
                 }
-                fputc(*q++, out);
+                md_putc(*q++, out);
                 while (q < wend && (((unsigned char)*q & 0xC0U) == 0x80U)) {
-                    fputc(*q++, out);
+                    md_putc(*q++, out);
                 }
                 taken++;
             }
@@ -387,7 +437,7 @@ static int md_cell_emit_line(const char **pp, int max_w, FILE *out, char cur_sgr
             break;
         }
         if (has_word && had_space) {
-            fputc(' ', out);
+            md_putc(' ', out);
             col++;
         }
         md_emit_span(wstart, wend, out, cur_sgr);
@@ -465,20 +515,20 @@ static int md_display_len(const char *s)
     return cols;
 }
 
-static void md_emit_rule(int content_w, FILE *out, int ansi)
+static void md_emit_rule(int content_w, struct md_out *out, int ansi)
 {
     int i;
 
     md_puts(MD_MARGIN_STR, out);
     if (ansi) md_puts(MD_DIM, out);
-    for (i = 0; i < content_w; i++) fputc('-', out);
+    for (i = 0; i < content_w; i++) md_putc('-', out);
     if (ansi) md_puts(MD_RST, out);
-    fputc('\015', out);
+    md_putc('\015', out);
 }
 
 static void md_emit_bar(const char *left, const char *left_sgr,
                         const char *right, const char *right_sgr,
-                        int content_w, FILE *out, int ansi)
+                        int content_w, struct md_out *out, int ansi)
 {
     int lw = left ? md_display_len(left) : 0;
     int rw = right ? md_display_len(right) : 0;
@@ -493,12 +543,12 @@ static void md_emit_bar(const char *left, const char *left_sgr,
         if (ansi && left_sgr) md_puts(MD_RST, out);
     }
     if (right && *right) {
-        for (i = 0; i < gap; i++) fputc(' ', out);
+        for (i = 0; i < gap; i++) md_putc(' ', out);
         if (ansi && right_sgr) md_puts(right_sgr, out);
         md_puts(right, out);
         if (ansi && right_sgr) md_puts(MD_RST, out);
     }
-    fputc('\015', out);
+    md_putc('\015', out);
 }
 
 static int md_is_rule(const char *s)
@@ -532,8 +582,11 @@ static int md_is_table_sep(const char *p)
     return dashes >= 2;
 }
 
+#define MD_CELL(t, r, c) ((t)->cells + (((r) * MD_TBL_MAX_COLS + (c)) * MD_CELL_MAX))
+#define MD_CELL_BUF(ctx, c) ((ctx)->cell_buf + ((c) * MD_CELL_REND))
+
 struct md_table {
-    char cells[MD_TBL_MAX_ROWS][MD_TBL_MAX_COLS][MD_CELL_MAX];
+    char cells[MD_TBL_MAX_ROWS * MD_TBL_MAX_COLS * MD_CELL_MAX];
     int is_sep[MD_TBL_MAX_ROWS];
     int row_cols[MD_TBL_MAX_ROWS];
     int col_w[MD_TBL_MAX_COLS];
@@ -546,7 +599,7 @@ struct md_ctx {
     char para[MD_PARA_MAX];
     size_t para_len;
     char rendered[MD_REND_MAX];
-    char cell_buf[MD_TBL_MAX_COLS][MD_CELL_REND];
+    char cell_buf[MD_TBL_MAX_COLS * MD_CELL_REND];
 };
 
 static void md_table_add_row(struct md_table *tbl, const char *p)
@@ -579,9 +632,12 @@ static void md_table_add_row(struct md_table *tbl, const char *p)
         while (e > s && (e[-1] == ' ' || e[-1] == '\t')) e--;
         len = (size_t)(e - s);
         if (len >= MD_CELL_MAX) len = MD_CELL_MAX - 1;
-        memcpy(tbl->cells[r][c], s, len);
-        tbl->cells[r][c][len] = 0;
-        w = md_display_len(tbl->cells[r][c]);
+        {
+            char *dst = MD_CELL(tbl, r, c);
+            memcpy(dst, s, len);
+            dst[len] = 0;
+            w = md_display_len(dst);
+        }
         if (w > tbl->col_w[c]) tbl->col_w[c] = w;
         c++;
         if (end == NULL) break;
@@ -612,7 +668,7 @@ static void md_table_fit(struct md_table *tbl, int max_cols)
     }
 }
 
-static void md_table_flush(struct md_ctx *ctx, int max_cols, FILE *out, int ansi)
+static void md_table_flush(struct md_ctx *ctx, int max_cols, struct md_out *out, int ansi)
 {
     struct md_table *tbl = &ctx->tbl;
     int r;
@@ -634,17 +690,17 @@ static void md_table_flush(struct md_ctx *ctx, int max_cols, FILE *out, int ansi
             if (ansi) md_puts(MD_DIM, out);
             for (c = 0; c < tbl->ncols; c++) {
                 if (c > 0) md_puts("-+-", out);
-                for (k = 0; k < tbl->col_w[c]; k++) fputc('-', out);
+                for (k = 0; k < tbl->col_w[c]; k++) md_putc('-', out);
             }
             if (ansi) md_puts(MD_RST, out);
-            fputc('\015', out);
+            md_putc('\015', out);
             continue;
         }
 
         for (c = 0; c < tbl->ncols; c++) {
-            const char *cell = (c < tbl->row_cols[r]) ? tbl->cells[r][c] : "";
-            md_render_inline_buf(cell, ctx->cell_buf[c], MD_CELL_REND, is_hdr ? 0 : ansi);
-            pos[c] = ctx->cell_buf[c];
+            const char *cell = (c < tbl->row_cols[r]) ? MD_CELL(tbl, r, c) : "";
+            md_render_inline_buf(cell, MD_CELL_BUF(ctx, c), MD_CELL_REND, is_hdr ? 0 : ansi);
+            pos[c] = MD_CELL_BUF(ctx, c);
             cur_sgr[c][0] = 0;
         }
 
@@ -664,11 +720,11 @@ static void md_table_flush(struct md_ctx *ctx, int max_cols, FILE *out, int ansi
                                       (is_hdr && ansi) ? MD_BOLD : NULL, ansi);
                 pad = tbl->col_w[c] - w;
                 if (c + 1 < tbl->ncols) {
-                    for (k = 0; k < pad; k++) fputc(' ', out);
+                    for (k = 0; k < pad; k++) md_putc(' ', out);
                 }
                 if (*pos[c] != 0) any_left = 1;
             }
-            fputc('\015', out);
+            md_putc('\015', out);
         } while (any_left);
     }
 
@@ -677,7 +733,7 @@ static void md_table_flush(struct md_ctx *ctx, int max_cols, FILE *out, int ansi
     for (c = 0; c < MD_TBL_MAX_COLS; c++) tbl->col_w[c] = 0;
 }
 
-static void md_para_flush(struct md_ctx *ctx, int max_cols, FILE *out, int ansi)
+static void md_para_flush(struct md_ctx *ctx, int max_cols, struct md_out *out, int ansi)
 {
     if (ctx->para_len == 0) return;
     md_render_inline_buf(ctx->para, ctx->rendered, MD_REND_MAX, ansi);
@@ -687,11 +743,11 @@ static void md_para_flush(struct md_ctx *ctx, int max_cols, FILE *out, int ansi)
     ctx->para[0] = 0;
 }
 
-static void md_render_file_ex(FILE *in, FILE *out, int ansi, const struct md_header *hdr)
+static void md_render_core(FILE *in, struct md_out *out, int ansi,
+                           const struct md_header *hdr, int term_cols)
 {
     char line[512];
     int in_code = 0;
-    int term_cols = md_term_cols(out);
     int content_w = (term_cols > MD_MARGIN_W * 2 + 12) ? (term_cols - MD_MARGIN_W * 2) : (term_cols - 1);
     int max_cols = MD_MARGIN_W + content_w;
     int skip_h1 = (hdr && hdr->skip_first_h1) ? 1 : 0;
@@ -702,10 +758,10 @@ static void md_render_file_ex(FILE *in, FILE *out, int ansi, const struct md_hea
     memset(ctx, 0, sizeof(*ctx));
 
     if (hdr && hdr->left) {
-        fputc('\015', out);
+        md_putc('\015', out);
         md_emit_bar(hdr->left, MD_H1, hdr->right, MD_H2, content_w, out, ansi);
         md_emit_rule(content_w, out, ansi);
-        fputc('\015', out);
+        md_putc('\015', out);
     }
 
     while (fgets(line, sizeof line, in) != NULL) {
@@ -732,7 +788,7 @@ static void md_render_file_ex(FILE *in, FILE *out, int ansi, const struct md_hea
             if (ansi) md_puts(MD_BLOCK, out);
             md_puts(line, out);
             if (ansi) md_puts(MD_RST, out);
-            fputc('\015', out);
+            md_putc('\015', out);
             continue;
         }
 
@@ -757,7 +813,7 @@ static void md_render_file_ex(FILE *in, FILE *out, int ansi, const struct md_hea
                 continue;
             }
             md_para_flush(ctx, max_cols, out, ansi);
-            fputc('\015', out);
+            md_putc('\015', out);
             continue;
         }
 
@@ -876,14 +932,34 @@ static void md_render_file_ex(FILE *in, FILE *out, int ansi, const struct md_hea
     md_table_flush(ctx, max_cols, out, ansi);
 
     if (hdr && hdr->left) {
-        fputc('\015', out);
+        md_putc('\015', out);
         md_emit_rule(content_w, out, ansi);
         md_emit_bar(hdr->footer ? hdr->footer : "Q9-OS", MD_DIM,
                     hdr->left, MD_DIM, content_w, out, ansi);
-        fputc('\015', out);
+        md_putc('\015', out);
     }
 
-    free(ctx);
+    free((char *)ctx);
+}
+
+static void md_render_file_ex(FILE *in, FILE *out, int ansi, const struct md_header *hdr)
+{
+    struct md_out sink;
+    memset(&sink, 0, sizeof(sink));
+    sink.fp = out;
+    md_render_core(in, &sink, ansi, hdr, md_term_cols(out));
+}
+
+static int md_render_file_buf(FILE *in, int ansi, const struct md_header *hdr,
+                              int term_cols, char **out_buf, size_t *out_len)
+{
+    struct md_out sink;
+    memset(&sink, 0, sizeof(sink));
+    if (term_cols < 20 || term_cols > 400) term_cols = 80;
+    md_render_core(in, &sink, ansi, hdr, term_cols);
+    *out_buf = sink.buf;
+    *out_len = sink.len;
+    return sink.buf != NULL;
 }
 
 #define md_render_file(in, out, ansi) md_render_file_ex((in), (out), (ansi), NULL)

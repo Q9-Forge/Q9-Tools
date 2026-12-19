@@ -28,6 +28,8 @@ The tool writes classic OS-9/68k RBF file systems and little-endian OS-9000/x86 
 
 `--place PATH=LSN` (`os9-68k` only, may be repeated) stores the data of a file of `--tree` contiguously from the given LSN; the area is reserved before the rest of the content. The ESP32 port needs this: its loader reads `Q9Boot` from LSN 128 in one piece.
 
+`--boot PATH` (`os9-68k` only) enters a file of `--tree` as the boot file in LSN 0, as `os9gen -e` does: `DD_BT` (offset `$15`, 3 bytes) is the LSN of its file descriptor and `DD_BSZ` (`$18`, 2 bytes) is 0. A loader reads the descriptor and follows its segment list, so the file may have any size and need not be contiguous. The CB030 boot ROM (Q9-Boot) loads its module chain this way.
+
 `check` walks the directory tree and compares the blocks it uses (descriptors, OS-9000 continuation descriptors, segments, bitmap, identification block) with the allocation bitmap. It reports blocks used twice or outside the volume, used blocks that are free in the bitmap, descriptor parity and chain links, `.`/`..`, sizes beyond the allocated blocks and, for OS-9000, link counts (the root counts one link more than entries point to it, as in the RAM disk driver). Blocks marked in the bitmap that nothing uses are reported as lost; `--fix` frees them, but only when nothing else is wrong. Exit status 0 means consistent. Classic volumes are checked per cluster and without link counts.
 
 `qmake -P ACA` (or `ACI`, `ICI`, `LGL`, `RGR`, `HGH`) installs `rbf` into `DEVTOOLS/<host>/BIN`; the image scripts of `Q9-OS/tools/image` find it there or through `Q9_RBF`.

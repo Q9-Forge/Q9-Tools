@@ -81,6 +81,37 @@ class RbfTest(unittest.TestCase):
                                   '--size', '1M', '--tree', str(tree), '--place', 'nofile=20'], capture_output=True)
             self.assertNotEqual(bad.returncode, 0)
 
+    def test_boot(self):
+        # --boot enters the boot file in LSN 0 like os9gen -e: DD_BT = its file descriptor,
+        # DD_BSZ = 0. Following the segment list of that descriptor gives the file again.
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = Path(tmp) / 'tree'
+            (tree / 'CMDS').mkdir(parents=True)
+            for i in range(5): (tree / 'CMDS' / f'c{i}').write_bytes(bytes([i]) * 900)
+            boot = bytes((i * 7) & 255 for i in range(70000))   # 137 sectors of 512
+            (tree / 'OS9Boot').write_bytes(boot)
+            image = Path(tmp) / 'disk.img'
+            run('create', image, '--format', 'os9-68k', '--sector-size', '512', '--size', '2M',
+                '--tree', tree, '--boot', 'OS9Boot')
+            data = image.read_bytes()
+            fd_lsn = int.from_bytes(data[0x15:0x18], 'big')
+            self.assertNotEqual(fd_lsn, 0)
+            self.assertEqual(data[0x18:0x1a], bytes(2))                    # DD_BSZ = 0
+            fd = data[fd_lsn * 512:(fd_lsn + 1) * 512]
+            size = int.from_bytes(fd[9:13], 'big')
+            self.assertEqual(size, len(boot))
+            loaded, pos = bytearray(), 16
+            while len(loaded) < size and pos + 5 <= 512:
+                lsn = int.from_bytes(fd[pos:pos + 3], 'big'); count = int.from_bytes(fd[pos + 3:pos + 5], 'big')
+                if count == 0: break
+                loaded += data[lsn * 512:(lsn + count) * 512]
+                pos += 5
+            self.assertEqual(bytes(loaded[:size]), boot)
+            self.assertEqual(self.check(image)[0], 0)
+            bad = subprocess.run([str(TOOL), 'create', str(Path(tmp) / 'x.img'), '--format', 'os9-68k',
+                                  '--size', '1M', '--tree', str(tree), '--boot', 'nofile'], capture_output=True)
+            self.assertNotEqual(bad.returncode, 0)
+
     def check(self, image, *extra):
         r = subprocess.run([str(TOOL), 'check', str(image), *extra], capture_output=True, text=True)
         return r.returncode, r.stdout

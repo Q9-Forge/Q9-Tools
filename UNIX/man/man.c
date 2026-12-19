@@ -27,6 +27,7 @@
 #endif
 #include "../common/unix.h"
 #include "../common/mdrender.h"
+#include "../common/pager.h"
 
 #define MAX_DIRS        32      // manual directories (including language subdirs)
 #define NAME_SCAN_LINES 12      // lines read to find the NAME line of a page
@@ -45,11 +46,26 @@ struct q9_globals {
 };
 Q9_GLOBALS_DEFINE;
 
-// Suffixes of a page without a given section, in search order. A table of characters, not of
-// pointers: x86 and ESP32 modules allow no absolute addresses.
+// Suffixes of a page without a given section, in search order. A switch instead of a pointer
+// table or 2D array: works on QCC/68k and needs no absolute addresses on x86/ESP32.
 #define PAGE_SUFFIXES   11
-static const char page_suffixes[PAGE_SUFFIXES][5] = { ".1", ".2", ".3", ".4", ".5", ".6", ".7", ".8",
-                                                      ".9", "", ".txt" };
+static const char *page_suffix(int index)
+{
+    switch (index) {
+    case 0:  return ".1";
+    case 1:  return ".2";
+    case 2:  return ".3";
+    case 3:  return ".4";
+    case 4:  return ".5";
+    case 5:  return ".6";
+    case 6:  return ".7";
+    case 7:  return ".8";
+    case 8:  return ".9";
+    case 9:  return "";
+    case 10: return ".txt";
+    default: return "";
+    }
+}
 
 //-------------------------------------------------------------------------------------------------
 // Function:    usage
@@ -59,7 +75,7 @@ static const char page_suffixes[PAGE_SUFFIXES][5] = { ".1", ".2", ".3", ".4", ".
 //-------------------------------------------------------------------------------------------------
 static void usage(void)
 {
-    fputs("Usage:    man [-r] [-L lang] [-M path] [-w] [section] name ..." U_NL, stdout);
+    fputs("Usage:    man [-p] [-r] [-L lang] [-M path] [-w] [section] name ..." U_NL, stdout);
     fputs("          man -k keyword ...    (apropos)" U_NL, stdout);
     fputs("          man -f name ...       (whatis)" U_NL, stdout);
     fputs("Purpose:  display manual pages (rendered via md)" U_NL, stdout);
@@ -68,6 +84,7 @@ static void usage(void)
     fputs("     -L lang  language directory (default: LANGUAGE, fallback LANGDEFAULT or EN)" U_NL, stdout);
     fputs("     -M path  manual directories, separated by ':' (default: MANPATH" U_NL, stdout);
     fputs("              or /dd/SYS/MAN)" U_NL, stdout);
+    fputs("     -p       disable built-in pager (print directly)" U_NL, stdout);
     fputs("     -r       raw text without ANSI Markdown rendering" U_NL, stdout);
     fputs("     -w       print the location of the page instead of displaying it" U_NL, stdout);
     fputs("A page is a text file name.section, name or name.txt. Without a page the" U_NL,
@@ -168,7 +185,7 @@ static int find_page(const char *name, const char *section, char *path)
                 sprintf(file, "%s.%s", name, section);
             } else {
                 if (strlen(name) + 5 >= sizeof file) return 0;
-                sprintf(file, "%s%s", name, page_suffixes[suffix]);
+                sprintf(file, "%s%s", name, page_suffix(suffix));
             }
             if (u_join(path, Q9G.dirs[index], file) && stat(path, &info) == 0 && !(info.st_mode & S_IFDIR))
                 return 1;
@@ -245,7 +262,14 @@ static void build_man_header(const char *path, char left_buf[64], struct md_head
     hdr->skip_first_h1 = 1;
 }
 
-static int show_file(const char *path, int raw)
+static int pager_disabled(void)
+{
+    const char *p = getenv("PAGER");
+    if (!p || !*p) return 0;
+    return (strcmp(p, "cat") == 0 || strcmp(p, "none") == 0 || strcmp(p, "0") == 0);
+}
+
+static int show_file(const char *path, int raw, int no_pager)
 {
     int value;
     int previous = 0;
@@ -260,7 +284,40 @@ static int show_file(const char *path, int raw)
         struct md_header hdr;
         build_man_header(path, left_buf, &hdr);
 #if Q9_TOOL_RUNTIME
+        if (isatty(1) && !no_pager && !pager_disabled()) {
+            struct pager_tty tty;
+            int rows = 0;
+            int cols = 0;
+            char *buf = NULL;
+            size_t len = 0;
+
+            pager_tty_open(&tty);
+            if (!pager_detect_size(&tty, &rows, &cols)) {
+                const char *er = getenv("TERMROWS");
+                const char *ec = getenv("TERMCOLS");
+                if (!er || !*er) er = getenv("LINES");
+                if (!ec || !*ec) ec = getenv("COLUMNS");
+                rows = er ? pager_parse_pos(er) : 0;
+                cols = ec ? pager_parse_pos(ec) : 0;
+            }
+            if (rows < 4) rows = PAGER_DEFAULT_LINES + 1;
+            if (cols < 20 || cols > 400) cols = 80;
+
+            if (md_render_file_buf(file, 1, &hdr, cols, &buf, &len)) {
+                struct pager_buf lb;
+                pager_buf_index_mem(&lb, buf, len);
+                pager_run(&lb, &tty, rows - 1, 1);
+                pager_buf_free(&lb);
+                free(buf);
+                pager_tty_close(&tty);
+                fclose(file);
+                return 0;
+            }
+            pager_tty_close(&tty);
+        }
         if (isatty(1)) fputs("\033[H\033[2J", stdout);
+#else
+        (void)no_pager;
 #endif
         md_render_file_ex(file, stdout, 1, &hdr);
         fclose(file);
@@ -448,6 +505,7 @@ int main(int argc, char **argv)
     int whatis = 0;
     int where = 0;
     int raw = 0;
+    int no_pager = 0;
     int names = 0;
     int status = 0;
     int arg;
@@ -461,6 +519,7 @@ int main(int argc, char **argv)
             case '?': usage(); return 0;
             case 'f': whatis = 1; break;
             case 'k': keyword = 1; break;
+            case 'p': no_pager = 1; break;
             case 'r': raw = 1; break;
             case 'w': where = 1; break;
             case 'L':
@@ -505,7 +564,7 @@ int main(int argc, char **argv)
         }
         if (find_page(text, section, path)) {
             if (where) printf("%s" U_NL, path);
-            else if (show_file(path, raw) != 0) status = 1;
+            else if (show_file(path, raw, no_pager) != 0) status = 1;
             continue;
         }
         if (where || strlen(text) + 4 >= sizeof command || strchr(text, ' ') != NULL) {

@@ -164,7 +164,8 @@
         "-Wno-deprecated-non-prototype"
       ],
       "gcc": [
-        "-Wno-maybe-uninitialized"
+        "-Wno-maybe-uninitialized",
+        "-Wno-old-style-definition"
       ]
     }
   },
@@ -287,7 +288,7 @@
     }
   },
   "md": {
-    "source": "UNIX/md/md.c",
+    "source": "APPS/md/md.c",
     "stack": 16384,
     "warnings": {
       "clang": [

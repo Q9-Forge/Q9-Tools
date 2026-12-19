@@ -6,6 +6,7 @@ Q9-System.
 The tools are grouped by purpose:
 
 - `SYSTEM/` — system and file commands (`dir`, `copy`, `procs`, ...)
+- `APPS/` — applications and document tools ([`qe`](APPS/qe/README.md), [`md`](APPS/md/README.md))
 - `UNIX/` — UNIX style commands without a Q9 counterpart of the same name (`ls`, `ps`, `rm`, ...)
 - `NETWORK/` — network utilities and services (`ping`, `telnet`, `rpcinfo`, ...)
 - `MEDIA/` — sound, image and video tools (`mp3play`, `modplay`, `opmplay`,
@@ -18,8 +19,7 @@ The [port guide](ports/common/README.md) lists the commands selected by
 the Q9-OS image builders, including the window, audio and storage utilities.
 Set `Q9_TOOLS_ROOT` in Q9-OS to select this checkout.
 
-Each standalone tool has a directory inside its group, for example `SYSTEM/dir/`. Each group has a `q9makefile` that lists its tools; the top-level
-`q9makefile` builds the groups. Status notes for the system and network tools
+Each standalone tool has a directory inside its group, for example `SYSTEM/dir/`. Supported groups have a `q9makefile`; `APPS` is not yet included in the group build. Status notes for the system and network tools
 are in [`docs/`](docs/).
 
 Build with `qmake` from this directory, for example `qmake all` for the target

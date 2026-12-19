@@ -1,8 +1,0 @@
-MODULE = md
-SOURCE = md.c
-MAN_SECTION = 1
-MAN_EN = md_EN.md
-MAN_DE = md_DE.md
-
-man:
-	mkdir -p "$(TARGET_MAN_DIR)/EN" "$(TARGET_MAN_DIR)/DE" && cp "$(MAN_EN)" "$(TARGET_MAN_DIR)/EN/$(MODULE).$(MAN_SECTION)" && cp "$(MAN_DE)" "$(TARGET_MAN_DIR)/DE/$(MODULE).$(MAN_SECTION)"
