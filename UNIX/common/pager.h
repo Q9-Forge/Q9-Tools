@@ -241,7 +241,7 @@ static void pager_buf_append(struct pager_buf *lb, const char *line, size_t n)
         int newcap = lb->cap ? (lb->cap * 2) : 256;
         size_t *grown;
         if (newcap > PAGER_MAX_LINES) newcap = PAGER_MAX_LINES;
-        grown = (size_t *)realloc(lb->offsets, (size_t)newcap * sizeof(size_t));
+        grown = (size_t *)realloc((char *)lb->offsets, (size_t)newcap * sizeof(size_t));
         if (!grown) return;
         lb->offsets = grown;
         lb->cap = newcap;
@@ -271,7 +271,7 @@ static void pager_buf_index_mem(struct pager_buf *lb, char *buf, size_t len)
                 int newcap = lb->cap ? (lb->cap * 2) : 256;
                 size_t *grown;
                 if (newcap > PAGER_MAX_LINES) newcap = PAGER_MAX_LINES;
-                grown = (size_t *)realloc(lb->offsets, (size_t)newcap * sizeof(size_t));
+                grown = (size_t *)realloc((char *)lb->offsets, (size_t)newcap * sizeof(size_t));
                 if (!grown) break;
                 lb->offsets = grown;
                 lb->cap = newcap;
@@ -286,7 +286,7 @@ static void pager_buf_index_mem(struct pager_buf *lb, char *buf, size_t len)
     if (start < len && lb->count < PAGER_MAX_LINES) {
         if (lb->count >= lb->cap) {
             int newcap = lb->cap ? (lb->cap * 2) : 256;
-            size_t *grown = (size_t *)realloc(lb->offsets, (size_t)newcap * sizeof(size_t));
+            size_t *grown = (size_t *)realloc((char *)lb->offsets, (size_t)newcap * sizeof(size_t));
             if (grown) {
                 lb->offsets = grown;
                 lb->cap = newcap;
@@ -329,7 +329,7 @@ static void pager_buf_read(struct pager_buf *lb, FILE *in)
 static void pager_buf_free(struct pager_buf *lb)
 {
     if (lb->owns_text) free(lb->text);
-    free(lb->offsets);
+    free((char *)lb->offsets);
     memset(lb, 0, sizeof(*lb));
 }
 
