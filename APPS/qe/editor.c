@@ -384,7 +384,7 @@ static const char *menu_item_shortcut(int m, int it)
         if (it == 5) return "^A";
         if (it == 6) return "^F";
         if (it == 7) return "^N";
-        return "Ins";
+        return "^O";
     }
     if (m == 2) {
         if (it == 0) return "^E";
@@ -1673,7 +1673,7 @@ int main(int argc, char **argv)
             if (paste_clipboard()) { undo_end(count); full = 1; }
             else undo_cancel();
         }
-        else if (key == 1007) insert = !insert;
+        else if (key == 1007 || key == 15) insert = !insert;
         else if (key == 5 || key == 11 || key == 20) {
             int want = (key == 11) ? 2 : 1;
             if (sel_active && sel_sticky) {
