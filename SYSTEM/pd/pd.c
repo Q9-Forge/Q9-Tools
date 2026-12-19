@@ -33,7 +33,7 @@ static int detail(unsigned number)
     for (;;) {
         int rc = q9_path_report(number, &p, Q9A_PATH_DETAIL, after);
         if (rc < 0) {
-            Q9_REPORT(-rc, "pd: system path %u unavailable - ", number);
+            Q9_REPORTF(-rc, "pd: system path %u unavailable - ", number);
             return 1;
         }
         if (!rc) return 0;

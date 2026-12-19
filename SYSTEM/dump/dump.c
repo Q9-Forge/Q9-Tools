@@ -139,7 +139,7 @@ int main(int argc, char **argv)
         u_int16 type_lang, attr_rev;
         error_code error = _os_link(&module_name, &header, &module_data,
                                     &type_lang, &attr_rev);
-        if (error != 0) { Q9_REPORT(error, "can't link '%s' - ", path); return 1; }
+        if (error != 0) { Q9_REPORTF(error, "can't link '%s' - ", path); return 1; }
         if (offset < 0 || offset >= header->_msize) return 1;
         {
             const unsigned char *bytes = (const unsigned char *)header + offset;
@@ -163,7 +163,7 @@ int main(int argc, char **argv)
         path_id input_path;
         u_int32 amount;
         error_code error = _os_open(path, FAM_READ | FAM_EXEC, &input_path);
-        if (error != 0) { Q9_REPORT(error, "unable to open '%s' - ", path); return 1; }
+        if (error != 0) { Q9_REPORTF(error, "unable to open '%s' - ", path); return 1; }
         if (offset != 0 && _os_seek(input_path, (u_int32)offset) != 0) { _os_close(input_path); return 1; }
         while ((amount = sizeof current, _os_read(input_path, current, &amount)) == 0 && amount > 0) {
             count = (int)amount;

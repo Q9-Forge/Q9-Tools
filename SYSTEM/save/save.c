@@ -65,21 +65,21 @@ static int save_exec(const char *path, const void *image, u_int32 size,
         }
         e = _os_delete(path, FAM_EXEC);
         if (e != 0) {
-            Q9_REPORT(e, "can't replace '%s' - ", path);
+            Q9_REPORTF(e, "can't replace '%s' - ", path);
             return 1;
         }
     }
     e = _os_create(path, FAM_READ | FAM_WRITE | FAM_EXEC,
                    &out_path, FAP_READ | FAP_WRITE);
     if (e != 0) {
-        Q9_REPORT(e, "can't create '%s' - ", path);
+        Q9_REPORTF(e, "can't create '%s' - ", path);
         return 1;
     }
     count = size;
     e = _os_write(out_path, image, &count);
     _os_close(out_path);
     if (e != 0 || count != size) {
-        Q9_REPORT(e, "can't write '%s' - ", path);
+        Q9_REPORTF(e, "can't write '%s' - ", path);
         return 1;
     }
     return 0;
@@ -133,7 +133,7 @@ static int one(const char *name, const char *out, int rewrite, int execution)
     module_name = (char *)name;
     e = _os_link(&module_name, &header, &data, &type_lang, &attr_rev);
     if (e) {
-        Q9_REPORT(e, "can't link '%s' - ", name);
+        Q9_REPORTF(e, "can't link '%s' - ", name);
         return 1;
     }
     if (out) strcpy(path, out);

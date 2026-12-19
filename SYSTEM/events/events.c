@@ -115,7 +115,7 @@ int main(int argc, char **argv)
     if (kill) {
         err = _os_ev_delete(kill);
         if (err) {
-            Q9_REPORT(err, "can't delete event '%s' - ", kill);
+            Q9_REPORTF(err, "can't delete event '%s' - ", kill);
             return 1;
         }
         return 0;

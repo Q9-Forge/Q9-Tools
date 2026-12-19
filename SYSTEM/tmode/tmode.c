@@ -122,7 +122,7 @@ int main(int argc, char **argv)
     }
     scf_path_opts options;
     error_code error = _os_gs_popt(path, &options);
-    if (error) { Q9_REPORT(error, "tmode: cannot read path %u options - ", path); return 1; }
+    if (error) { Q9_REPORTF(error, "tmode: cannot read path %u options - ", path); return 1; }
     int changed = 0;
     for (int i = 1; i < argc; i++) {
         if (argv[i][0] == '-') continue;

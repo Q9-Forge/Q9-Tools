@@ -113,7 +113,7 @@ static int native_list_depth(const char *name, const struct native_dir_options *
         if (_os_open(name, FAM_READ | (options->execution ? FAM_EXEC : 0), &file_path) == 0) {
             return native_list_file(name, file_path, options);
         }
-        Q9_REPORT(error, "dir: cannot open %s - ", name); return 1;
+        Q9_REPORTF(error, "dir: cannot open %s - ", name); return 1;
     }
     unsigned char dir_fd[256];
     int os9000 = 0;

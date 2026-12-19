@@ -72,7 +72,7 @@ static int inspect(const char *name, int hex)
 
     e = _os_open(name, FAM_READ, &path);
     if (e) {
-        Q9_REPORT((int)e, "can't open '%s' - ", name);
+        Q9_REPORTF((int)e, "can't open '%s' - ", name);
         return 1;
     }
     dev[0] = 0;

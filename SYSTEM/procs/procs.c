@@ -494,7 +494,7 @@ static void show_process(unsigned int pid, const struct view *view)
     error = _os_gprdsc((process_id)pid, desc, &size);
     if (error != 0) {
         if (error != Q9_ERR_BPRCID)
-            Q9_REPORT(error, "procs: can't get process descriptor of %u - ", pid);
+            Q9_REPORTF(error, "procs: can't get process descriptor of %u - ", pid);
         return;
     }
     if (size <= PD_DATA_SIZE || get_word(desc + PD_ID) != pid) return;

@@ -36,15 +36,20 @@
 static void print_bytes(uint64_t bytes)
 {
     static const char units[][6] = {"bytes", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB"};
+    /* Constant shifts only: ESP32 modules link without libgcc (__lshrdi3). */
     unsigned shift = 0;
-    while ((bytes >> shift) >= 1024) shift += 10;
-    unsigned whole = (unsigned)(bytes >> shift);
+    unsigned fraction = 0;
+    while (bytes >= 1024) {
+        fraction = (unsigned)(bytes & 1023);
+        bytes >>= 10;
+        shift += 10;
+    }
+    unsigned whole = (unsigned)bytes;
     if (!shift) {
         printf("%u bytes", whole);
         return;
     }
     /* Round the fractional unit to two decimal places. */
-    unsigned fraction = (unsigned)((bytes >> (shift - 10)) & 1023);
     unsigned hundredths = (fraction * 100 + 512) / 1024;
     if (hundredths == 100) {
         ++whole;
@@ -373,7 +378,7 @@ static int free_one(const char *device, u_int32 buffer_size)
         err = free_from_map(path, buffer_size);
         _os_close(path);
         if (err != 0) {
-            Q9_REPORT(err, "can't read the allocation map of '%s' - ", raw);
+            Q9_REPORTF(err, "can't read the allocation map of '%s' - ", raw);
             return 1;
         }
         return 0;
@@ -381,7 +386,7 @@ static int free_one(const char *device, u_int32 buffer_size)
     err = _os_open(device, FAM_READ, &path);
     if (err) err = _os_open(device, FAM_READ | FAM_DIR, &path);
     if (err) {
-        Q9_REPORT(err, "can't open device '%s' - ", device);
+        Q9_REPORTF(err, "can't open device '%s' - ", device);
         return 1;
     }
     err = _os9_gs_free(path, &free_sectors);
