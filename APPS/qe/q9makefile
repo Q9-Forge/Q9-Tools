@@ -11,11 +11,11 @@ clean:
 	rm -f $(PROGRAM)
 
 [ACI]
-all: $(PROGRAM)
-$(PROGRAM): editor.c terminal.c terminal.h syntax.c syntax.h config.c config.h q9makefile
-	mkdir -p build && clang $(CFLAGS_QE) editor.c terminal.c syntax.c config.c -o $(PROGRAM)
+all: $(PROGRAM)-x86_64
+$(PROGRAM)-x86_64: editor.c terminal.c terminal.h syntax.c syntax.h config.c config.h q9makefile
+	mkdir -p build && clang -arch x86_64 $(CFLAGS_QE) editor.c terminal.c syntax.c config.c -o $(PROGRAM)-x86_64
 clean:
-	rm -f $(PROGRAM)
+	rm -f $(PROGRAM)-x86_64
 
 [LGL]
 all: $(PROGRAM)
@@ -30,3 +30,10 @@ build/qe-68k: qe_q9.c editor.c terminal.c terminal.h syntax.c syntax.h config.c 
 	mkdir -p build && PATH="$(HOST_OUTPUT_DIR):$PATH" $(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) --largedata -I$(DEFS) -c -o build/qe-68k.r qe_q9.c && $(HOST_OUTPUT_DIR)/ql68k $(LIBS)/q9_start.r build/qe-68k.r -l=$(LIBS)/qclib.l -a -M=32K -n=qe -O=build/qe-68k
 clean:
 	rm -f build/qe-68k.r build/qe-68k
+
+[AQM]
+all: build/qe-arm64
+build/qe-arm64: qe_q9.c editor.c terminal.c terminal.h syntax.c syntax.h config.c config.h q9makefile
+	mkdir -p build && PATH="$(HOST_OUTPUT_DIR):$PATH" sh -c 'd=`pwd` && cd "$(Q9SDK)/SRC/Q9-QCC/Q9-QCC" && ./build/qcc --target Q9-ARM64 -mcpu=cortex-a72 --stack 64K -I"$d" -o "$d/build/qe-arm64" "$d/qe_q9.c"'
+clean:
+	rm -f build/qe-arm64

@@ -21,15 +21,6 @@ static char to_lower(char c)
 {
     return (c >= 'A' && c <= 'Z') ? (char)(c + 32) : c;
 }
-static int word_eq(const char *s, size_t len, const char *w)
-{
-    size_t i = 0;
-    while (i < len && w[i]) {
-        if (s[i] != w[i]) return 0;
-        i++;
-    }
-    return i == len && w[i] == 0;
-}
 static int word_ieq(const char *s, size_t len, const char *w)
 {
     size_t i = 0;
