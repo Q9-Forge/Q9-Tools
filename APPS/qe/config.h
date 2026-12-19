@@ -21,7 +21,7 @@
 
 #define MACRO_MAX      24
 #define MACRO_NAME_MAX 32
-#define MACRO_BODY_MAX 512
+#define MACRO_BODY_MAX 1024
 
 /* Scope values match syntax_mode: 0 = Global (All), 1 = C, 2 = 68k ASM, 3 = Markdown */
 #define MACRO_SCOPE_ALL 0

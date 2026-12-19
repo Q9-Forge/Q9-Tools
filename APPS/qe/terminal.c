@@ -16,7 +16,7 @@ extern char **_q9_envvec(void);
 static char saved[128];
 static int term_rows = 24;
 static int term_cols = 80;
-static unsigned char pending_input[512];
+static unsigned char pending_input[16384];
 static int pending_count;
 static int pending_pos;
 
@@ -212,6 +212,9 @@ int file_missing(const char *name)
 #include <sys/ioctl.h>
 #include <sys/select.h>
 static struct termios saved;
+static unsigned char posix_buf[16384];
+static int posix_count;
+static int posix_pos;
 int file_missing(const char *name) { (void)name; return errno == ENOENT; }
 int term_open(void)
 {
@@ -225,15 +228,26 @@ int term_open(void)
     return tcsetattr(0, TCSANOW, &opt);
 }
 int term_close(void) { return tcsetattr(0, TCSANOW, &saved); }
+static int posix_refill(void)
+{
+    ssize_t n;
+    posix_pos = 0;
+    posix_count = 0;
+    n = read(0, posix_buf, sizeof(posix_buf));
+    if (n <= 0) return -1;
+    posix_count = (int)n;
+    return posix_buf[posix_pos++];
+}
 int term_read(void)
 {
-    unsigned char c;
-    return read(0, &c, 1) == 1 ? c : -1;
+    if (posix_pos < posix_count) return posix_buf[posix_pos++];
+    return posix_refill();
 }
 int term_ready(void)
 {
     fd_set fds;
     struct timeval tv;
+    if (posix_pos < posix_count) return 1;
     FD_ZERO(&fds);
     FD_SET(0, &fds);
     tv.tv_sec = 0;
@@ -244,13 +258,13 @@ int term_read_timeout(int ms)
 {
     fd_set fds;
     struct timeval tv;
-    unsigned char c;
+    if (posix_pos < posix_count) return posix_buf[posix_pos++];
     FD_ZERO(&fds);
     FD_SET(0, &fds);
     tv.tv_sec = ms / 1000;
     tv.tv_usec = (ms % 1000) * 1000;
     if (select(1, &fds, (fd_set *)0, (fd_set *)0, &tv) <= 0) return -2;
-    return read(0, &c, 1) == 1 ? c : -1;
+    return posix_refill();
 }
 void term_size(int *rows, int *cols)
 {

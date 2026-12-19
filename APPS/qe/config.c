@@ -11,7 +11,7 @@ static int cfg_theme;
 static char cfg_path_buf[256];
 static MacroDef cfg_macros[MACRO_MAX];
 static int cfg_macro_cnt;
-static char cfg_line_buf[768];
+static char cfg_line_buf[1280];
 
 static void copy_str(char *dst, size_t cap, const char *src)
 {
