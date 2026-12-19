@@ -215,6 +215,8 @@ int file_missing(const char *name)
 }
 #else
 #include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <termios.h>
 #include <unistd.h>
 #include <sys/ioctl.h>
@@ -283,5 +285,14 @@ void term_size(int *rows, int *cols)
         if (size.ws_col) *cols = size.ws_col;
     }
 }
-void term_refresh_size(void) { }
+void term_refresh_size(void)
+{
+    int r = 24, c = 80;
+    char rb[16], cb[16];
+    term_size(&r, &c);
+    sprintf(rb, "%d", r);
+    sprintf(cb, "%d", c);
+    setenv("TERMROWS", rb, 1);
+    setenv("TERMCOLS", cb, 1);
+}
 #endif
