@@ -287,7 +287,7 @@ static void init_language(void)
         lang_de = 0;
     }
 }
-#define MENU_COUNT 5
+#define MENU_COUNT 7
 #define MENU_BOX_W 28
 #define MACRO_MENU_MAX 12
 static int macro_menu_indices(int *out, int max_n)
@@ -312,7 +312,9 @@ static const char *menu_title(int m)
         case 1: return " Bearbeiten ";
         case 2: return " Auswahl ";
         case 3: return " Ansicht ";
-        case 4: return " Makros ";
+        case 4: return " Syntax ";
+        case 5: return " Themes ";
+        case 6: return " Makros ";
         default: return "";
         }
     }
@@ -321,7 +323,9 @@ static const char *menu_title(int m)
     case 1: return " Edit ";
     case 2: return " Select ";
     case 3: return " View ";
-    case 4: return " Macros ";
+    case 4: return " Syntax ";
+    case 5: return " Themes ";
+    case 6: return " Macros ";
     default: return "";
     }
 }
@@ -337,14 +341,31 @@ static int menu_item_count(int m)
     case 0: return 3;
     case 1: return 9;
     case 2: return 3;
-    case 3: return 7;
-    case 4: return macro_menu_indices((int *)0, MACRO_MENU_MAX) + 2;
+    case 3: return 4;
+    case 4: return 4;
+    case 5: return THEME_COUNT + 1;
+    case 6: return macro_menu_indices((int *)0, MACRO_MENU_MAX) + 2;
     default: return 0;
     }
 }
 static const char *menu_item_label(int m, int it)
 {
     if (m == 4) {
+        if (it == 0) return syntax_mode == SYN_OFF ? (lang_de ? "[x] Aus" : "[x] Off") : (lang_de ? "[ ] Aus" : "[ ] Off");
+        if (it == 1) return syntax_mode == SYN_C ? "[x] C" : "[ ] C";
+        if (it == 2) return syntax_mode == SYN_ASM ? "[x] 68k ASM" : "[ ] 68k ASM";
+        return syntax_mode == SYN_MD ? "[x] Markdown" : "[ ] Markdown";
+    }
+    if (m == 5) {
+        if (it < THEME_COUNT) {
+            sprintf(macro_menu_label_buf, "%s %s",
+                    config_theme_index() == it ? "[x]" : "[ ]",
+                    config_theme_name(it));
+            return macro_menu_label_buf;
+        }
+        return lang_de ? "Farbeditor..." : "Color Editor...";
+    }
+    if (m == 6) {
         int idxs[MACRO_MENU_MAX];
         int n = macro_menu_indices(idxs, MACRO_MENU_MAX);
         if (it < n) {
@@ -380,23 +401,8 @@ static const char *menu_item_label(int m, int it)
             return "Auswahl aufheben";
         }
         if (it == 0) return show_numbers ? "[x] Zeilennummern" : "[ ] Zeilennummern";
-        if (it == 1) {
-            if (syntax_mode == SYN_C) return "Syntax: C";
-            if (syntax_mode == SYN_ASM) return "Syntax: 68k ASM";
-            if (syntax_mode == SYN_MD) return "Syntax: Markdown";
-            return "Syntax: Aus";
-        }
-        if (it == 2) {
-            int ti = config_theme_index();
-            if (ti == 1) return "Theme: Green";
-            if (ti == 2) return "Theme: Amber";
-            if (ti == 3) return "Theme: Coffee";
-            if (ti == 4) return "Theme: Air";
-            return "Theme: Ocean";
-        }
-        if (it == 3) return "Farbeditor...";
-        if (it == 4) return "Seite hoch";
-        if (it == 5) return "Seite runter";
+        if (it == 1) return "Seite hoch";
+        if (it == 2) return "Seite runter";
         return "Sprache: DE -> EN";
     }
     if (m == 0) {
@@ -421,23 +427,8 @@ static const char *menu_item_label(int m, int it)
         return "Clear Selection";
     }
     if (it == 0) return show_numbers ? "[x] Line Numbers" : "[ ] Line Numbers";
-    if (it == 1) {
-        if (syntax_mode == SYN_C) return "Syntax: C";
-        if (syntax_mode == SYN_ASM) return "Syntax: 68k ASM";
-        if (syntax_mode == SYN_MD) return "Syntax: Markdown";
-        return "Syntax: OFF";
-    }
-    if (it == 2) {
-        int ti = config_theme_index();
-        if (ti == 1) return "Theme: Green";
-        if (ti == 2) return "Theme: Amber";
-        if (ti == 3) return "Theme: Coffee";
-        if (ti == 4) return "Theme: Air";
-        return "Theme: Ocean";
-    }
-    if (it == 3) return "Color Editor...";
-    if (it == 4) return "Page Up";
-    if (it == 5) return "Page Down";
+    if (it == 1) return "Page Up";
+    if (it == 2) return "Page Down";
     return "Language: EN -> DE";
 }
 static const char *menu_item_shortcut(int m, int it)
@@ -463,7 +454,8 @@ static const char *menu_item_shortcut(int m, int it)
         if (it == 1) return "^K";
         return "";
     }
-    if (m == 4) {
+    if (m == 4 || m == 5) return "";
+    if (m == 6) {
         int idxs[MACRO_MENU_MAX];
         int n = macro_menu_indices(idxs, MACRO_MENU_MAX);
         if (it < n) {
@@ -479,9 +471,8 @@ static const char *menu_item_shortcut(int m, int it)
         return "^P";
     }
     if (it == 0) return "^L";
-    if (it == 1 || it == 2 || it == 3) return "";
-    if (it == 4) return "^U";
-    if (it == 5) return "^D";
+    if (it == 1) return "^U";
+    if (it == 2) return "^D";
     return "";
 }
 static int menu_item_key(int m, int it)
@@ -507,7 +498,12 @@ static int menu_item_key(int m, int it)
         if (it == 1) return 11;
         return 1031; /* clear selection */
     }
-    if (m == 4) {
+    if (m == 4) return 1040 + it; /* direct syntax select */
+    if (m == 5) {
+        if (it < THEME_COUNT) return 1050 + it; /* direct theme select */
+        return 1037; /* color editor */
+    }
+    if (m == 6) {
         int idxs[MACRO_MENU_MAX];
         int n = macro_menu_indices(idxs, MACRO_MENU_MAX);
         if (it < n) return 2000 + idxs[it];
@@ -515,11 +511,8 @@ static int menu_item_key(int m, int it)
         return 1038; /* macro editor */
     }
     if (it == 0) return 12;
-    if (it == 1) return 1035; /* cycle syntax */
-    if (it == 2) return 1036; /* cycle theme */
-    if (it == 3) return 1037; /* color editor */
-    if (it == 4) return 21;
-    if (it == 5) return 4;
+    if (it == 1) return 21;
+    if (it == 2) return 4;
     return 1032; /* toggle language */
 }
 static void position(int r, int c);
@@ -2316,11 +2309,11 @@ int main(int argc, char **argv)
         } else if (key == 1034) {
             export_ansi();
             full = 1;
-        } else if (key == 1035) {
-            syntax_mode = (syntax_mode + 1) % 4;
+        } else if (key >= 1040 && key < 1044) {
+            syntax_mode = key - 1040;
             full = 1;
-        } else if (key == 1036) {
-            config_apply_theme(config_theme_index() + 1);
+        } else if (key >= 1050 && key < 1050 + THEME_COUNT) {
+            config_apply_theme(key - 1050);
             message = config_theme_name(config_theme_index());
             full = 1;
         } else if (key == 1037) {
@@ -2348,7 +2341,7 @@ int main(int argc, char **argv)
                 full = 1;
             }
         } else if (key == 16) {
-            menu_open = 1; menu_idx = 4; menu_item = 0; full = 1;
+            menu_open = 1; menu_idx = 6; menu_item = 0; full = 1;
         } else if (key >= 2000 && key < 2000 + MACRO_MAX) {
             execute_macro(key - 2000);
             full = 1;
