@@ -1,3 +1,7 @@
+/* glibc hides setenv under -std=c11; GCC 14 makes the implicit declaration an error. */
+#ifndef _DEFAULT_SOURCE
+#define _DEFAULT_SOURCE
+#endif
 #include "terminal.h"
 #include <string.h>
 #if defined(Q9_TOOL_RUNTIME) && Q9_TOOL_RUNTIME
