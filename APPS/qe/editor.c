@@ -962,8 +962,12 @@ static int right_border_col(void)
     int g = gutter_width();
     int rc = cols;
     if (wrap_width > 0) {
-        int want = g + wrap_width + 1;
-        if (want < rc) rc = want;
+        if ((int)left < wrap_width) {
+            int want = g + (wrap_width - (int)left) + 1;
+            if (want < rc) rc = want;
+        } else {
+            rc = g + 2;
+        }
     }
     if (rc < g + 2) rc = cols;
     return rc;
@@ -972,6 +976,11 @@ static int editor_text_cols(void)
 {
     int tc = right_border_col() - gutter_width() - 1;
     return tc > 0 ? tc : 1;
+}
+static size_t clamp_wrap_vcol(size_t v)
+{
+    if (wrap_width > 0 && v >= (size_t)wrap_width) return (size_t)(wrap_width - 1);
+    return v;
 }
 static void draw_gutter(size_t index)
 {
@@ -1152,16 +1161,22 @@ static void draw(int full, int line_dirty)
     if (row < top) top = row;
     if (row >= top + (size_t)(rows - 2)) top = row - (size_t)(rows - 3);
     {
-        size_t hstep = (size_t)(text_cols / 4);
+        size_t max_tc = (size_t)(cols - gutter - 1 > 0 ? cols - gutter - 1 : 1);
+        size_t hstep = max_tc / 4;
         if (hstep < 8) hstep = 8;
-        if (hstep > (size_t)text_cols) hstep = (size_t)text_cols;
+        if (hstep > max_tc) hstep = max_tc;
         if (v < left) {
             left = v > hstep ? v - hstep : 0;
             hscrolled = 1;
         } else if (v >= left + (size_t)text_cols) {
-            left = v - (size_t)text_cols + hstep;
+            left = v - max_tc + hstep;
             hscrolled = 1;
         }
+        if (wrap_width > 0) {
+            size_t max_left = (size_t)wrap_width > max_tc ? (size_t)wrap_width - max_tc : 0;
+            if (left > max_left) { left = max_left; hscrolled = 1; }
+        }
+        text_cols = editor_text_cols();
     }
     if (hscrolled && top != old_top) full = 1;
     out_str("\033[?25l");
@@ -2401,6 +2416,8 @@ int main(int argc, char **argv)
                 wrap_width = v;
                 config_set_wrap_width(syntax_mode, v);
                 config_save(show_numbers, lang_de);
+                blk_vcol = clamp_wrap_vcol(blk_vcol);
+                col = col_from_visual(&lines[row], blk_vcol);
                 wrap_mode = 0;
                 full = 1;
                 continue;
@@ -2508,6 +2525,8 @@ int main(int argc, char **argv)
         } else if (key >= 1040 && key < 1044) {
             syntax_mode = key - 1040;
             wrap_width = config_wrap_width(syntax_mode);
+            blk_vcol = clamp_wrap_vcol(blk_vcol);
+            col = col_from_visual(&lines[row], blk_vcol);
             full = 1;
         } else if (key == 1048) {
             wrap_len = (size_t)sprintf(wrap_buf, "%d", wrap_width);
@@ -2641,12 +2660,15 @@ int main(int argc, char **argv)
                 left = left > 8 ? left - 8 : 0;
                 full = 1;
             } else if (mouse_btn == 67) {
+                int max_tc = cols - gutter_width() - 1;
+                size_t max_left = (wrap_width > 0 && max_tc > 0 && wrap_width > max_tc) ? (size_t)(wrap_width - max_tc) : (size_t)100000;
                 left += 8;
+                if (wrap_width > 0 && left > max_left) left = max_left;
                 full = 1;
             } else if (mouse_y >= 2 && mouse_y < rows) {
                 size_t nr = top + (size_t)(mouse_y - 2);
                 int g = gutter_width();
-                size_t tv = left + (size_t)(mouse_x > g ? mouse_x - 1 - g : 0);
+                size_t tv = clamp_wrap_vcol(left + (size_t)(mouse_x > g ? mouse_x - 1 - g : 0));
                 if (nr >= count) nr = count - 1;
                 if (mouse_release) {
                     if (sel_active == 1) {
@@ -2695,8 +2717,12 @@ int main(int argc, char **argv)
             if (base == 1011 && row) { row--; col = col_from_visual(&lines[row], blk_vcol); }
             else if (base == 1012 && row + 1 < count) { row++; col = col_from_visual(&lines[row], blk_vcol); }
             else if (base == 1013) {
-                if (col < l->len) { col++; sync_vcol(); }
-                else blk_vcol++;
+                if (col < l->len) {
+                    size_t nv = visual_col(l, col + 1);
+                    if (wrap_width <= 0 || nv < (size_t)wrap_width) { col++; sync_vcol(); }
+                } else if (wrap_width <= 0 || blk_vcol + 1 < (size_t)wrap_width) {
+                    blk_vcol++;
+                }
             } else if (base == 1014) {
                 size_t end_v = visual_col(l, l->len);
                 if (blk_vcol > end_v) blk_vcol--;
@@ -2712,8 +2738,12 @@ int main(int argc, char **argv)
             if (key == 1001 && row) { row--; col = col_from_visual(&lines[row], blk_vcol); }
             else if (key == 1002 && row + 1 < count) { row++; col = col_from_visual(&lines[row], blk_vcol); }
             else if (key == 1003) {
-                if (col < l->len) { col++; sync_vcol(); }
-                else blk_vcol++;
+                if (col < l->len) {
+                    size_t nv = visual_col(l, col + 1);
+                    if (wrap_width <= 0 || nv < (size_t)wrap_width) { col++; sync_vcol(); }
+                } else if (wrap_width <= 0 || blk_vcol + 1 < (size_t)wrap_width) {
+                    blk_vcol++;
+                }
             } else if (key == 1004) {
                 size_t end_v = visual_col(l, l->len);
                 if (blk_vcol > end_v) blk_vcol--;

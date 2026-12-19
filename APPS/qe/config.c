@@ -12,7 +12,7 @@ static char cfg_path_buf[256];
 static MacroDef cfg_macros[MACRO_MAX];
 static int cfg_macro_cnt;
 static char cfg_line_buf[1280];
-static int cfg_wrap[MACRO_SCOPE_COUNT] = { 0, 100, 0, 0 };
+static int cfg_wrap[MACRO_SCOPE_COUNT] = { 0, 100, 80, 128 };
 
 int config_wrap_width(int scope)
 {
