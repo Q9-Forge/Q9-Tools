@@ -121,7 +121,7 @@ static int delete_one(const char *path, int execution)
             _os_close(dir);
         }
     }
-    if (error != 0) { fprintf(stderr, "unable to remove directory '%s' - Error #" Q9_ERROR_FORMAT "\015", path, Q9_ERROR_ARGS(error)); return 1; }
+    if (error != 0) { Q9_REPORT(error, "unable to remove directory '%s' - ", path); return 1; }
     printf("Removed directory: %s\015", path);
     return 0;
 }

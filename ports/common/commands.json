@@ -3,6 +3,10 @@
     "source": "SYSTEM/alias/alias.c",
     "stack": 8192
   },
+  "free": {
+    "source": "SYSTEM/free/free.c",
+    "stack": 8192
+  },
   "mfree": {
     "source": "SYSTEM/mfree/mfree.c",
     "stack": 16384

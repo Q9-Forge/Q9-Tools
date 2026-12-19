@@ -90,7 +90,7 @@ static int list_devices(int all)
                device.selector ? "Selector" : device.active ? "Active" : "Idle");
     }
     if (cursor < 0) {
-        fprintf(stderr, "devs: device query failed, error %d\015", -cursor);
+        Q9_REPORT(-cursor, "devs: device query failed - ");
         return 1;
     }
     return 0;
@@ -160,8 +160,7 @@ static int list_devices(void)
     error = _devs_cpymem(SYSTEM_MEMORY, (u_int32)(count * entry_size), (void *)table_address,
                          table_copy);
     if (error != 0) {
-        fprintf(stderr, "devs: can't copy the device table - Error #" Q9_ERROR_FORMAT "\015",
-                Q9_ERROR_ARGS(error));
+        Q9_REPORT(error, "devs: can't copy the device table - ");
         return 1;
     }
     printf("Device table (%d devices max)\015", count);

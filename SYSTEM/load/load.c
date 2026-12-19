@@ -123,7 +123,7 @@ static int load_one(const char *name, struct options *options)
                      &attr_rev, options->color);
 #endif
     if (error != 0) {
-        fprintf(stderr, "can't load \"%s\" - Error #" Q9_ERROR_FORMAT "\015", path, Q9_ERROR_ARGS(error));
+        Q9_REPORT(error, "can't load \"%s\" - ", path);
         return 1;
     }
     if (options->print_path)

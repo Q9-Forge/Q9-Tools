@@ -109,8 +109,7 @@ int main(int argc, char **argv)
     /* block_map receives (address, size) pairs of the free segments: up to 128 pairs. */
     error = q9_gblkmp(block_map, &map_info);
     if (error != 0) {
-        fprintf(stderr, "can't get block map (error " Q9_ERROR_FORMAT ")\015",
-                Q9_ERROR_ARGS(error));
+        Q9_REPORT(error, "can't get block map - ");
         return 1;
     }
 #if Q9_TOOL_RUNTIME

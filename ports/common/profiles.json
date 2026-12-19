@@ -139,13 +139,6 @@
     },
     {
       "role": "unavailable",
-      "reason": "Requires raw device geometry/allocation-map or filesystem free-space APIs.",
-      "paths": [
-        "SYSTEM/free"
-      ]
-    },
-    {
-      "role": "unavailable",
       "reason": "System hostname/network configuration API is not implemented.",
       "paths": [
         "SYSTEM/hostname"

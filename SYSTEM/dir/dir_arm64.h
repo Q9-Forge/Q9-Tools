@@ -113,7 +113,7 @@ static int native_list_depth(const char *name, const struct native_dir_options *
         if (_os_open(name, FAM_READ | (options->execution ? FAM_EXEC : 0), &file_path) == 0) {
             return native_list_file(name, file_path, options);
         }
-        fprintf(stderr,"dir: cannot open %s (error " Q9_ERROR_FORMAT ")\015",name,Q9_ERROR_ARGS(error)); return 1;
+        Q9_REPORT(error, "dir: cannot open %s - ", name); return 1;
     }
     unsigned char dir_fd[256];
     int os9000 = 0;
@@ -169,7 +169,7 @@ static int native_list_depth(const char *name, const struct native_dir_options *
             unsigned char fd[256]; int directory=0;
             if(options->extended || options->mark || can_descend) {
                 error=_os_gs_fdinf(path,entries[i].id,fd);
-                if(error) { fprintf(stderr,"dir: metadata read failed (error " Q9_ERROR_FORMAT ")\015",Q9_ERROR_ARGS(error));failed=1;break; }
+                if(error) { Q9_REPORT(error, "dir: metadata read failed - ");failed=1;break; }
                 directory=os9000 ? (fd[9]&0x80U)!=0 : (fd[0]&0x80U)!=0;
             }
             if(can_descend && directory && strcmp(entries[i].name,".")!=0 && strcmp(entries[i].name,"..")!=0) {
@@ -265,7 +265,7 @@ int main(int argc,char **argv)
 #else
         struct q9_directory_paths paths;
         error_code error=q9_get_directories(&paths);
-        if(error) { fprintf(stderr,"dir: directory query failed (error " Q9_ERROR_FORMAT ")\015",Q9_ERROR_ARGS(error));return 1; }
+        if(error) { Q9_REPORT(error, "dir: directory query failed - ");return 1; }
         return native_list(options.execution?paths.execution:paths.data,&options);
 #endif
     }

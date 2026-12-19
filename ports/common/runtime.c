@@ -127,6 +127,16 @@ error_code _os_rdalst(char *out,u_int32 *count)
     *count=(u_int32)rc;
     return 0;
 }
+int q9_report_error(u_int32 path,u_int32 error)
+{
+    int64_t rc = service4(Q9A_I_SETSTT,path,Q9A_SS_PERR,(uintptr_t)&error,sizeof(error)).value;
+    return rc < 0 ? (error_code)-rc : 0;
+}
+error_code q9_gs_space(u_int32 path, struct q9_volume_space *space)
+{
+    int64_t rc = service4(Q9A_I_GETSTT, path, Q9A_SS_SPACE, (uintptr_t)space, sizeof(*space)).value;
+    return rc < 0 ? (error_code)-rc : 0;
+}
 error_code _os_gs_size(u_int32 path, u_int32 *size)
 {
     if (!size) return 225;

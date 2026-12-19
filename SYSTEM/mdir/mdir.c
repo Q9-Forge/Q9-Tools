@@ -439,7 +439,7 @@ int main(int argc, char **argv)
     directory_size = sizeof directory_buffer;
     error = _os_get_moddir(directory_buffer, &directory_size);
     if (error != 0) {
-        fprintf(stderr, "mdir: can't get module directory - Error #" Q9_ERROR_FORMAT "\015", Q9_ERROR_ARGS(error));
+        Q9_REPORT(error, "mdir: can't get module directory - ");
         return 1;
     }
     count = directory_size / sizeof(struct mod_dir);
