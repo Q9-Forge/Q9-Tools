@@ -198,6 +198,14 @@ int term_read_timeout(int ms)
     return -2;
 }
 void term_size(int *rows, int *cols) { *rows = term_rows; *cols = term_cols; }
+void term_refresh_size(void)
+{
+    if (pending_pos < pending_count) return;
+    pending_pos = 0;
+    pending_count = 0;
+    if (!window_size()) detect_size();
+    publish_size();
+}
 int file_missing(const char *name)
 {
     unsigned short path = 0;
@@ -275,4 +283,5 @@ void term_size(int *rows, int *cols)
         if (size.ws_col) *cols = size.ws_col;
     }
 }
+void term_refresh_size(void) { }
 #endif

@@ -115,7 +115,7 @@ static void sync_vcol(void);
 static char *clip_data;
 static size_t clip_len, clip_cap;
 static int clip_block;
-static int mouse_btn, mouse_x, mouse_y, mouse_release;
+static int mouse_btn, mouse_x, mouse_y, mouse_release, sb_dragging;
 static const char *filename;
 static const char *message = "";
 static unsigned char file_buffer[512];
@@ -344,7 +344,7 @@ static int menu_item_count(int m)
     case 0: return 3;
     case 1: return 9;
     case 2: return 3;
-    case 3: return 4;
+    case 3: return 5;
     case 4: return 6;
     case 5: return THEME_COUNT + 1;
     case 6: return macro_menu_indices((int *)0, MACRO_MENU_MAX) + 2;
@@ -414,6 +414,7 @@ static const char *menu_item_label(int m, int it)
         if (it == 0) return show_numbers ? "[x] Zeilennummern" : "[ ] Zeilennummern";
         if (it == 1) return "Seite hoch";
         if (it == 2) return "Seite runter";
+        if (it == 3) return "Neu zeichnen / Gr\xc3\xb6" "\xc3\x9f" "e";
         return "Sprache: DE -> EN";
     }
     if (m == 0) {
@@ -440,6 +441,7 @@ static const char *menu_item_label(int m, int it)
     if (it == 0) return show_numbers ? "[x] Line Numbers" : "[ ] Line Numbers";
     if (it == 1) return "Page Up";
     if (it == 2) return "Page Down";
+    if (it == 3) return "Redraw / Resize";
     return "Language: EN -> DE";
 }
 static const char *menu_item_shortcut(int m, int it)
@@ -484,6 +486,7 @@ static const char *menu_item_shortcut(int m, int it)
     if (it == 0) return "^L";
     if (it == 1) return "^U";
     if (it == 2) return "^D";
+    if (it == 3) return "^W";
     return "";
 }
 static int menu_item_key(int m, int it)
@@ -528,12 +531,15 @@ static int menu_item_key(int m, int it)
     if (it == 0) return 12;
     if (it == 1) return 21;
     if (it == 2) return 4;
+    if (it == 3) return 1033; /* redraw / resize */
     return 1032; /* toggle language */
 }
 static void position(int r, int c);
+static int gutter_width(void);
+static int right_border_col(void);
 static void draw_menu_bar(void)
 {
-    int i, used = 0;
+    int i, used = 0, bar_w = right_border_col();
     const char *hint = menu_open ? (lang_de ? "Pfeile Enter ESC " : "Arrows Enter ESC ")
                                  : (lang_de ? "ESC Men\xc3\xbc " : "ESC Menu ");
     int hlen = utf8_cols(hint);
@@ -543,17 +549,17 @@ static void draw_menu_bar(void)
     for (i = 0; i < MENU_COUNT; i++) {
         const char *t = menu_title(i);
         int w = utf8_cols(t);
-        if (used + w >= cols) break;
+        if (used + w >= bar_w) break;
         if (menu_open && i == menu_idx) out_str(config_ansi(CLR_MENU_SEL));
         out_str(t);
         if (menu_open && i == menu_idx) out_str(config_ansi(CLR_MENU));
         used += w;
-        if (used < cols) { out_char(' '); used++; }
+        if (used < bar_w) { out_char(' '); used++; }
     }
-    while (used < cols - hlen) { out_char(' '); used++; }
-    if (used + hlen <= cols) { out_str(hint); used += hlen; }
-    while (used < cols) { out_char(' '); used++; }
-    out_str("\033[0m");
+    while (used < bar_w - hlen) { out_char(' '); used++; }
+    if (used + hlen <= bar_w) { out_str(hint); used += hlen; }
+    while (used < bar_w) { out_char(' '); used++; }
+    out_str("\033[0m\033[K");
 }
 static void draw_menu_dropdown(void)
 {
@@ -951,12 +957,27 @@ static int gutter_width(void)
 {
     return show_numbers ? 5 : 1;
 }
+static int right_border_col(void)
+{
+    int g = gutter_width();
+    int rc = cols;
+    if (wrap_width > 0) {
+        int want = g + wrap_width + 1;
+        if (want < rc) rc = want;
+    }
+    if (rc < g + 2) rc = cols;
+    return rc;
+}
+static int editor_text_cols(void)
+{
+    int tc = right_border_col() - gutter_width() - 1;
+    return tc > 0 ? tc : 1;
+}
 static void draw_gutter(size_t index)
 {
-    char mark = (left > 0 && index < count && lines[index].len > 0) ? '<' : ' ';
-    out_str(index == row ? config_ansi(CLR_GUTTER_CUR) : config_ansi(CLR_GUTTER));
-    if (show_numbers) {
-        if (index < count) {
+    if (index < count) {
+        out_str(index == row ? config_ansi(CLR_GUTTER_CUR) : config_ansi(CLR_GUTTER));
+        if (show_numbers) {
             unsigned long num = (unsigned long)(index + 1);
             char digits[12];
             int n = 0, pad;
@@ -964,14 +985,45 @@ static void draw_gutter(size_t index)
             for (pad = 4 - n; pad > 0; pad--) out_char(' ');
             if (n > 4) n = 4;
             while (n) out_char(digits[--n]);
-            out_char(mark);
-        } else {
-            out_str("   ~ ");
         }
+        if (index == row) out_str("\xc2\xbb");
+        else if (left > 0 && lines[index].len > 0) out_str("\xc2\xab");
+        else out_str("\xe2\x94\x82");
     } else {
-        out_char(mark);
+        out_str("\033[2m");
+        out_str(config_ansi(CLR_GUTTER));
+        if (show_numbers) out_str("    ");
+        out_str("\xe2\x94\x82");
     }
     out_str("\033[0m");
+}
+static void draw_right_border(size_t index, int screenrow)
+{
+    int rc = right_border_col();
+    int text_rows = rows > 2 ? rows - 2 : 1;
+    int rel = screenrow - 2;
+    int thumb_h = text_rows, thumb_y = 0;
+    if (count > (size_t)text_rows) {
+        size_t max_top = count - (size_t)text_rows;
+        thumb_h = (int)(((unsigned long)text_rows * (unsigned long)text_rows) / (unsigned long)count);
+        if (thumb_h < 1) thumb_h = 1;
+        if (thumb_h > text_rows) thumb_h = text_rows;
+        thumb_y = (int)(((unsigned long)top * (unsigned long)(text_rows - thumb_h)) / (unsigned long)max_top);
+        if (thumb_y > text_rows - thumb_h) thumb_y = text_rows - thumb_h;
+    }
+    position(screenrow, rc);
+    if (rel >= thumb_y && rel < thumb_y + thumb_h) {
+        out_str(config_ansi(CLR_GUTTER));
+        out_str("\033[7m\xe2\x94\x82\033[0m");
+    } else if (index < count) {
+        out_str(config_ansi(CLR_GUTTER));
+        out_str("\xe2\x94\x82\033[0m");
+    } else {
+        out_str("\033[2m");
+        out_str(config_ansi(CLR_GUTTER));
+        out_str("\xe2\x94\x82\033[0m");
+    }
+    out_str("\033[K");
 }
 static int comment_state_at(size_t target)
 {
@@ -997,7 +1049,7 @@ static void draw_line(size_t index, int screenrow)
     size_t i, v = 0, sr = 0, sc = 0, er = 0, ec = 0, sv = 0, ev = 0;
     int printed = 0, has_sel = 0, has_blk = 0, has_whole = 0, cur_style = 0;
     size_t sel_s = 0, sel_e = 0, match_end = 0;
-    int text_cols = cols - gutter_width();
+    int text_cols = editor_text_cols();
     if (text_cols < 1) text_cols = 1;
     position(screenrow, 1);
     draw_gutter(index);
@@ -1082,6 +1134,7 @@ static void draw_line(size_t index, int screenrow)
         if (cur_style) out_str("\033[0m");
     }
     out_str("\033[K");
+    draw_right_border(index, screenrow);
 }
 static void draw(int full, int line_dirty)
 {
@@ -1094,7 +1147,7 @@ static void draw(int full, int line_dirty)
     if (nc < 10) nc = 10;
     if (nr != rows || nc != cols) { rows = nr; cols = nc; full = 1; }
     gutter = gutter_width();
-    text_cols = cols - gutter;
+    text_cols = editor_text_cols();
     if (text_cols < 1) text_cols = 1;
     if (row < top) top = row;
     if (row >= top + (size_t)(rows - 2)) top = row - (size_t)(rows - 3);
@@ -1121,6 +1174,7 @@ static void draw(int full, int line_dirty)
             for (i = 0; i < step; i++) out_str("\033D");
             out_str("\033[r");
             for (i = 0; i < step; i++) draw_line(top + (size_t)(text_rows - step + i), rows - step + i);
+            for (i = 0; i < text_rows; i++) draw_right_border(top + (size_t)i, i + 2);
         } else if (old_top > top && old_top - top <= 4 && (size_t)text_rows > old_top - top) {
             int step = (int)(old_top - top);
             scroll_region(2, rows - 1);
@@ -1128,6 +1182,7 @@ static void draw(int full, int line_dirty)
             for (i = 0; i < step; i++) out_str("\033M");
             out_str("\033[r");
             for (i = 0; i < step; i++) draw_line(top + (size_t)i, 2 + i);
+            for (i = 0; i < text_rows; i++) draw_right_border(top + (size_t)i, i + 2);
         } else {
             full = 1;
         }
@@ -1162,73 +1217,80 @@ static void draw(int full, int line_dirty)
     prev_row = row;
     drawn_top = top;
     position(rows, 1);
-    out_str(config_ansi(CLR_STATUS)); out_str("\033[K");
-    if (wrap_mode) {
-        char wp[48];
-        int used;
-        sprintf(wp, " %s [%s] (0=%s): ",
-                lang_de ? "Umbruch" : "Wrap",
-                syntax_mode == SYN_OFF ? (lang_de ? "Aus" : "Off") : syntax_name(syntax_mode),
-                lang_de ? "Aus" : "Off");
-        used = utf8_cols(wp);
-        out_str(wp);
-        for (i = 0; (size_t)i < wrap_len && used < cols - 1; i++) {
-            out_char(wrap_buf[i]);
-            used++;
-        }
-        out_str("\033[0m");
-        position(rows, used + 1);
-        out_str("\033[?25h");
-        out_flush();
-        fflush(stdout);
-        return;
-    }
-    if (find_mode) {
-        const char *prompt = lang_de ? " Suchen: " : " Find: ";
-        int used = utf8_cols(prompt);
-        out_str(prompt);
-        for (i = 0; (size_t)i < find_len && used < cols - 1; i++) {
-            out_char(find_buf[i]);
-            if (!is_utf8_cont((unsigned char)find_buf[i])) used++;
-        }
-        out_str("\033[0m");
-        position(rows, used + 1);
-        out_str("\033[?25h");
-        out_flush();
-        fflush(stdout);
-        return;
-    }
+    out_str(config_ansi(CLR_STATUS));
     {
-        int used = 0;
-        for (i = 0; i < 30 && filename[i] && used < cols - 1; i++, used++) out_char(filename[i]);
-        if (cols >= 50) {
-            unsigned long r1 = (unsigned long)(row + 1), c1 = (unsigned long)(blk_vcol + 1), t;
-            if (modified) { out_str(" *"); used += 2; }
-            out_str("  "); used += 2;
-            put_number(r1); t = r1; do { used++; t /= 10; } while (t);
-            out_char(':'); used++;
-            put_number(c1); t = c1; do { used++; t /= 10; } while (t);
-            out_str("  "); used += 2;
-            if (insert) out_str("INS  "); else out_str("OVR  ");
-            used += 5;
-            if (syntax_mode != SYN_OFF) {
-                const char *sn = syntax_name(syntax_mode);
-                out_char('['); out_str(sn); out_str("] ");
-                used += utf8_cols(sn) + 3;
+        int bar_w = right_border_col();
+        if (wrap_mode) {
+            char wp[48];
+            int used;
+            sprintf(wp, " %s [%s] (0=%s): ",
+                    lang_de ? "Umbruch" : "Wrap",
+                    syntax_mode == SYN_OFF ? (lang_de ? "Aus" : "Off") : syntax_name(syntax_mode),
+                    lang_de ? "Aus" : "Off");
+            used = utf8_cols(wp);
+            out_str(wp);
+            for (i = 0; (size_t)i < wrap_len && used < bar_w - 1; i++) {
+                out_char(wrap_buf[i]);
+                used++;
             }
-            if (wrap_width > 0) {
-                char wb[16];
-                sprintf(wb, "W:%d ", wrap_width);
-                out_str(wb);
-                used += (int)strlen(wb);
+            while (used < bar_w) { out_char(' '); used++; }
+            out_str("\033[0m\033[K");
+            position(rows, utf8_cols(wp) + (int)wrap_len + 1);
+            out_str("\033[?25h");
+            out_flush();
+            fflush(stdout);
+            return;
+        }
+        if (find_mode) {
+            const char *prompt = lang_de ? " Suchen: " : " Find: ";
+            int used = utf8_cols(prompt), cur_x;
+            out_str(prompt);
+            for (i = 0; (size_t)i < find_len && used < bar_w - 1; i++) {
+                out_char(find_buf[i]);
+                if (!is_utf8_cont((unsigned char)find_buf[i])) used++;
             }
-            if (sel_active == 1) { out_str(sel_sticky ? "SEL* " : "SEL  "); used += 5; }
-            else if (sel_active == 2 && sel_vcol == (sel_pinned ? sel_evcol : blk_vcol)) { out_str(sel_sticky ? "LIN* " : "LINE "); used += 5; }
-            else if (sel_active == 2) { out_str(sel_sticky ? "BLK* " : "BLK  "); used += 5; }
-            for (i = 0; message[i] && used < cols; i++, used++) out_char(message[i]);
+            cur_x = used + 1;
+            while (used < bar_w) { out_char(' '); used++; }
+            out_str("\033[0m\033[K");
+            position(rows, cur_x);
+            out_str("\033[?25h");
+            out_flush();
+            fflush(stdout);
+            return;
+        }
+        {
+            int used = 0;
+            for (i = 0; i < 30 && filename[i] && used < bar_w - 1; i++, used++) out_char(filename[i]);
+            if (bar_w >= 40) {
+                unsigned long r1 = (unsigned long)(row + 1), c1 = (unsigned long)(blk_vcol + 1), t;
+                if (modified) { out_str(" *"); used += 2; }
+                out_str("  "); used += 2;
+                put_number(r1); t = r1; do { used++; t /= 10; } while (t);
+                out_char(':'); used++;
+                put_number(c1); t = c1; do { used++; t /= 10; } while (t);
+                out_str("  "); used += 2;
+                if (insert) out_str("INS  "); else out_str("OVR  ");
+                used += 5;
+                if (syntax_mode != SYN_OFF && used + 12 < bar_w) {
+                    const char *sn = syntax_name(syntax_mode);
+                    out_char('['); out_str(sn); out_str("] ");
+                    used += utf8_cols(sn) + 3;
+                }
+                if (wrap_width > 0 && used + 7 < bar_w) {
+                    char wb[16];
+                    sprintf(wb, "W:%d ", wrap_width);
+                    out_str(wb);
+                    used += (int)strlen(wb);
+                }
+                if (sel_active == 1 && used + 5 <= bar_w) { out_str(sel_sticky ? "SEL* " : "SEL  "); used += 5; }
+                else if (sel_active == 2 && sel_vcol == (sel_pinned ? sel_evcol : blk_vcol) && used + 5 <= bar_w) { out_str(sel_sticky ? "LIN* " : "LINE "); used += 5; }
+                else if (sel_active == 2 && used + 5 <= bar_w) { out_str(sel_sticky ? "BLK* " : "BLK  "); used += 5; }
+                for (i = 0; message[i] && used < bar_w; i++, used++) out_char(message[i]);
+            }
+            while (used < bar_w) { out_char(' '); used++; }
         }
     }
-    out_str("\033[0m");
+    out_str("\033[0m\033[K");
     if (macro_open) {
         draw_menu_bar();
         draw_macro_editor();
@@ -2092,6 +2154,7 @@ static int escape_key(void)
             if (num == 1 || num == 7) return 1005;
             if (num == 4 || num == 8) return 1006;
             if (num == 13) return 14; /* F3 -> Find Next */
+            if (num == 15) return 1033; /* F5 -> Redraw / Resize */
         }
         if (has_semi && num == 1 && mod == 2) {
             if (c == 'A') return 1011;
@@ -2414,6 +2477,7 @@ int main(int argc, char **argv)
                 continue;
             }
         } else if (key == 1030) {
+            term_refresh_size();
             menu_open = 1; menu_item = 0; full = 1; continue;
         } else if (key == 1020 && !mouse_release && mouse_btn == 0 && mouse_y == 1) {
             int m, hit = -1;
@@ -2433,6 +2497,10 @@ int main(int argc, char **argv)
         } else if (key == 1032) {
             lang_de = !lang_de;
             message = lang_de ? "Sprache: Deutsch" : "Language: English";
+            full = 1;
+        } else if (key == 1033 || key == 18 || key == 23) {
+            term_refresh_size();
+            printf("\033[2J");
             full = 1;
         } else if (key == 1034) {
             export_ansi();
@@ -2537,7 +2605,24 @@ int main(int argc, char **argv)
         else if (key == 12) { show_numbers = !show_numbers; full = 1; }
         else if (key == 1020) {
             int text_rows = rows > 2 ? rows - 2 : 1;
-            if (mouse_btn == 64) {
+            int rc = right_border_col();
+            if (mouse_release && sb_dragging) {
+                sb_dragging = 0;
+            } else if (!mouse_release && ((mouse_btn == 0 && mouse_x == rc && mouse_y >= 2 && mouse_y < rows) ||
+                       (mouse_btn == 32 && sb_dragging))) {
+                sb_dragging = 1;
+                if (count > (size_t)text_rows) {
+                    size_t max_top = count - (size_t)text_rows;
+                    int rel = mouse_y - 2;
+                    if (rel < 0) rel = 0;
+                    if (rel >= text_rows) rel = text_rows - 1;
+                    top = text_rows > 1 ? (size_t)(((unsigned long)rel * (unsigned long)max_top) / (unsigned long)(text_rows - 1)) : 0;
+                    if (top > max_top) top = max_top;
+                    if (row < top) { row = top; col = col_from_visual(&lines[row], blk_vcol); }
+                    else if (row >= top + (size_t)text_rows) { row = top + (size_t)(text_rows - 1); col = col_from_visual(&lines[row], blk_vcol); }
+                    full = 1;
+                }
+            } else if (mouse_btn == 64) {
                 size_t step = 3;
                 top = top > step ? top - step : 0;
                 if (row >= top + (size_t)text_rows) {
