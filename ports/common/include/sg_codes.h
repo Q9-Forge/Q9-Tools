@@ -4,6 +4,10 @@
 #include <scf.h>
 /* Native Q9 status code; do not infer Microware binary compatibility. */
 #define SS_PATHOPT 0U
+#include "q9io_abi.h"
+#define Q9_HAS_VOLUME_SPACE 1
+int q9_report_error(u_int32 path, u_int32 error);
+error_code q9_gs_space(u_int32, struct q9_volume_space *);
 #define SS_Size 2U
 #define SS_Attr 0x1cU
 #define SS_FD 0x0fU

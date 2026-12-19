@@ -17,6 +17,7 @@
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <stdio.h>
+#include "../../include/q9_error.h"
 #include <process.h>
 
 //-------------------------------------------------------------------------------------------------
@@ -35,7 +36,7 @@ int main(int argc, char **argv)
     }
     err = _os_sysdbg((void *)0, (void *)0);
     if (err) {
-        fprintf(stderr, "system debugger unavailable - Error #%03d\015", err);
+        Q9_REPORT(err, "system debugger unavailable - ");
         return 1;
     }
     return 0;

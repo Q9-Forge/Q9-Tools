@@ -17,6 +17,7 @@
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <stdio.h>
+#include "../../include/q9_error.h"
 #include <string.h>
 #include <modes.h>
 #include <sg_codes.h>
@@ -32,7 +33,7 @@ static int list_paths(int hex)
         printf(hex ? "  %04x  %-10s  %-4s  %04x\015" : "%6u  %-10s  %-4s  %4u\015",
                (unsigned)p.system, p.device, q9_path_mode(p.mode), (unsigned)p.references);
     }
-    if (cursor < 0) fprintf(stderr, "paths: query failed, error %d\015", -cursor);
+    if (cursor < 0) Q9_REPORT(-cursor, "paths: query failed - ");
     return cursor < 0;
 }
 #endif
@@ -71,7 +72,7 @@ static int inspect(const char *name, int hex)
 
     e = _os_open(name, FAM_READ, &path);
     if (e) {
-        fprintf(stderr, "can't open '%s' - Error #%03d\015", name, (int)e);
+        Q9_REPORTF((int)e, "can't open '%s' - ", name);
         return 1;
     }
     dev[0] = 0;

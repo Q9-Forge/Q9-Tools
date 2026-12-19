@@ -127,6 +127,16 @@ error_code _os_rdalst(char *out,u_int32 *count)
     *count=(u_int32)rc;
     return 0;
 }
+int q9_report_error(u_int32 path,u_int32 error)
+{
+    int64_t rc = service4(Q9A_I_SETSTT,path,Q9A_SS_PERR,(uintptr_t)&error,sizeof(error)).value;
+    return rc < 0 ? (error_code)-rc : 0;
+}
+error_code q9_gs_space(u_int32 path, struct q9_volume_space *space)
+{
+    int64_t rc = service4(Q9A_I_GETSTT, path, Q9A_SS_SPACE, (uintptr_t)space, sizeof(*space)).value;
+    return rc < 0 ? (error_code)-rc : 0;
+}
 error_code _os_gs_size(u_int32 path, u_int32 *size)
 {
     if (!size) return 225;
@@ -597,17 +607,22 @@ struct tm *gmtime(const time_t *t)
 }
 struct tm *localtime(const time_t *t) { return gmtime(t); } /* UTC until timezone configuration is supported. */
 
-struct q9_gblkmp_info { u_int32 minimum_block, fragments, total_ram, total_free; };
+#include "../../include/q9_memory_map.h"
 error_code q9_gblkmp(void *buffer, struct q9_gblkmp_info *info)
 {
     struct q9a_memory memory;
-    if (service(Q9A_MEMORY,(uintptr_t)&memory,0).value || memory.total>UINT32_MAX || memory.free>UINT32_MAX) return 1;
-    info->minimum_block=16; info->fragments=0; info->total_ram=(u_int32)memory.total; info->total_free=(u_int32)memory.free;
+    if (service(Q9A_MEMORY,(uintptr_t)&memory,0).value) return 1;
+#ifndef __Q9_NATIVE64__
+    if (memory.total>UINT32_MAX || memory.free>UINT32_MAX) return 1;
+#endif
+    info->minimum_block=16; info->fragments=0; info->total_ram=(q9_map_word)memory.total; info->total_free=(q9_map_word)memory.free;
     for (unsigned int i=0;;i++) {
         struct q9a_segment segment;
         if (service(Q9A_MEMMAP,i,(uintptr_t)&segment).value) break;
+#ifndef __Q9_NATIVE64__
         if (segment.address>UINT32_MAX || segment.size>UINT32_MAX) return 1;
-        if (i<128) { ((u_int32 *)buffer)[i*2]=(u_int32)segment.address; ((u_int32 *)buffer)[i*2+1]=(u_int32)segment.size; }
+#endif
+        if (i<128) { ((q9_map_word *)buffer)[i*2]=(q9_map_word)segment.address; ((q9_map_word *)buffer)[i*2+1]=(q9_map_word)segment.size; }
         info->fragments++;
     }
     return 0;

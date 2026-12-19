@@ -494,8 +494,7 @@ static void show_process(unsigned int pid, const struct view *view)
     error = _os_gprdsc((process_id)pid, desc, &size);
     if (error != 0) {
         if (error != Q9_ERR_BPRCID)
-            fprintf(stderr, "procs: can't get process descriptor of %u - Error #"
-                    Q9_ERROR_FORMAT "\015", pid, Q9_ERROR_ARGS(error));
+            Q9_REPORTF(error, "procs: can't get process descriptor of %u - ", pid);
         return;
     }
     if (size <= PD_DATA_SIZE || get_word(desc + PD_ID) != pid) return;
@@ -573,8 +572,7 @@ static int list_processes(struct options *options)
     }
     error = _os_get_prtbl(table, &size);
     if (error != 0) {
-        fprintf(stderr, "procs: can't get process DBT - Error #" Q9_ERROR_FORMAT "\015",
-                Q9_ERROR_ARGS(error));
+        Q9_REPORT(error, "procs: can't get process DBT - ");
         return 1;
     }
     if (size < DBT_ENTRY_BYTES || size > sizeof table) {

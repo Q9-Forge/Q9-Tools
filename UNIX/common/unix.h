@@ -300,8 +300,7 @@ static void u_fail(const char *tool, const char *text, const char *name, int cod
     unsigned int value = (unsigned int)(code != 0 ? code : u_open_error(name));
 
     if (value == 0) fprintf(stderr, "%s: %s '%s'" U_NL, tool, text, name);
-    else fprintf(stderr, "%s: %s '%s': error #" Q9_ERROR_FORMAT U_NL, tool, text, name,
-                 Q9_ERROR_ARGS(value));
+    else { fprintf(stderr, "%s: %s '%s' - ", tool, text, name); Q9_REPORT_ERROR(value); }
 }
 
 //-------------------------------------------------------------------------------------------------

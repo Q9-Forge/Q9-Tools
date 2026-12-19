@@ -27,13 +27,7 @@
 // Results of F$GBlkMp, stored by the assembler wrapper q9_gblkmp (q9_gblkmp.a):
 // minimum_block = smallest allocation size, fragments = number of free memory segments,
 // total_ram = RAM found at startup, total_free = currently free RAM (all sizes in bytes).
-struct q9_gblkmp_info {
-    u_int32 minimum_block;
-    u_int32 fragments;
-    u_int32 total_ram;
-    u_int32 total_free;
-};
-
+#include "../../include/q9_memory_map.h"
 extern error_code q9_gblkmp(void *, struct q9_gblkmp_info *);
 
 //-------------------------------------------------------------------------------------------------
@@ -51,7 +45,7 @@ static void usage(void)
 }
 
 #if Q9_TOOL_RUNTIME
-static void print_memory_size(u_int32 bytes)
+static void print_memory_size(q9_map_word bytes)
 {
     /* Binary units, matching the allocator's byte counts. Split the quotient
        and remainder to keep the whole and fractional parts explicit. */
@@ -87,7 +81,7 @@ int main(int argc, char **argv)
 {
     int extended;
     int summary;
-    u_int32 block_map[256];
+    q9_map_word block_map[256];
     struct q9_gblkmp_info map_info;
     error_code error;
     unsigned int index;
@@ -112,12 +106,10 @@ int main(int argc, char **argv)
         }
     }
 
-    /* block_map receives (address, size) pairs of the free segments: 128 pairs in
-       1024 bytes, the buffer size q9_gblkmp passes to F$GBlkMp. */
+    /* block_map receives (address, size) pairs of the free segments: up to 128 pairs. */
     error = q9_gblkmp(block_map, &map_info);
     if (error != 0) {
-        fprintf(stderr, "can't get block map (error " Q9_ERROR_FORMAT ")\015",
-                Q9_ERROR_ARGS(error));
+        Q9_REPORT(error, "can't get block map - ");
         return 1;
     }
 #if Q9_TOOL_RUNTIME
@@ -137,8 +129,8 @@ int main(int argc, char **argv)
                 printf("$%08x         $%08x ", (unsigned int)block_map[index * 2],
                        (unsigned int)block_map[index * 2 + 1]);
 #else
-                printf("$%08x%08x $%08x%08x ", 0U, (unsigned int)block_map[index * 2],
-                       0U, (unsigned int)block_map[index * 2 + 1]);
+                printf("$%08x%08x $%08x%08x ", (unsigned int)((uint64_t)block_map[index * 2] >> 32), (unsigned int)block_map[index * 2],
+                       (unsigned int)((uint64_t)block_map[index * 2 + 1] >> 32), (unsigned int)block_map[index * 2 + 1]);
 #endif
                 print_memory_size(block_map[index * 2 + 1]);
             }

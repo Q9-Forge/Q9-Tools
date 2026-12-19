@@ -67,7 +67,7 @@ static int link_one(const char *text)
     error = _os_link(&name, &header, &data, &type_lang, &attr_rev);
 #endif
     if (error != 0) {
-        fprintf(stderr, "can't link \"%s\".  Error #" Q9_ERROR_FORMAT "\015", text, Q9_ERROR_ARGS(error));
+        Q9_REPORTF(error, "can't link \"%s\" - ", text);
         return 1;
     }
     return 0;

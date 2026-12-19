@@ -122,7 +122,7 @@ int main(int argc, char **argv)
     }
     scf_path_opts options;
     error_code error = _os_gs_popt(path, &options);
-    if (error) { fprintf(stderr,"tmode: cannot read path %u options (error " Q9_ERROR_FORMAT ")\015",path,Q9_ERROR_ARGS(error)); return 1; }
+    if (error) { Q9_REPORTF(error, "tmode: cannot read path %u options - ", path); return 1; }
     int changed = 0;
     for (int i = 1; i < argc; i++) {
         if (argv[i][0] == '-') continue;
@@ -131,7 +131,7 @@ int main(int argc, char **argv)
     }
     if (changed) {
         error = _os_ss_popt(path, &options);
-        if (error) { fprintf(stderr,"tmode: options unchanged (error " Q9_ERROR_FORMAT ")\015",Q9_ERROR_ARGS(error)); return 1; }
+        if (error) { Q9_REPORT(error, "tmode: options unchanged - "); return 1; }
     } else {
         for (unsigned int i = 0; i < 14; i++) {
             struct field f = field(i); unsigned int n = ((unsigned char *)&options)[f.offset];

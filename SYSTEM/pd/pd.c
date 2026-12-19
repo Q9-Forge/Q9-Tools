@@ -17,6 +17,7 @@
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <stdio.h>
+#include "../../include/q9_error.h"
 #include <string.h>
 #include <sg_codes.h>
 extern int _gs_devn(int, char *);
@@ -32,7 +33,7 @@ static int detail(unsigned number)
     for (;;) {
         int rc = q9_path_report(number, &p, Q9A_PATH_DETAIL, after);
         if (rc < 0) {
-            fprintf(stderr, "pd: system path %u unavailable, error %d\015", number, -rc);
+            Q9_REPORTF(-rc, "pd: system path %u unavailable - ", number);
             return 1;
         }
         if (!rc) return 0;

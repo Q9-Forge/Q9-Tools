@@ -11,7 +11,7 @@ static int deldir_quit;
 #endif
 static int deldir_error(const char *name, error_code error)
 {
-    fprintf(stderr,"unable to remove '%s' - Error #" Q9_ERROR_FORMAT "\015",name,Q9_ERROR_ARGS(error));
+    Q9_REPORTF(error, "unable to remove '%s' - ", name);
     return 1;
 }
 /* Directory names are legacy 29-byte fields. Reject a full field because a

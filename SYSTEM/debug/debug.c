@@ -16,6 +16,7 @@
 
 #include "../../include/q9_tool_abi.h"
 #include <stdio.h>
+#include "../../include/q9_error.h"
 #include <inttypes.h>
 #include <stdlib.h>
 #include <string.h>
@@ -63,7 +64,7 @@ static int snapshot(void)
 // Parameter:    int64_t status                        negative error code
 // Return:       void                                  no return
 //-------------------------------------------------------------------------------------------------
-static void failure(int64_t status) { printf("debug: error %" PRId64 "\015",-status); }
+static void failure(int64_t status) { Q9_REPORT((unsigned int)-status, "debug - "); }
 //-------------------------------------------------------------------------------------------------
 // Function:     usage
 // Description:  Print available debugger commands.

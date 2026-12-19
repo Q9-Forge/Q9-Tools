@@ -32,6 +32,68 @@
 #include <sg_codes.h>
 #include "../../include/q9_error.h"
 
+#ifdef Q9_HAS_VOLUME_SPACE
+static void print_bytes(uint64_t bytes)
+{
+    static const char units[][6] = {"bytes", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB"};
+    /* Constant shifts only: ESP32 modules link without libgcc (__lshrdi3). */
+    unsigned shift = 0;
+    unsigned fraction = 0;
+    while (bytes >= 1024) {
+        fraction = (unsigned)(bytes & 1023);
+        bytes >>= 10;
+        shift += 10;
+    }
+    unsigned whole = (unsigned)bytes;
+    if (!shift) {
+        printf("%u bytes", whole);
+        return;
+    }
+    /* Round the fractional unit to two decimal places. */
+    unsigned hundredths = (fraction * 100 + 512) / 1024;
+    if (hundredths == 100) {
+        ++whole;
+        hundredths = 0;
+        if (whole == 1024) { whole = 1; shift += 10; }
+    }
+    printf("%u.%u%u %s", whole, hundredths / 10, hundredths % 10, units[shift / 10]);
+
+}
+
+int main(int argc, char **argv)
+{
+    int result = 0, devices = 0;
+    for (int i = 1; i < argc || !devices; ++i) {
+        const char *path = i < argc ? argv[i] : "/dd";
+        if (!strcmp(path, "-s")) continue;
+        if (path[0] == '-') {
+            fputs("Usage: free [-s] [device ...]\r", stdout);
+            return strcmp(path, "-?") != 0;
+        }
+        ++devices;
+        path_id fd;
+        struct q9_volume_space space;
+        error_code err = _os_open(path, FAM_READ | FAM_DIR, &fd);
+        if (!err) {
+            err = q9_gs_space(fd, &space);
+            error_code closed = _os_close(fd);
+            if (!err) err = closed;
+        }
+        if (err) {
+            fprintf(stderr, "free: %s - ", path);
+            q9_report_error(2,err);
+            result = 1;
+            continue;
+        }
+        printf("%s: ", path);
+        print_bytes((uint64_t)space.free_units * space.bytes_per_unit);
+        fputs(" free of ", stdout);
+        print_bytes((uint64_t)space.total_units * space.bytes_per_unit);
+        fputs("\r", stdout);
+    }
+    return result;
+}
+#else
 #define SECTOR0_READ      128        /* bytes of sector 0 that hold the fields used here */
 #define DD_TOT            0x00       /* total sectors, 24 bits */
 #define DD_MAP            0x04       /* bytes in the allocation map, 16 bits */
@@ -316,8 +378,7 @@ static int free_one(const char *device, u_int32 buffer_size)
         err = free_from_map(path, buffer_size);
         _os_close(path);
         if (err != 0) {
-            fprintf(stderr, "can't read the allocation map of '%s' - Error #" Q9_ERROR_FORMAT "\015", raw,
-                    Q9_ERROR_ARGS(err));
+            Q9_REPORTF(err, "can't read the allocation map of '%s' - ", raw);
             return 1;
         }
         return 0;
@@ -325,13 +386,13 @@ static int free_one(const char *device, u_int32 buffer_size)
     err = _os_open(device, FAM_READ, &path);
     if (err) err = _os_open(device, FAM_READ | FAM_DIR, &path);
     if (err) {
-        fprintf(stderr, "can't open device '%s' - Error #" Q9_ERROR_FORMAT "\015", device, Q9_ERROR_ARGS(err));
+        Q9_REPORTF(err, "can't open device '%s' - ", device);
         return 1;
     }
     err = _os9_gs_free(path, &free_sectors);
     _os_close(path);
     if (err) {
-        fprintf(stderr, "can't get free space - Error #" Q9_ERROR_FORMAT "\015", Q9_ERROR_ARGS(err));
+        Q9_REPORT(err, "can't get free space - ");
         return 1;
     }
     printf("Free sectors: %lu\015", (unsigned long)free_sectors);
@@ -373,3 +434,5 @@ int main(int argc, char **argv)
     if (devices == 0) { fputs("missing device name\015", stderr); return 1; }
     return status;
 }
+
+#endif

@@ -250,6 +250,7 @@ static struct result service4(unsigned int code,uint64_t a,uint64_t b,uint64_t c
         else rc=q9_getstat(a,b,(void *)(uintptr_t)c);
         break;
     case Q9A_I_SETSTT:
+        if (b==Q9A_SS_PERR) { rc=q9_perr(a,*(const uint32_t *)(uintptr_t)c); break; }
         if(b==0) rc=q9_setstat(a,Q9A_SS_SCFOPT,(void *)(uintptr_t)c);
         else if(b==Q9A_SS_SIZE) {uint32_t size=c;rc=q9_setstat(a,b,&size);}
         else rc=q9_setstat(a,b,(void *)(uintptr_t)c);

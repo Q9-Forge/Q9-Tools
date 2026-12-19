@@ -37,6 +37,6 @@ int main(int argc,char **argv)
         fputs("Usage: alias | alias <name> <absolute-path> | alias -d <name>\015",stdout);
         return argc==2 && !strcmp(argv[1],"-?") ? 0 : 1;
     }
-    if (error) fprintf(stderr,"alias: error " Q9_ERROR_FORMAT "\015",Q9_ERROR_ARGS(error));
+    if (error) Q9_REPORT(error, "alias - ");
     return error ? 1 : 0;
 }

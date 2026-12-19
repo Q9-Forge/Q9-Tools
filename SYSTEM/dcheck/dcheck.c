@@ -18,6 +18,7 @@
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <stdio.h>
+#include "../../include/q9_error.h"
 #include <string.h>
 #include <modes.h>
 #include <rbf.h>
@@ -67,7 +68,7 @@ static int check_one(const char *name, int quiet)
     unsigned int cluster, map_bytes;
 
     err = _os_open(name, FAM_READ, &path);
-    if (err) { fprintf(stderr, "can't open \"%s\" - Error #%03d\015", name, err); return 1; }
+    if (err) { Q9_REPORTF(err, "can't open \"%s\" - ", name); return 1; }
     err = _os_read(path, sector, &count);
     _os_close(path);
     if (err || count < 64) { fprintf(stderr, "can't read sector 0 of \"%s\"\015", name); return 1; }
