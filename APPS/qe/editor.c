@@ -1312,6 +1312,7 @@ static int auto_wrap_line(void)
     lines[row + 1].len = lead + tail_len;
     lines[row + 1].cap = lead + tail_len + 1;
     lines[row + 1].eol = l->eol;
+    l->eol = default_eol;
     l->len = head_len;
     if (orig_col >= tail_start) {
         row++;
