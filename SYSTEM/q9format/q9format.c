@@ -1,4 +1,5 @@
 /* Initial format only. Require the full unique partition GUID as confirmation. */
+#include "q9help.h"
 #include "q9rt.h"
 #include "q9media.h"
 #include "q9boot_devices.h"
@@ -44,6 +45,10 @@ static int format(const char *args, unsigned len)
 
 int32_t q9_main(void *state, const Q9X_ForkParam *fp)
 {
+    if (fp && q9_help_requested(fp->params, fp->param_size)) {
+        q9_putln(1, "Usage: q9format [partition-GUID]");
+        return 0;
+    }
     (void)state;
     return fp && fp->params ? format(fp->params,fp->param_size) : format("",0);
 }

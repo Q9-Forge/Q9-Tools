@@ -4,6 +4,10 @@
 #include <string.h>
 int main(int argc,char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1], "-?")) {
+        puts("Usage: runtimecheck");
+        return 0;
+    }
     char text[128]; (void)argc; (void)argv;
     sprintf(text,"%llu,%u,%lld,%llx",4294967298ULL,7U,
             (-9223372036854775807LL-1),18446744073709551615ULL);

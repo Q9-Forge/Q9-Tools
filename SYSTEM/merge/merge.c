@@ -1,7 +1,12 @@
 /* Concatenate binary files without line editing or terminator translation. */
+#include "q9help.h"
 #include "q9rt.h"
 static int merge(const char *args, unsigned remaining)
 {
+    if (q9_help_requested(args, remaining)) {
+        q9_putln(1, "Usage: merge file [file ...]");
+        return 0;
+    }
     unsigned char data[2048];
     unsigned files = 0;
     for (;;) {
