@@ -20,7 +20,7 @@ sdinfo
 
 ## Beschreibung
 
-`power` ist das gemeinsame Dienstprogramm hinter den plattformspezifischen Energie- und Steuerbefehlen (`halt`, `reboot`, `update`, `usbstat`, `sdinfo`). Jeder Befehl ruft die jeweilige Kernel-Operation (`q9_power`) auf; der Kernel prüft dabei die Berechtigung des aufrufenden Prozesses, bevor die Plattformaktion ausgeführt wird.
+`power` ist das gemeinsame Dienstprogramm hinter den plattformspezifischen Energie- und Steuerbefehlen (`halt`, `reboot`, `update`, `usbstat`, `sdinfo`). Auf dem Pi 400 öffnet `sdinfo` das eingehängte Volume `/dd`, ruft den Bericht über GetStat ab und schreibt ihn auf die Standardausgabe. Dafür sind Systemrechte erforderlich. Die übrigen Befehle verwenden `q9_power`.
 
 ## Beispiele
 

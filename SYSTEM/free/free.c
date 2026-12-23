@@ -33,6 +33,8 @@
 #include "../../include/q9_error.h"
 
 #ifdef Q9_HAS_VOLUME_SPACE
+#include "q9errno.h"
+#include <signal.h>
 static void print_bytes(uint64_t bytes)
 {
     static const char units[][6] = {"bytes", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB"};
@@ -75,7 +77,20 @@ int main(int argc, char **argv)
         struct q9_volume_space space;
         error_code err = _os_open(path, FAM_READ | FAM_DIR, &fd);
         if (!err) {
-            err = q9_gs_space(fd, &space);
+            err = q9_gs_space_cached(fd, &space);
+            if (err == Q9_ERR_EAGAIN) {
+                fprintf(stderr, "Scanning %s for free space...\r", path);
+                do {
+                    u_int32 ticks = 1;
+                    err = _os_sleep(&ticks);
+                    if (err) break;
+                    err = q9_gs_space_step(fd, &space);
+                } while (err == Q9_ERR_EAGAIN);
+                if (err == Q9_ERR_UNKSVC) err = q9_gs_space(fd, &space);
+            } else if (err) {
+                /* Older managers only implement the regular space request. */
+                err = q9_gs_space(fd, &space);
+            }
             error_code closed = _os_close(fd);
             if (!err) err = closed;
         }

@@ -1,6 +1,9 @@
 # free
 
-Displays free space and capacity information for RBF devices.
+Displays free space and capacity. On Q9, run `free` for /dd or
+`free /dd` to name the volume explicitly. When the file manager needs
+to scan the allocation table, a notice goes to standard error before
+the scan starts. Cached results print immediately without the notice.
 
 ## Usage
 
