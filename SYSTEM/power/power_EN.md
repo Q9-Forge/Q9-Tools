@@ -20,7 +20,7 @@ sdinfo
 
 ## Description
 
-`power` is the shared utility behind platform power and hardware control commands (`halt`, `reboot`, `update`, `usbstat`, `sdinfo`). Each command invokes the corresponding kernel power operation (`q9_power`), while the kernel verifies caller permissions before executing the platform action.
+`power` is the shared utility behind platform power and hardware control commands (`halt`, `reboot`, `update`, `usbstat`, `sdinfo`). On Pi 400, `sdinfo` opens `/dd`, requests a read-only block report with GetStat and writes it to standard output. It requires a system user and a mounted volume with report support. The other commands use `q9_power`.
 
 ## Examples
 

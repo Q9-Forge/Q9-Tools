@@ -35,6 +35,8 @@ each, acknowledged with `A`. It stages each file under `/dd` and requests
 `COMMIT` with `V` after readback. The host ends the session with `DONE` or
 `BOOT`, waits for `K` and sends `GO` before RAM boot.
 
+After publishing a verified command under `/dd/CMDS`, the removable receiver removes its temporary `.old` backup.
+
 The PC and Pi profiles reserve `q9boot.new` for staging and `q9boot.old` for recovery.
 A failed transfer can leave earlier files installed. Retry the transfer
 before rebooting.

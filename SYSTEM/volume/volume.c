@@ -1,8 +1,13 @@
 /* Read or change the output level shared by all /snd streams. */
+#include "q9help.h"
 #include <programs/user.h>
 
 int q9a_program(const char *args)
 {
+    if (q9_help_requested(args, ~0U)) {
+        put("Usage: volume [0-100]\r");
+        return 0;
+    }
     while (*args == ' ') ++args;
     int set = *args && *args != '\r';
     unsigned level = 0;
@@ -23,9 +28,7 @@ int q9a_program(const char *args)
         call(Q9A_I_CLOSE, path, 0);
     }
     if (rc < 0) {
-        put("volume: /snd error ");
-        number(-rc);
-        put("\r\n");
+        q9_native_perr(2, -rc);
         return 1;
     }
     put("Master volume ");

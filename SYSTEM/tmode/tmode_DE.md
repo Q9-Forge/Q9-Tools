@@ -27,9 +27,17 @@ tmode [-w=<path>] [<option> ...]
 | `eof=<val>` | Dateiende-Zeichen festlegen (`0` deaktiviert es; aktualisiert auch `endofile`). |
 | `intr=<val>` | Tastatur-Interrupt-Zeichen festlegen (`0` deaktiviert es). |
 | `quit=<val>` | Tastatur-Quit-Zeichen festlegen (`0` deaktiviert es). |
-| `delchrl=<val>` | Taste zum Löschen eines Zeichens zuordnen (`0`–`31` oder `127`). |
-| `deline=<val>` | Taste zum Löschen der Zeile zuordnen (`0`–`31` oder `127`). |
-| `endofile=<val>` | Taste für Dateiende zuordnen (`0`–`31` oder `127`; `0` deaktiviert es). |
+| `insm` / `noinsm` | Einfügen oder Überschreiben |
+| `moveleft=<val>` / `moveright=<val>` | Nach links oder rechts bewegen |
+| `movebeg=<val>` / `moveend=<val>` | Zum Anfang oder Ende springen |
+| `reprint=<val>` | Zeile bis zum Cursor erneut ausgeben |
+| `truncate=<val>` | Rest der Zeile löschen |
+| `delchrl=<val>` / `delchru=<val>` | Zeichen links vom oder unter dem Cursor löschen |
+| `delwrdl=<val>` / `delwrdr=<val>` | Wort links oder rechts löschen |
+| `deline=<val>` | Zeile löschen |
+| `insrtmode=<val>` | Einfügemodus umschalten |
+| `endofile=<val>` | Dateiende (1–31, 0 deaktiviert) |
+| `endorec` | Satzende (schreibgeschützt) |
 
 ## Beschreibung
 

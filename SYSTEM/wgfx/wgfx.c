@@ -1,4 +1,5 @@
 /* Mixed-window demo. All graphics go through the same raw SCF path as display. */
+#include "q9help.h"
 #include <programs/user.h>
 
 static int output(unsigned path, const void *bytes, unsigned size)
@@ -128,6 +129,10 @@ static int fractal(unsigned path)
 }
 int q9a_program(const char *args)
 {
+    if (q9_help_requested(args, ~0U)) {
+        put("Usage: wgfx\rPurpose: run the graphics window demonstration\r");
+        return 0;
+    }
     (void)args;
     unsigned paths[4];
     for (unsigned i = 0; i < 4; i++) {
