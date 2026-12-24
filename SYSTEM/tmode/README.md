@@ -1,4 +1,4 @@
-# tmode on ARM64, RISC-V, x86 and ESP32
+# tmode on ARM32, ARM64, RISC-V, x86, x86-64 and ESP32
 
 Inspect or change the options of an open SCF path. Default path: 0.
 The command is packaged as the lowercase `tmode` module from this canonical
@@ -14,16 +14,19 @@ tmode intr=3 quit=5
 tmode eof=ESC
 tmode eof=^D
 tmode delchrl=^H deline=^U
+tmode insm moveleft=^B moveright=^F
+tmode delchru=DEL
+tmode delchrl=DEL
 ```
 
-Flags: `upc`, `bsb`, `bsl`, `echo`, `lf`, prefixed with `no` to disable.
+Flags: `upc`, `bsb`, `bsl`, `echo`, `lf`, `insm`, prefixed with `no` to disable.
 Values: `null`, `page` (`pag` alias), `bell`, `bse`, `eof`, `intr`, `quit`.
 Values accept decimal, `0x` hexadecimal, caret controls and common ASCII names.
 `eor` is displayed but read-only. The mapping display includes implemented
-editing functions. Mapping changes use `delchrl=`, `deline=` or `endofile=`;
+editing functions. See the [command reference](tmode_EN.md) for all mappings.
 EOF changes update the input map as well as the EOF field. `eof=0` disables it.
 
-The C runtime uses the same 560-byte option record on all four targets.
+The C runtime uses the same 560-byte option record across these targets.
 A change affects the open path and all duplicate or inherited references
 to it. Independent opens keep their own options. The end-of-record key
 is read-only. Invalid settings leave the previous options intact.

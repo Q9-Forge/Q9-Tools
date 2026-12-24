@@ -24,6 +24,7 @@ static struct field field(unsigned int i)
     case 10: FIELD("eor", pd_eorch, -1);
     case 11: FIELD("intr", pd_intr, 0);
     case 12: FIELD("quit", pd_quit, 0);
+    case 13: FIELD("insm", pd_insm, 1);
     default: FIELD("pause", pd_pause, 1);
     }
 }
@@ -55,33 +56,54 @@ static int value(const char *s)
     unsigned long n = strtoul(s, &end, s[0] == '0' && (s[1] == 'x' || s[1] == 'X') ? 16 : 10);
     return end == s || *end || n > 255 ? -1 : (int)n;
 }
+static const char *edit_name(unsigned code)
+{
+    switch (code) {
+#define NAME(n) case Q9A_EDIT_##n: return #n
+    NAME(MOVELEFT); NAME(MOVERIGHT); NAME(MOVEBEG); NAME(MOVEEND);
+    NAME(REPRINT); NAME(TRUNCATE); NAME(DELCHRL); NAME(DELCHRU);
+    NAME(DELWRDL); NAME(DELWRDR); NAME(DELINE); NAME(INSRTMODE);
+    NAME(ENDOREC); NAME(ENDOFILE);
+#undef NAME
+    default: return 0;
+    }
+}
+
 static void usage(void)
 {
     fputs("Usage: tmode [-w=path] [option ...]\015", stdout);
-    fputs("Flags: upc bsb bsl echo lf (prefix no to disable)\015", stdout);
+    fputs("Flags: upc bsb bsl echo lf insm (prefix no to disable)\015", stdout);
     fputs("Values: null page bell bse eof intr quit; eor is read-only\015", stdout);
     fputs("Values accept decimal, 0x hex, ^character, or ASCII mnemonic.\015", stdout);
-    fputs("Mappings: delchrl=^H deline=^U endofile=^D; no mapped strings.\015", stdout);
+    fputs("Map keys with name=value, e.g. moveleft=^B or delchru=DEL.\015",stdout);
+    fputs("moveleft moveright movebeg moveend reprint truncate insrtmode\015",stdout);
+    fputs("delchrl delchru delwrdl delwrdr deline endofile (endorec is read-only)\015",stdout);
     fputs("Paging and other unimplemented settings are rejected.\015", stdout);
 }
 static int apply(scf_path_opts *p, const char *arg)
 {
     size_t n = 0; while (arg[n] && arg[n] != '=') n++;
-    if (arg[n] == '=' && (same(arg,n,"delchrl") || same(arg,n,"deline") || same(arg,n,"endofile"))) {
+    if (arg[n] == '=') for (unsigned code=0; code<=Q9A_EDIT_ENDOFILE; ++code) {
+        const char *name = edit_name(code);
+        if (!name || (!same(arg,n,name) && !(code==Q9A_EDIT_ENDOFILE && same(arg,n,"eof")))) continue;
         int c = value(arg+n+1);
-        if (c < 0 || (c > 31 && c != 127)) return 1;
-        unsigned int code = same(arg,n,"delchrl") ? Q9A_EDIT_DELCHRL : same(arg,n,"deline") ? Q9A_EDIT_DELINE : Q9A_EDIT_ENDOFILE;
+        if (code == Q9A_EDIT_ENDOREC || c < 0 || (c > 31 && c != 127)) return 1;
         if (code == Q9A_EDIT_ENDOFILE) {
-            for (unsigned int j = 0; j < 32; j++) if (p->pd_inmap[j].type == Q9A_MAP_EDIT && p->pd_inmap[j].func_code == code)
-                p->pd_inmap[j] = (struct q9a_inmap){0};
+            if (c > 31) return 1;
+            for (unsigned j=0; j<32; ++j)
+                if (p->pd_inmap[j].type == Q9A_MAP_EDIT && p->pd_inmap[j].func_code == code)
+                    p->pd_inmap[j] = (struct q9a_inmap){0};
             p->pd_eofch = (uint8_t)c;
+            if (!c) return 0;
         }
-        if (!c) return code == Q9A_EDIT_ENDOFILE ? 0 : 1;
-        unsigned int index = c == 127 ? 31 : (unsigned int)c-1;
-        if (p->pd_inmap[index].type == Q9A_MAP_EDIT && p->pd_inmap[index].func_code == Q9A_EDIT_ENDOREC) return 1;
-        p->pd_inmap[index] = (struct q9a_inmap){Q9A_MAP_EDIT, (uint16_t)code, 0, 0}; return 0;
+        if (!c) return 1;
+        struct q9a_inmap *m = &p->pd_inmap[c == 127 ? 31 : c-1];
+        if (m->type == Q9A_MAP_EDIT && m->func_code == Q9A_EDIT_ENDOREC) return 1;
+        if (m->type == Q9A_MAP_EDIT && m->func_code == Q9A_EDIT_ENDOFILE) p->pd_eofch = 0;
+        *m = (struct q9a_inmap){Q9A_MAP_EDIT, (uint16_t)code, 0, 0};
+        return 0;
     }
-    for (unsigned int i = 0; i < 14; i++) {
+    for (unsigned int i = 0; i < 15; i++) {
         struct field f = field(i);
         int on = 1, match = same(arg,n,f.name);
         if (!match && n > 2 && lower(arg[0]) == 'n' && lower(arg[1]) == 'o' && f.flag == 1) {
@@ -93,17 +115,6 @@ static int apply(scf_path_opts *p, const char *arg)
         int v;
         if (f.flag) { if (arg[n]) return 1; v = on ? 255 : 0; }
         else { if (arg[n] != '=') return 1; v = value(arg+n+1); if (v < 0) return 1; }
-        if (i == 9) {
-            /* EOF is a mapped function in portable SCF, not an independent key. */
-            if (v > 31) return 1;
-            for (unsigned int j = 0; j < 32; j++) if (p->pd_inmap[j].type == Q9A_MAP_EDIT && p->pd_inmap[j].func_code == Q9A_EDIT_ENDOFILE)
-                p->pd_inmap[j] = (struct q9a_inmap){0};
-            if (v) {
-                unsigned int j = (unsigned int)v-1;
-                if (p->pd_inmap[j].type == Q9A_MAP_EDIT && p->pd_inmap[j].func_code == Q9A_EDIT_ENDOREC) return 1;
-                p->pd_inmap[j] = (struct q9a_inmap){Q9A_MAP_EDIT, Q9A_EDIT_ENDOFILE, 0, 0};
-            }
-        }
         ((unsigned char *)p)[f.offset] = (unsigned char)v; return 0;
     }
     return 1;
@@ -133,7 +144,7 @@ int main(int argc, char **argv)
         error = _os_ss_popt(path, &options);
         if (error) { Q9_REPORT(error, "tmode: options unchanged - "); return 1; }
     } else {
-        for (unsigned int i = 0; i < 14; i++) {
+        for (unsigned int i = 0; i < 15; i++) {
             struct field f = field(i); unsigned int n = ((unsigned char *)&options)[f.offset];
             if (i) putchar(' ');
             if (f.flag == 1) printf("%s%s", n ? "" : "no", f.name);
@@ -143,8 +154,8 @@ int main(int argc, char **argv)
         for (unsigned int i = 0; i < 32; i++) {
             const struct q9a_inmap *m = &options.pd_inmap[i];
             if (m->type != Q9A_MAP_EDIT) continue;
-            const char *name = m->func_code == Q9A_EDIT_DELCHRL ? "DELCHRL" : m->func_code == Q9A_EDIT_DELINE ? "DELINE" :
-                m->func_code == Q9A_EDIT_ENDOREC ? "ENDOREC" : "ENDOFILE";
+            const char *name = edit_name(m->func_code);
+            if (!name) continue;
             printf("0x%02X=%s ",i == 31 ? 127 : i+1,name);
         }
         putchar('\015');

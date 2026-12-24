@@ -27,9 +27,17 @@ tmode [-w=<path>] [<option> ...]
 | `eof=<val>` | Set the end-of-file character (`0` disables it; also updates `endofile`). |
 | `intr=<val>` | Set the keyboard interrupt character (`0` disables it). |
 | `quit=<val>` | Set the keyboard quit character (`0` disables it). |
-| `delchrl=<val>` | Map the delete-character editing key (`0`–`31` or `127`). |
-| `deline=<val>` | Map the delete-line editing key (`0`–`31` or `127`). |
-| `endofile=<val>` | Map the end-of-file editing key (`0`–`31` or `127`; `0` disables it). |
+| `insm` / `noinsm` | Insert or overwrite characters |
+| `moveleft=<val>` / `moveright=<val>` | Move left or right |
+| `movebeg=<val>` / `moveend=<val>` | Move to start or end |
+| `reprint=<val>` | Reprint through the cursor |
+| `truncate=<val>` | Remove the rest of the line |
+| `delchrl=<val>` / `delchru=<val>` | Delete left or under the cursor |
+| `delwrdl=<val>` / `delwrdr=<val>` | Delete word left or right |
+| `deline=<val>` | Clear the line |
+| `insrtmode=<val>` | Toggle insert mode |
+| `endofile=<val>` | End of file (1–31, 0 disables) |
+| `endorec` | End of record (read-only) |
 
 ## Description
 
