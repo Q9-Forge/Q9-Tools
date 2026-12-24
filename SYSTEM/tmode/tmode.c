@@ -69,6 +69,25 @@ static const char *edit_name(unsigned code)
     }
 }
 
+static const char *nav_key(unsigned key)
+{
+    switch (key) {
+    case Q9_LEFT: return "left";
+    case Q9_RIGHT: return "right";
+    case Q9_HOME: return "home";
+    case Q9_END: return "end";
+    case Q9_INSERT: return "insert";
+    case Q9_DELETE: return "delete";
+    case Q9_UP: return "up";
+    default: return "down";
+    }
+}
+static const char *nav_name(unsigned action)
+{
+    if (action == Q9_NAV_PREV) return "PREV";
+    if (action == Q9_NAV_NEXT) return "NEXT";
+    return edit_name(action);
+}
 static void usage(void)
 {
     fputs("Usage: tmode [-w=path] [option ...]\015", stdout);
@@ -78,11 +97,29 @@ static void usage(void)
     fputs("Map keys with name=value, e.g. moveleft=^B or delchru=DEL.\015",stdout);
     fputs("moveleft moveright movebeg moveend reprint truncate insrtmode\015",stdout);
     fputs("delchrl delchru delwrdl delwrdr deline endofile (endorec is read-only)\015",stdout);
+    fputs("Shell keys: left right home end insert delete up down\015",stdout);
+    fputs("Use key=action, e.g. delete=delchrl or up=prev. Reset with key=default.\015",stdout);
+    fputs("Actions include prev, next and editing functions except endorec/endofile.\015",stdout);
     fputs("Paging and other unimplemented settings are rejected.\015", stdout);
 }
 static int apply(scf_path_opts *p, const char *arg)
 {
     size_t n = 0; while (arg[n] && arg[n] != '=') n++;
+    if (arg[n] == '=') for (unsigned k=0; k<Q9_NAV_COUNT; ++k) {
+        if (!same(arg,n,nav_key(k))) continue;
+        const char *v = arg+n+1;
+        unsigned encoded = 0;
+        if (!same(v,strlen(v),"default")) {
+            for (unsigned op=0; op<=Q9_NAV_NEXT; ++op) {
+                const char *name = nav_name(op);
+                if (name && same(v,strlen(v),name)) { encoded = op+1; break; }
+            }
+            if (!encoded) return 1;
+        }
+        unsigned shift = 4*(k%2);
+        p->pd_nav[k/2] = (p->pd_nav[k/2] & ~(15U<<shift)) | (encoded<<shift);
+        return 0;
+    }
     if (arg[n] == '=') for (unsigned code=0; code<=Q9A_EDIT_ENDOFILE; ++code) {
         const char *name = edit_name(code);
         if (!name || (!same(arg,n,name) && !(code==Q9A_EDIT_ENDOFILE && same(arg,n,"eof")))) continue;
@@ -157,6 +194,12 @@ int main(int argc, char **argv)
             const char *name = edit_name(m->func_code);
             if (!name) continue;
             printf("0x%02X=%s ",i == 31 ? 127 : i+1,name);
+        }
+        putchar('\015');
+        fputs("Shell keys",stdout);
+        for (unsigned k=0; k<Q9_NAV_COUNT; ++k) {
+            const char *name=nav_name(q9_nav_action(options.pd_nav,k));
+            printf(" %s=%s",nav_key(k),name ? name : "?");
         }
         putchar('\015');
     }

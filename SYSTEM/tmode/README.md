@@ -17,6 +17,8 @@ tmode delchrl=^H deline=^U
 tmode insm moveleft=^B moveright=^F
 tmode delchru=DEL
 tmode delchrl=DEL
+tmode delete=delchrl
+tmode delete=default
 ```
 
 Flags: `upc`, `bsb`, `bsl`, `echo`, `lf`, `insm`, prefixed with `no` to disable.

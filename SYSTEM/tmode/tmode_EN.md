@@ -45,6 +45,31 @@ When invoked without setting options, `tmode` displays all current flags, charac
 
 Numeric and character values accept decimal numbers, `0x` hexadecimal numbers, caret control notation (`^C`, `^D`, `^H`, `^?`), and ASCII mnemonics (`NUL`, `EOT`, `BEL`, `BS`, `HT`, `LF`, `CR`, `ESC`, `DEL`). Changes apply to the open path and any duplicated or inherited references to it; invalid or unsupported settings leave the previous options unchanged.
 
+## Shell navigation keys
+
+The shell uses SCF's navigation map on HDMI, serial and SSH. Use
+`tmode key=action` to change a binding on the current path, or
+`tmode key=default` to restore it. Key and action names ignore case.
+
+| Key | Default action |
+| --- | --- |
+| left / right | moveleft / moveright |
+| home / end | movebeg / moveend |
+| insert | insrtmode |
+| delete | delchru |
+| up / down | prev / next |
+
+Choose any editing action above except endorec and endofile. The shell
+also supports prev and next for command history. Tab requests completion
+at the prompt. The control map shown above the shell keys describes
+ordinary ReadLn. For example, `delchrl=DEL` maps byte 127, while
+`delete=delchrl` makes the forward Delete key act like Backspace.
+A terminal must send distinct sequences for those keys to be distinguished.
+
+With Num Lock enabled, the numeric keypad enters digits and a decimal
+point. With Num Lock off, the corresponding navigation keys use the
+same bindings as the dedicated keys. Shift temporarily reverses Num Lock.
+
 ## Examples
 
 ```text
