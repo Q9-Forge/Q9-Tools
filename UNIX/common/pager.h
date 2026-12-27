@@ -20,6 +20,12 @@
 #if defined(Q9_TOOL_RUNTIME) && Q9_TOOL_RUNTIME
 #include <modes.h>
 #include <signal.h>
+#else
+#include <modes.h>
+extern int _os_getstat(int, int, char *);
+extern int _os_setstat(int, int, char *);
+extern int _os_gs_ready(int, unsigned long *);
+extern int _q9_sleep(unsigned long *);
 #endif
 
 #define PAGER_DEFAULT_LINES 23
@@ -38,12 +44,25 @@ static int pager_parse_pos(const char *s)
     return (*s == 0 && v > 0) ? v : 0;
 }
 
+static int pager_stdout_isatty(void)
+{
+#if defined(Q9_TOOL_RUNTIME) && Q9_TOOL_RUNTIME
+    return isatty(1);
+#else
+    char opt[128];
+    return _os_getstat(1, 0, opt) == 0 && opt[0] == 0;
+#endif
+}
+
 struct pager_tty {
 #if defined(Q9_TOOL_RUNTIME) && Q9_TOOL_RUNTIME
     path_id path;
     int open;
 #else
-    FILE *fp;
+    path_id path;
+    int open;
+    int raw;
+    char saved[128];
 #endif
 };
 
@@ -60,8 +79,28 @@ static void pager_tty_open(struct pager_tty *t)
         t->open = 1;
     }
 #else
-    t->fp = fopen(dev, "r");
-    if (!t->fp && strcmp(dev, "/term") != 0) t->fp = fopen("/term", "r");
+    char opt[128];
+    t->open = 0;
+    t->raw = 0;
+    t->path = 0;
+    if (_os_open(dev, FAM_READ, &t->path) == 0) {
+        t->open = 1;
+    } else if (strcmp(dev, "/term") != 0 && _os_open("/term", FAM_READ, &t->path) == 0) {
+        t->open = 1;
+    }
+    if (t->open && _os_getstat((int)t->path, 0, t->saved) == 0 && t->saved[0] == 0) {
+        memcpy(opt, t->saved, sizeof(opt));
+        opt[1] = 0;
+        opt[4] = 0;
+        opt[7] = 0;
+        opt[12] = 0; /* PD_EOF = 0 so Escape sequences arrive intact */
+        opt[15] = 0;
+        opt[16] = 0;
+        opt[17] = 0;
+        opt[24] = 0;
+        opt[25] = 0;
+        if (_os_setstat((int)t->path, 0, opt) == 0) t->raw = 1;
+    }
 #endif
 }
 
@@ -73,20 +112,20 @@ static void pager_tty_close(struct pager_tty *t)
         t->open = 0;
     }
 #else
-    if (t->fp) {
-        fclose(t->fp);
-        t->fp = NULL;
+    if (t->open) {
+        if (t->raw) {
+            _os_setstat((int)t->path, 0, t->saved);
+            t->raw = 0;
+        }
+        _os_close(t->path);
+        t->open = 0;
     }
 #endif
 }
 
 static int pager_tty_available(struct pager_tty *t)
 {
-#if defined(Q9_TOOL_RUNTIME) && Q9_TOOL_RUNTIME
     return t->open;
-#else
-    return t->fp != NULL;
-#endif
 }
 
 static int pager_tty_getch(struct pager_tty *t)
@@ -98,10 +137,11 @@ static int pager_tty_getch(struct pager_tty *t)
     if (_os_read(t->path, &ch, &count) != 0 || count == 0) return 'q';
     return (int)ch;
 #else
-    int c;
-    if (!t->fp) return 'q';
-    c = fgetc(t->fp);
-    return (c == EOF) ? 'q' : c;
+    unsigned char ch = 0;
+    u_int32 count = 1;
+    if (!t->open) return 'q';
+    if (_os_read(t->path, (char *)&ch, &count) != 0 || count != 1) return 'q';
+    return (int)ch;
 #endif
 }
 
@@ -122,8 +162,16 @@ static int pager_tty_getch_timeout(struct pager_tty *t, int max_ticks)
     }
     return -1;
 #else
-    (void)t;
-    (void)max_ticks;
+    int tries;
+    if (!t->open) return -1;
+    for (tries = 0; tries < max_ticks; tries++) {
+        unsigned long avail = 0;
+        unsigned long one = 1;
+        if (_os_gs_ready((int)t->path, &avail) == 0 && avail > 0) {
+            return pager_tty_getch(t);
+        }
+        _q9_sleep(&one);
+    }
     return -1;
 #endif
 }
