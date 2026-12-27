@@ -1,4 +1,5 @@
 /* Raw I$Write preserves binary parameters including NUL and carriage return. */
+#include "q9help.h"
 #include <programs/user.h>
 static int digit(unsigned char c)
 {
@@ -12,6 +13,10 @@ static int digit(unsigned char c)
 }
 int q9a_program(const char *args)
 {
+    if (q9_help_requested(args, ~0U)) {
+        put("Usage: display hex [hex ...]\r");
+        return 0;
+    }
     unsigned char bytes[256];
     unsigned n = 0;
     while (*args && *args != 13) {

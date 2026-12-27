@@ -132,11 +132,17 @@ int q9_report_error(u_int32 path,u_int32 error)
     int64_t rc = service4(Q9A_I_SETSTT,path,Q9A_SS_PERR,(uintptr_t)&error,sizeof(error)).value;
     return rc < 0 ? (error_code)-rc : 0;
 }
-error_code q9_gs_space(u_int32 path, struct q9_volume_space *space)
+static error_code volume_space(u_int32 path, unsigned code, struct q9_volume_space *space)
 {
-    int64_t rc = service4(Q9A_I_GETSTT, path, Q9A_SS_SPACE, (uintptr_t)space, sizeof(*space)).value;
+    int64_t rc = service4(Q9A_I_GETSTT, path, code, (uintptr_t)space, sizeof(*space)).value;
     return rc < 0 ? (error_code)-rc : 0;
 }
+error_code q9_gs_space_step(u_int32 path, struct q9_volume_space *space)
+{ return volume_space(path, Q9A_SS_SPACE_STEP, space); }
+error_code q9_gs_space_cached(u_int32 path, struct q9_volume_space *space)
+{ return volume_space(path, Q9A_SS_SPACE_CACHED, space); }
+error_code q9_gs_space(u_int32 path, struct q9_volume_space *space)
+{ return volume_space(path, Q9A_SS_SPACE, space); }
 error_code _os_gs_size(u_int32 path, u_int32 *size)
 {
     if (!size) return 225;

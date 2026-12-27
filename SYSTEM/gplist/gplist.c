@@ -1,4 +1,5 @@
 /* Inspect the shared WINMAN buffers, even from a serial shell. */
+#include "q9help.h"
 #include <programs/user.h>
 static void hex_byte(unsigned value)
 {
@@ -17,6 +18,10 @@ static void field(unsigned value, unsigned width)
 }
 int q9a_program(const char *args)
 {
+    if (q9_help_requested(args, ~0U)) {
+        put("Usage: gplist\rPurpose: list allocated graphics buffers\r");
+        return 0;
+    }
     (void)args;
     struct q9a_gp_list list;
     list.cursor = 0;

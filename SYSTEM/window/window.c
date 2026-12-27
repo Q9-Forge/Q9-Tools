@@ -1,3 +1,4 @@
+#include "q9help.h"
 #include <programs/user.h>
 static const char *skip(const char *p)
 {
@@ -16,6 +17,10 @@ static int match(const char *p, const char *s)
 }
 int q9a_program(const char *args)
 {
+    if (q9_help_requested(args, ~0U)) {
+        put("Usage: window [/wN] [action]\rOptions: select, size, title name, mouse, text, g1, g2, cascade, mosaic,\r         grid, horizontal, vertical, dev, 128, 80, 40, x y w h\r");
+        return 0;
+    }
     const char *p = skip(args);
     unsigned path = 1;
     if (*p == '/') {

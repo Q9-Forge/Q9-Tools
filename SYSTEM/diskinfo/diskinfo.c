@@ -1,4 +1,5 @@
 /* Report raw device geometry and partition extents. Never mount a volume. */
+#include "q9help.h"
 #include "q9rt.h"
 #include "q9media.h"
 
@@ -211,9 +212,8 @@ static int scan(void)
         q9_puts(1,name);
         q9_puts(1," ");
         if (fd < 0) {
-            q9_puts(1,"open error ");
-            number(-fd);
-            q9_puts(1,"\r");
+            q9_putln(1,"open failed");
+            q9_perr(2,-fd);
             error = 1;
             continue;
         }
@@ -230,6 +230,10 @@ static int scan(void)
 
 int32_t q9_main(void *state, const Q9X_ForkParam *fp)
 {
+    if (fp && q9_help_requested(fp->params, fp->param_size)) {
+        q9_putln(1, "Usage: diskinfo");
+        return 0;
+    }
     (void)state;
     (void)fp;
     return scan();

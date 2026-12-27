@@ -1,5 +1,6 @@
 /* File receiver on an explicitly started, trusted serial session. */
 #include "q9rt.h"
+#include "q9help.h"
 #include "q9endian.h"
 #include "q9io_abi.h"
 #include "q9boot_slots.h"
@@ -89,7 +90,7 @@ static void suffix(char *dest,const char *path,const char *ext)
     while(*path) *dest++=*path++;
     while((*dest++=*ext++)) {}
 }
-static int publish(int dir,const char *path,unsigned leaf,int boot,int valid)
+static int publish(int dir,char *path,unsigned leaf,int boot,int valid)
 {
     char old[104];
     suffix(old,path,".old");
@@ -102,9 +103,14 @@ static int publish(int dir,const char *path,unsigned leaf,int boot,int valid)
     int moved=move_file(dir,path+leaf,old+leaf);
     if(moved && moved!=-Q9_ERR_PNNF) return -1;
     if(!move_file(dir,temp,path+leaf)) {
-#ifdef Q9_SYNC_FIXED_BOOT
-        if(!moved) return remove_file(old);
+        /* Keep the old command only until its verified replacement is live. */
+#ifndef Q9_SYNC_FIXED_BOOT
+        path[leaf-1]=0;
+        int command=q9_strieq(path,ROOT "/CMDS");
+        path[leaf-1]='/';
+        if(!command) return 0;
 #endif
+        if(!moved) return remove_file(old);
         return 0;
     }
     if(!moved && move_file(dir,old+leaf,path+leaf)) return -2;

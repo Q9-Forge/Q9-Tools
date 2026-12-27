@@ -19,12 +19,15 @@
 #ifdef Q9_NATIVE_PROGRAM
 #include <programs/user.h>
 #include "native_cpu.h"
+#include "q9help.h"
 
 /* The native console ABI exposes a build string and a 100 Hz tick count. */
 int q9a_program(const char *args, const struct q9a_fork_params *startup)
 {
-    (void)args;
-    (void)startup;
+    if (startup && q9_help_requested(args, startup->param_size)) {
+        put("Usage: version\rPurpose: Show the system version.\r");
+        return 0;
+    }
     put(Q9_NATIVE_VERSION "\r\n");
     return 0;
 }

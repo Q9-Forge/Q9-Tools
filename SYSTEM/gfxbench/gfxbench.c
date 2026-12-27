@@ -1,5 +1,6 @@
 /* Benchmark the window protocol through Q9 only. Rates count completed
  * synchronous writes, including composition but excluding result output. */
+#include "q9help.h"
 #include <programs/user.h>
 
 /* Each 10-row block fits a single 4096-byte Q9 write. */
@@ -67,6 +68,10 @@ static int stack_test(void)
 }
 int q9a_program(const char *args)
 {
+    if (q9_help_requested(args, ~0U)) {
+        put("Usage: gfxbench [stack]\r");
+        return 0;
+    }
     while (*args == ' ' || *args == '\t')
         ++args;
     if (*args && *args != '\r') {

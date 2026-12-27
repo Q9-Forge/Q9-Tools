@@ -25,7 +25,7 @@
 // Parameter:   void                                    no parameter
 // Return:      void                                    no return
 //-------------------------------------------------------------------------------------------------
-static void usage(void){fputs("Syntax: host name\015Function: resolve hostname\015     -?        display this help\015",stdout);}
+static void usage(void){fputs("Usage: host name\015Purpose: resolve hostname\015     -?        display this help\015",stdout);}
 
 //-------------------------------------------------------------------------------------------------
 // Function:    main

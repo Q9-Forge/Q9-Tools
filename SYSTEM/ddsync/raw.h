@@ -22,6 +22,10 @@ static int receive(uint8_t *p,unsigned n)
 static int commit(void) { return 0; }
 int32_t q9_main(void *state,const Q9X_ForkParam *fp)
 {
+    if (fp && q9_help_requested(fp->params, fp->param_size)) {
+        q9_putln(1, "Usage: ddsync\rPurpose: Receive a host-initiated file update.");
+        return 0;
+    }
     struct workspace *w=state;
     if(!fp || fp->owner || fp->mem_size<sizeof(*w)) return 203;
     /* Raw Read bypasses line editing. Disable signal keys on this path

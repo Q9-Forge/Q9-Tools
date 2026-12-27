@@ -1,16 +1,13 @@
 /* Play signed PCM WAVs, or an ascending test melody with no file. */
+#include "q9help.h"
 #include <programs/user.h>
 static int output, input;
 static int failure(const char *what, int rc)
 {
     put("play: ");
     put(what);
-    if (rc < 0) {
-        put(" (error ");
-        number(-rc);
-        put(")");
-    }
     put("\r\n");
+    if (rc < 0) q9_native_perr(2, -rc);
     return -1;
 }
 static unsigned char buffer[3840];
@@ -144,6 +141,10 @@ static int list_outputs(void)
 }
 int q9a_program(const char *args)
 {
+    if (q9_help_requested(args, ~0U)) {
+        put("Usage: play [-o auto|hdmi|phones|speaker|lineout] [filename.wav]\r       play -l | play -w filename.wav\rPlay a WAV or test melody, list outputs (-l), or write a sample (-w).\r");
+        return 0;
+    }
     while (*args == ' ')
         args++;
     if (args[0] == '-' && args[1] == 'w' && (args[2] == ' ' || !args[2])) {
@@ -191,9 +192,8 @@ int q9a_program(const char *args)
         if (input < 0) {
             put("play: cannot open ");
             put(args);
-            put(" (error ");
-            number(-input);
-            put(")\r\n");
+            put("\r\n");
+            q9_native_perr(2, -input);
             return 1;
         }
     }

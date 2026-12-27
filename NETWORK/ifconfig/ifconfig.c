@@ -36,7 +36,7 @@
 // Parameter:   void                                    no parameter
 // Return:      void                                    no return
 //-------------------------------------------------------------------------------------------------
-static void usage(void){fputs("Syntax: ifconfig [<interface>]\015Function: display interface information\015     -?        display this help\015Note: Q9 version is read-only.\015",stdout);}
+static void usage(void){fputs("Usage: ifconfig [<interface>]\015Purpose: display interface information\015     -?        display this help\015Note: Q9 version is read-only.\015",stdout);}
 
 //-------------------------------------------------------------------------------------------------
 // Function:    main

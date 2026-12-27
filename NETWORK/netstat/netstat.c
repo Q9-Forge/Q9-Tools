@@ -29,8 +29,8 @@
 //-------------------------------------------------------------------------------------------------
 static void usage(void)
 {
-    fputs("Syntax: netstat [<opts>]\015", stdout);
-    fputs("Function: display the IPv4 routing table\015", stdout);
+    fputs("Usage: netstat [<opts>]\015", stdout);
+    fputs("Purpose: display the IPv4 routing table\015", stdout);
     fputs("     -r        display routes (default)\015", stdout);
     fputs("     -n        display numeric addresses (default)\015", stdout);
 #ifdef Q9_HAVE_NETSTATS

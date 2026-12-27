@@ -103,7 +103,10 @@ static int commit(void)
 }
 int q9a_program(const char *args)
 {
-    (void)args;
+    if (q9_help_requested(args, ~0U)) {
+        q9_putln(1, "Usage: ddsync\rPurpose: Receive a host-initiated file update.");
+        return 0;
+    }
     char text[256];
     struct q9a_scf_path_options options;
     console=q9_open("/t0",Q9_UPDATE);
