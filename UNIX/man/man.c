@@ -283,8 +283,7 @@ static int show_file(const char *path, int raw, int no_pager)
         char left_buf[64];
         struct md_header hdr;
         build_man_header(path, left_buf, &hdr);
-#if Q9_TOOL_RUNTIME
-        if (isatty(1) && !no_pager && !pager_disabled()) {
+        if (pager_stdout_isatty() && !no_pager && !pager_disabled()) {
             struct pager_tty tty;
             int rows = 0;
             int cols = 0;
@@ -315,10 +314,7 @@ static int show_file(const char *path, int raw, int no_pager)
             }
             pager_tty_close(&tty);
         }
-        if (isatty(1)) fputs("\033[H\033[2J", stdout);
-#else
-        (void)no_pager;
-#endif
+        if (pager_stdout_isatty()) fputs("\033[H\033[2J", stdout);
         md_render_file_ex(file, stdout, 1, &hdr);
         fclose(file);
         return 0;
