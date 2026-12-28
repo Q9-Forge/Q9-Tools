@@ -231,16 +231,19 @@ static enum pager_key pager_read_key(struct pager_tty *t)
     if (ch == 'g') return PAGER_KEY_TOP;
     if (ch == 'G') return PAGER_KEY_BOTTOM;
     if (ch == 27) {
-        int s1 = pager_tty_getch(t);
+        int s1 = pager_tty_getch_timeout(t, 10);
+        if (s1 == 'q' || s1 == 'Q' || s1 == 3) return PAGER_KEY_QUIT;
         if (s1 == '[' || s1 == 'O') {
-            int s2 = pager_tty_getch(t);
+            int s2 = pager_tty_getch_timeout(t, 10);
+            if (s2 == 'q' || s2 == 'Q' || s2 == 3) return PAGER_KEY_QUIT;
             if (s2 == 'A') return PAGER_KEY_UP;
             if (s2 == 'B') return PAGER_KEY_DOWN;
             if (s2 == 'H') return PAGER_KEY_TOP;
             if (s2 == 'F') return PAGER_KEY_BOTTOM;
             if (s2 == '5' || s2 == '6' || s2 == '1' || s2 == '4') {
-                int s3 = pager_tty_getch(t);
-                (void)s3;
+                int s3 = pager_tty_getch_timeout(t, 10);
+                if (s3 == 'q' || s3 == 'Q' || s3 == 3) return PAGER_KEY_QUIT;
+                if (s3 != '~') return PAGER_KEY_NONE;
                 if (s2 == '5') return PAGER_KEY_PGUP;
                 if (s2 == '6') return PAGER_KEY_PGDN;
                 if (s2 == '1') return PAGER_KEY_TOP;
