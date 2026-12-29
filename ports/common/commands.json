@@ -370,5 +370,9 @@
   "rdump": {
     "source": "DEVELOPMENT/rdump/rdump.c",
     "stack": 16384
+  },
+  "code": {
+    "source": "SYSTEM/code/code.c",
+    "stack": 8192
   }
 }
