@@ -193,10 +193,9 @@ static void draw(void)
 {
     rect(0, 0, WIDTH, 200, DESKTOP);
     button(8, 6, 28, "Up", 0);
-    button(42, 6, 68, "Volumes", volumes);
-    button(116, 6, 68, "Refresh", 0);
+    button(42, 6, 68, "Refresh", 0);
     if (!volumes)
-        button(190, 6, 62, "Hidden", show_hidden);
+        button(116, 6, 62, "Hidden", show_hidden);
     label(266, 10, "FILES", 5, ACCENT);
     rect(8, 26, 304, 14, PANEL);
     const char *path = volumes ? "Volumes" : directory;
@@ -433,9 +432,8 @@ static int click(unsigned x, unsigned y)
     pending_click = 0;
     if (y >= 6 && y < 22) {
         if (x >= 8 && x < 36) parent();
-        else if (x >= 42 && x < 110) open_volumes();
-        else if (x >= 116 && x < 184) refresh();
-        else if (!volumes && x >= 190 && x < 252) toggle_hidden();
+        else if (x >= 42 && x < 110) refresh();
+        else if (!volumes && x >= 116 && x < 178) toggle_hidden();
         else return 0;
     } else if (y >= LIST_TOP && y < LIST_TOP + PAGE * ROW_HEIGHT && x >= 8 && x < 312) {
         size_t row = first + (y - LIST_TOP) / ROW_HEIGHT;
