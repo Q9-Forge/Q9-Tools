@@ -378,5 +378,9 @@
   "qe": {
     "source": "APPS/qe/qe_q9.c",
     "stack": 32768
+  },
+  "format": {
+    "source": "SYSTEM/format/format.c",
+    "stack": 16384
   }
 }
