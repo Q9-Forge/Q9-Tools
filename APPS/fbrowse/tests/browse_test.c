@@ -113,9 +113,9 @@ static struct result call4(unsigned svc, uint64_t a, uint64_t b, uint64_t c, uin
             return ret(0);
         }
         static const unsigned actions[][2] = {
-            {28, 48}, {280, 175}, /* select CMDS, open it */
-            {280, 175},           /* run mdir */
-            {70, 12},            /* volume list */
+            {28, 48}, {28, 48}, {28, 48}, /* slow selection, then double-click CMDS */
+            {28, 48}, {28, 48}, /* double-click mdir */
+            {70, 12},           /* volume list */
             {28, 63}, {280, 175} /* select and open /h0 */
         };
         *out = (struct q9a_canvas_mouse){.sequence = presses};
@@ -132,7 +132,7 @@ static struct result call4(unsigned svc, uint64_t a, uint64_t b, uint64_t c, uin
         return ret(0);
     }
     if (svc == Q9A_I_GETSTT && b == Q9A_SS_READY)
-        return ret((launches && !reads) || presses == 6 ? 1 : -246);
+        return ret((launches && !reads) || presses == 8 ? 1 : -246);
     if (svc == Q9A_I_READ) {
         char *key = (void *)(uintptr_t)b;
         *key = reads++ ? 'q' : '\r';
@@ -150,6 +150,8 @@ static struct result call4(unsigned svc, uint64_t a, uint64_t b, uint64_t c, uin
             paints++;
         return ret(c);
     }
+    if (svc == Q9A_TICKS)
+        return ret(presses == 1 ? 1 : 44 + presses * 8);
     assert(svc == Q9A_SLEEP);
     return ret(0);
 }

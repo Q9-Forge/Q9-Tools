@@ -13,7 +13,8 @@ or folder. Build and install matching Q9-OS and Q9-Tools branches to include
 `fbrowse` in the Pi 400 command set.
 
 - Click a row to select it, then click **Open** for a folder or **Run** for
-  a file. Use the mouse wheel or **Prev** and **Next** for longer lists.
+  a file. Double-click a row to open or run it directly. Use the mouse wheel
+  or **Prev** and **Next** for longer lists.
 - Use **Up** to go to the parent, **Volumes** to pick a device, and **Refresh**
   to reread the current location. The volume list includes `/dd` and
   enumerated filesystem devices.

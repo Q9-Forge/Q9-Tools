@@ -9,7 +9,7 @@
 #include <q9device_info.h>
 #include <q9path_info.h>
 
-enum { WIDTH = 320, LIST_TOP = 44, ROW_HEIGHT = 15, PAGE = 8, PATH_SIZE = 256 };
+enum { WIDTH = 320, LIST_TOP = 44, ROW_HEIGHT = 15, PAGE = 8, PATH_SIZE = 256, DOUBLE_CLICK_TICKS = 40 };
 enum { DESKTOP, PANEL, ROW_ALT, SELECTED, INK, MUTED, ACCENT, GOLD, LINE };
 enum { UNKNOWN, FOLDER, FILE_ENTRY, INACCESSIBLE };
 
@@ -28,7 +28,8 @@ static size_t selected, first;
 static char directory[PATH_SIZE], status[80];
 static uint8_t commands[4096];
 static unsigned used;
-static uint32_t mouse_sequence, mouse_wheel;
+static uint32_t mouse_sequence, mouse_wheel, last_click;
+static int pending_click;
 static int failed, volumes, quit, canvas, keyboard_escape;
 
 static int write_window(const void *data, unsigned n)
@@ -415,6 +416,8 @@ static int key_action(int key)
 
 static int click(unsigned x, unsigned y)
 {
+    int was_pending = pending_click;
+    pending_click = 0;
     if (y >= 6 && y < 22) {
         if (x >= 8 && x < 36) parent();
         else if (x >= 42 && x < 110) open_volumes();
@@ -424,7 +427,14 @@ static int click(unsigned x, unsigned y)
         size_t row = first + (y - LIST_TOP) / ROW_HEIGHT;
         if (row >= list.count)
             return 0;
-        select_entry(row);
+        uint32_t now = (uint32_t)call(Q9A_TICKS, 0, 0).value;
+        if (was_pending && row == selected && now - last_click <= DOUBLE_CLICK_TICKS) {
+            activate();
+        } else {
+            select_entry(row);
+            last_click = now;
+            pending_click = 1;
+        }
     } else if (y >= 169 && y < 185) {
         if (x >= 8 && x < 61) page(0);
         else if (x >= 67 && x < 120) page(1);
@@ -486,6 +496,7 @@ int main(int argc, char **argv)
         int32_t scroll = (int32_t)(wheel - mouse_wheel);
         mouse_wheel = wheel;
         if (scroll && mouse.inside && mouse.y >= LIST_TOP && mouse.y < LIST_TOP + PAGE * ROW_HEIGHT) {
+            pending_click = 0;
             size_t step = scroll > 0 ? (uint32_t)scroll : 0u - (uint32_t)scroll;
             select_entry(scroll < 0 ? selected + step : selected > step ? selected - step : 0);
             dirty = 1;
@@ -498,6 +509,7 @@ int main(int argc, char **argv)
             int key = read_key();
             if (key < 0)
                 break;
+            pending_click = 0;
             dirty |= key_action(key);
         }
         if (!dirty && !quit && !failed)
