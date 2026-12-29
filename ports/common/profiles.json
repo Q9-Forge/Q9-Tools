@@ -34,7 +34,7 @@
     },
     "qe": {
       "source": "APPS/qe/qe_q9.c",
-      "profile": "shared"
+      "profile": "graphical"
     },
     "diskinfo": {
       "source": "SYSTEM/diskinfo/diskinfo.c",
