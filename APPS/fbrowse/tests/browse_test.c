@@ -34,7 +34,7 @@ static unsigned presses, output_modes, launches, reads, paints, mouse_capture, a
 
 DIR *opendir(const char *path)
 {
-    static const char *const root[] = {".", "..", "CMDS", "notes", NULL};
+    static const char *const root[] = {".", "..", "._CMDS", "CMDS", "notes", NULL};
     static const char *const cmds[] = {"mdir", NULL};
     static const char *const external[] = {"DATA", NULL};
     const char *resolved = !strcmp(path, ".") ? cwd : path;

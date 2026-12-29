@@ -17,10 +17,10 @@ or folder. Build and install matching Q9-OS and Q9-Tools branches to include
   or **Prev** and **Next** for longer lists.
 - Use **Up** to go to the parent, **Volumes** to pick a device, and **Refresh**
   to reread the current location. The volume list includes `/dd` and
-  enumerated filesystem devices.
+  enumerated filesystem devices. **Hidden** shows dot-prefixed files.
 - Use Up and Down to select, Enter or Right to open or run, and Left or
-  Backspace to go up. **V** opens Volumes, **R** refreshes, **+** and **-**
-  page, and **Q** closes the browser.
+  Backspace to go up. **V** opens Volumes, **R** refreshes, **H** toggles
+  hidden files, **+** and **-** page, and **Q** closes the browser.
 - Select a Q9 program file, such as `/dd/CMDS/mdir`, and choose **Run**.
   The browser runs the selected file directly with the current folder as the
   data directory. It supplies no arguments. The program takes over the

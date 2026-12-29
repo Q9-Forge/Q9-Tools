@@ -30,7 +30,7 @@ static uint8_t commands[4096];
 static unsigned used;
 static uint32_t mouse_sequence, mouse_wheel, last_click;
 static int pending_click;
-static int failed, volumes, quit, canvas, keyboard_escape;
+static int failed, volumes, show_hidden, quit, canvas, keyboard_escape;
 
 static int write_window(const void *data, unsigned n)
 {
@@ -121,7 +121,8 @@ static int open_directory(const char *path)
     struct direct *record;
     while ((record = readdir(dir))) {
         const char *name = record->d_name;
-        if (!strcmp(name, ".") || !strcmp(name, "..") || strchr(name, '/'))
+        if ((!show_hidden && name[0] == '.') || !strcmp(name, ".") || !strcmp(name, "..") ||
+            strchr(name, '/'))
             continue;
         if (!append(&next, name, UNKNOWN)) {
             strcpy(status, "Not enough memory for folder");
@@ -194,6 +195,8 @@ static void draw(void)
     button(8, 6, 28, "Up", 0);
     button(42, 6, 68, "Volumes", volumes);
     button(116, 6, 68, "Refresh", 0);
+    if (!volumes)
+        button(190, 6, 62, "Hidden", show_hidden);
     label(266, 10, "FILES", 5, ACCENT);
     rect(8, 26, 304, 14, PANEL);
     const char *path = volumes ? "Volumes" : directory;
@@ -370,6 +373,15 @@ static void refresh(void)
     else open_directory(".");
 }
 
+static void toggle_hidden(void)
+{
+    if (!volumes) {
+        show_hidden = !show_hidden;
+        if (!open_directory("."))
+            show_hidden = !show_hidden;
+    }
+}
+
 static void page(int forward)
 {
     if (!list.count)
@@ -407,6 +419,7 @@ static int key_action(int key)
     case 8: case 127: parent(); break;
     case 'v': case 'V': open_volumes(); break;
     case 'r': case 'R': refresh(); break;
+    case 'h': case 'H': toggle_hidden(); break;
     case '-': page(0); break;
     case '+': page(1); break;
     default: return 0;
@@ -422,6 +435,7 @@ static int click(unsigned x, unsigned y)
         if (x >= 8 && x < 36) parent();
         else if (x >= 42 && x < 110) open_volumes();
         else if (x >= 116 && x < 184) refresh();
+        else if (!volumes && x >= 190 && x < 252) toggle_hidden();
         else return 0;
     } else if (y >= LIST_TOP && y < LIST_TOP + PAGE * ROW_HEIGHT && x >= 8 && x < 312) {
         size_t row = first + (y - LIST_TOP) / ROW_HEIGHT;
