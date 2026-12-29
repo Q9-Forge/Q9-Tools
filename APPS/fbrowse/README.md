@@ -15,9 +15,9 @@ or folder. Build and install matching Q9-OS and Q9-Tools branches to include
 - Click a row to select it, then click **Open** for a folder or **Run** for
   a file. Double-click a row to open or run it directly. Use the mouse wheel
   or **Prev** and **Next** for longer lists.
-- Use **Up** to go to the parent. At a volume root, **Up** opens the volume
-  list, which includes `/dd` and enumerated filesystem devices. **Refresh**
-  rereads the current location. **Hidden** shows dot-prefixed files.
+- Use **Up** to go to the parent, **Volumes** to pick a device, and **Refresh**
+  to reread the current location. The volume list includes `/dd` and
+  enumerated filesystem devices. **Hidden** shows dot-prefixed files.
 - Use Up and Down to select, Enter or Right to open or run, and Left or
   Backspace to go up. **V** opens Volumes, **R** refreshes, **H** toggles
   hidden files, **+** and **-** page, and **Q** closes the browser.
