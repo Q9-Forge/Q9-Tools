@@ -151,6 +151,15 @@ error_code _os_gs_size(u_int32 path, u_int32 *size)
     *size = (u_int32)n;
     return 0;
 }
+/* Size of a device in sectors (OS-9 SS_DSize); a raw path "<device>@" of a block volume. */
+error_code _os_gs_dsize(u_int32 path, u_int32 *sectors)
+{
+    if (!sectors) return 225;
+    int64_t n = service(Q9A_I_GETSTT, path, 0x26).value;
+    if (n < 0) return (error_code)-n;
+    *sectors = (u_int32)n;
+    return 0;
+}
 error_code q9_get_directories(struct q9_directory_paths *paths)
 {
     _Static_assert(sizeof(*paths)==sizeof(struct q9a_directories),"directory snapshot ABI");

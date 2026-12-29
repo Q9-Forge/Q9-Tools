@@ -370,5 +370,9 @@
   "rdump": {
     "source": "DEVELOPMENT/rdump/rdump.c",
     "stack": 16384
+  },
+  "format": {
+    "source": "SYSTEM/format/format.c",
+    "stack": 16384
   }
 }
