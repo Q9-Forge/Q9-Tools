@@ -32,10 +32,6 @@
       "source": "SYSTEM/ddsync/ddsync.c",
       "profile": "shared"
     },
-    "qe": {
-      "source": "APPS/qe/qe_q9.c",
-      "profile": "graphical"
-    },
     "diskinfo": {
       "source": "SYSTEM/diskinfo/diskinfo.c",
       "profile": "pc"

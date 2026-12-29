@@ -374,5 +374,9 @@
   "code": {
     "source": "SYSTEM/code/code.c",
     "stack": 8192
+  },
+  "qe": {
+    "source": "APPS/qe/qe_q9.c",
+    "stack": 32768
   }
 }
