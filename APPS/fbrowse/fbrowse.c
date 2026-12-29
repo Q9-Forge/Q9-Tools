@@ -31,6 +31,7 @@ static unsigned used;
 static uint32_t mouse_sequence, mouse_wheel, last_click;
 static int pending_click;
 static int failed, volumes, show_hidden, quit, canvas, keyboard_escape;
+static uint32_t native_text;
 
 static int write_window(const void *data, unsigned n)
 {
@@ -63,7 +64,8 @@ static void label(unsigned x, unsigned y, const char *name, unsigned limit, unsi
 {
     while (*name && limit--) {
         unsigned ch = (unsigned char)*name++;
-        const uint8_t code[] = {27, 0x7b, x >> 8, x, y, ch >= 32 && ch < 127 ? ch : '?', color};
+        const uint8_t code[] = {27, native_text ? 0x67 : 0x7b, x >> 8, x,
+                                native_text ? y - 2 : y, ch >= 32 && ch < 127 ? ch : '?', color};
         command(code, sizeof code);
         x += 8;
     }
@@ -191,6 +193,8 @@ static unsigned kind(struct entry *entry)
 
 static void draw(void)
 {
+    if (native_text)
+        command((const uint8_t *)"\033\146", 2);
     rect(0, 0, WIDTH, 200, DESKTOP);
     button(8, 6, 28, "Up", 0);
     button(42, 6, 68, "Volumes", volumes);
@@ -487,6 +491,8 @@ int main(int argc, char **argv)
         fputs("fbrowse: needs a WINMAN window\r\n", stderr);
         return 1;
     }
+    native_text = 0;
+    (void)call4(Q9A_I_GETSTT, 1, Q9A_SS_CANVAS_TEXT, (uintptr_t)&native_text, sizeof native_text);
     if (intercept(signal_handler).value < 0)
         return 1;
     if (!open_directory(argc == 2 ? argv[1] : ".")) {

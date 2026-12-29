@@ -131,6 +131,11 @@ static struct result call4(unsigned svc, uint64_t a, uint64_t b, uint64_t c, uin
         *out = (struct q9a_mouse_state){0};
         return ret(0);
     }
+    if (svc == Q9A_I_GETSTT && b == Q9A_SS_CANVAS_TEXT) {
+        assert(d == sizeof(uint32_t));
+        *(uint32_t *)(uintptr_t)c = 1;
+        return ret(0);
+    }
     if (svc == Q9A_I_GETSTT && b == Q9A_SS_READY)
         return ret((launches && !reads) || presses == 8 ? 1 : -246);
     if (svc == Q9A_I_READ) {
@@ -146,8 +151,15 @@ static struct result call4(unsigned svc, uint64_t a, uint64_t b, uint64_t c, uin
         }
         if (c >= 2 && bytes[0] == 27 && bytes[1] == 0x21)
             active = 1;
-        if (c >= 2 && bytes[c - 2] == 27 && bytes[c - 1] == 0x7a)
+        if (c >= 2 && bytes[c - 2] == 27 && bytes[c - 1] == 0x7a) {
+            int cleared = 0, labels = 0;
+            for (unsigned i = 1; i < c; ++i) {
+                cleared |= bytes[i - 1] == 27 && bytes[i] == 0x66;
+                labels |= bytes[i - 1] == 27 && bytes[i] == 0x67;
+            }
+            assert(cleared && labels);
             paints++;
+        }
         return ret(c);
     }
     if (svc == Q9A_TICKS)
