@@ -18,7 +18,7 @@ hostname [<name>]
 
 When invoked without arguments, `hostname` queries the system host name (`gethostname`) and prints it to standard output. When given a single `<name>` argument, it sets the system host name (`sethostname`). Passing more than one argument returns an error.
 
-On the 64-bit systems the name is kept in the file `/dd/SYS/hostname`; without it the name is `q9`.
+On the 64-bit systems the name is kept in the file `/dd/ETC/hostname`; without it the name is `q9`.
 
 ## Examples
 
