@@ -19,7 +19,7 @@ list [<opts>] {<path> [<opts>]}
 
 ## Description
 
-`list` opens each specified file and copies its contents to standard output. Multiple file names may be passed directly on the command line or supplied through `-z`. Paths are opened as given without altering the working directory prefix.
+`list` opens each specified file and copies its contents to standard output. On a terminal, lines may end with CR, LF or CR LF; files and pipes get the bytes unchanged. Multiple file names may be passed directly on the command line or supplied through `-z`. Paths are opened as given without altering the working directory prefix.
 
 ## Examples
 
