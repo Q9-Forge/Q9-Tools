@@ -22,6 +22,8 @@ touch [<opts>] {<path> [<opts>]}
 
 If a file does not exist, `touch` creates it with owner read/write permissions unless `-c` is given. Without `-q`, processing stops on the first error.
 
+While the clock is not set, `touch` creates missing files but does not change time stamps. Set the clock with `sntp` or `setime`.
+
 ## Examples
 
 ```text

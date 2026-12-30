@@ -21,6 +21,8 @@
 #include "../../include/q9_error.h"
 #include "q9errno.h"
 
+#define FIRST_YEAR  80      // 1980, in years since 1900: an earlier date means that the clock is not set
+
 extern error_code q9_set_file_time(path_id path, const struct tm *when);
 
 //-------------------------------------------------------------------------------------------------
@@ -52,6 +54,7 @@ static int touch_one(const char *name, int create)
     struct tm *when = localtime(&now);
     error_code error = _os_open(name, FAM_READ, &path);
     error_code closed;
+    int created = 0;
 
     if (error) {
         error_code directory = _os_open(name, FAM_READ | FAM_DIR, &path);
@@ -61,10 +64,17 @@ static int touch_one(const char *name, int create)
         FILE *file;
         if (!create) return 0;
         file = fopen(name, "a");
+        created = 1;
         if (file != NULL && fclose(file) == 0) error = _os_open(name, FAM_READ, &path);
     }
     if (error) { Q9_REPORTF(error, "touch: can't open \"%s\" - ", name); return 1; }
-    error = when != NULL ? q9_set_file_time(path, when) : Q9_ERR_PARAM;
+    if (when == NULL || when->tm_year < FIRST_YEAR) {
+        (void)_os_close(path);
+        if (created) return 0;
+        fputs("touch: the clock is not set\015", stderr);
+        return 1;
+    }
+    error = q9_set_file_time(path, when);
     closed = _os_close(path);
     if (!error) error = closed;
     if (error) { Q9_REPORTF(error, "touch: can't set the time of \"%s\" - ", name); return 1; }
