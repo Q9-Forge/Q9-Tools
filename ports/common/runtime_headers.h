@@ -24,5 +24,7 @@ struct q9_runtime_state {
     uint32_t param_size;                /* raw fork parameter block size */
     const char *params;                 /* raw fork parameter block (for getenv) */
     char *env_buf;                      /* scratch buffer for getenv() return value */
+    struct heap_block *heap;            /* malloc: free blocks, sorted by address */
+    uint32_t heap_grow;                 /* malloc: size of the next system block */
 };
 #endif
