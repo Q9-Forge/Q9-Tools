@@ -168,7 +168,7 @@ int ai_listen(const char *port)
     address.sin_family = AF_INET;
     address.sin_port = htons((uint16_t)number);
     if (bind(listener, (struct sockaddr *)&address, sizeof address) < 0 || listen(listener, 1) < 0) {
-        ai_error("q9ai: port %d is in use\n", number);
+        ai_error("q9ai: can't listen on port %d: no network, or the port is in use\n", number);
         return -1;
     }
     control = q9_socket(Q9_SOCK_CONTROL);
