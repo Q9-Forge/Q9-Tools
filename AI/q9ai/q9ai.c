@@ -962,6 +962,13 @@ char *argv[];
     g_cols  = 80;
     arg_start = 1;
 
+    if (argc > 1 && strcmp(argv[1], "-?") == 0) {
+        printf("Syntax: q9ai [-p] [-r rows] [-c columns] [-d %s] [question]\n",
+               AI_DEV_DEFAULT);
+        printf("Function: talk to an AI on another computer\n");
+        fflush(stdout);
+        exit(0);
+    }
     while (arg_start < argc && argv[arg_start][0] == '-') {
         if (strcmp(argv[arg_start], "-p") == 0) {
             g_split = 0;

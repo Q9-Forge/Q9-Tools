@@ -56,10 +56,10 @@ struct transfer {
 //-------------------------------------------------------------------------------------------------
 static void usage(void)
 {
-    fputs("Syntax: tftp host get remote local [port]\r\n"
-          "        tftp host put local remote [port]\r\n"
-          "Function: transfer a file with TFTP, octet mode, port 69 by default\r\n"
-          "     -?        display this help\r\n", stdout);
+    fputs("Syntax: tftp host get remote local [port]\015"
+          "        tftp host put local remote [port]\015"
+          "Function: transfer a file with TFTP, octet mode, port 69 by default\015"
+          "     -?        display this help\015", stdout);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -170,7 +170,7 @@ static int exchange(struct transfer *t, unsigned int op, unsigned int block, int
             if (got == OP_ERROR) {
                 if (n > (int)sizeof t->in - 1) n = (int)sizeof t->in - 1;
                 t->in[n] = 0;
-                fprintf(stderr, "tftp: server error %u: %s\r\n", fetch(t->in + 2),
+                fprintf(stderr, "tftp: server error %u: %s\015", fetch(t->in + 2),
                         (char *)t->in + HEADER_SIZE);
                 return -1;
             }
@@ -179,7 +179,7 @@ static int exchange(struct transfer *t, unsigned int op, unsigned int block, int
         }
         if (n < 0) break;
     }
-    fputs(attempt == ATTEMPTS ? "tftp: no answer from the server\r\n" : "tftp: network error\r\n",
+    fputs(attempt == ATTEMPTS ? "tftp: no answer from the server\015" : "tftp: network error\015",
           stderr);
     return -1;
 }
@@ -217,7 +217,7 @@ static int accepted(struct transfer *t, int size)
                (t->in[at + i] | (option[i] >= 'a' ? 0x20 : 0)) == (unsigned char)option[i]) ++i;
         if (i == (int)sizeof option) return 1;
     }
-    fputs("tftp: the server does not support a block size of " BLOCK_TEXT " bytes\r\n", stderr);
+    fputs("tftp: the server does not support a block size of " BLOCK_TEXT " bytes\015", stderr);
     return 0;
 }
 
@@ -242,7 +242,7 @@ static long get(struct transfer *t, FILE *file)
         if (n < 0) return -1;
         n -= HEADER_SIZE;
         if (n > 0 && fwrite(t->in + HEADER_SIZE, 1, (size_t)n, file) != (size_t)n) {
-            fputs("tftp: can't write the local file\r\n", stderr);
+            fputs("tftp: can't write the local file\015", stderr);
             return -1;
         }
         total += n;
@@ -270,7 +270,7 @@ static long put(struct transfer *t, FILE *file)
     if (n < 0 || !accepted(t, n)) return -1;
     do {
         n = (int)fread(t->out + HEADER_SIZE, 1, BLOCK_SIZE, file);
-        if (ferror(file)) { fputs("tftp: can't read the local file\r\n", stderr); return -1; }
+        if (ferror(file)) { fputs("tftp: can't read the local file\015", stderr); return -1; }
         block = (block + 1) & 0xffff;
         word(t->out, OP_DATA);
         word(t->out + 2, block);
@@ -303,27 +303,27 @@ int main(int argc, char **argv)
         return 1;
     }
     if (argc == 6) port = atoi(argv[5]);
-    if (port <= 0 || port > PORT_LIMIT) { fputs("tftp: illegal port\r\n", stderr); return 1; }
+    if (port <= 0 || port > PORT_LIMIT) { fputs("tftp: illegal port\015", stderr); return 1; }
     receive_file = !strcmp(argv[2], "get");
     word(t.out, receive_file ? OP_READ : OP_WRITE);
     t.out_size = 2;
     if (!append(&t, argv[receive_file ? 3 : 4]) || !append(&t, "octet") ||
         !append(&t, "blksize") || !append(&t, BLOCK_TEXT)) {
-        fputs("tftp: file name too long\r\n", stderr);
+        fputs("tftp: file name too long\015", stderr);
         return 1;
     }
     host = gethostbyname(argv[1]);
-    if (!host) { fprintf(stderr, "tftp: unknown host %s\r\n", argv[1]); return 1; }
+    if (!host) { fprintf(stderr, "tftp: unknown host %s\015", argv[1]); return 1; }
     t.peer.sin_family = AF_INET;
     t.peer.sin_port = htons((uint16_t)port);
     memcpy(&t.peer.sin_addr, host->h_addr, sizeof t.peer.sin_addr);
     file = fopen(argv[receive_file ? 4 : 3], receive_file ? "wb" : "rb");
     if (!file) {
-        fprintf(stderr, "tftp: can't open %s\r\n", argv[receive_file ? 4 : 3]);
+        fprintf(stderr, "tftp: can't open %s\015", argv[receive_file ? 4 : 3]);
         return 1;
     }
     t.socket = socket(AF_INET, SOCK_DGRAM, 0);
-    if (t.socket < 0) fputs("tftp: network unavailable\r\n", stderr);
+    if (t.socket < 0) fputs("tftp: network unavailable\015", stderr);
     else {
         total = receive_file ? get(&t, file) : put(&t, file);
         close(t.socket);
@@ -333,6 +333,6 @@ int main(int argc, char **argv)
         if (receive_file) (void)remove(argv[4]);
         return 1;
     }
-    printf("%ld bytes %s\r\n", total, receive_file ? "received" : "sent");
+    printf("%ld bytes %s\015", total, receive_file ? "received" : "sent");
     return 0;
 }

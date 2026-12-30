@@ -60,10 +60,10 @@ struct session {
 //-------------------------------------------------------------------------------------------------
 static void usage(void)
 {
-    fputs("Syntax: telnet host [port]\r\n"
-          "Function: interactive TCP terminal, port 23 by default\r\n"
-          "     Ctrl-]    end the session\r\n"
-          "     -?        display this help\r\n", stdout);
+    fputs("Syntax: telnet host [port]\015"
+          "Function: interactive TCP terminal, port 23 by default\015"
+          "     Ctrl-]    end the session\015"
+          "     -?        display this help\015", stdout);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -222,10 +222,10 @@ static int talk(struct session *s)
             if (receive(s, buffer, n) != 0) return 1;
             idle = 0;
         } else if (n == 0) {
-            fputs("\r\nConnection closed by the server\r\n", stdout);
+            fputs("\015Connection closed by the server\015", stdout);
             return 0;
         } else if (errno != EAGAIN) {
-            fputs("\r\nConnection lost\r\n", stderr);
+            fputs("\015Connection lost\015", stderr);
             return 1;
         }
         n = input ? (int)q9_ready(0) : 0;
@@ -234,7 +234,7 @@ static int talk(struct session *s)
             if (n > 0) {
                 int rc = type(s, keys, n);
                 if (rc < 0) return 1;
-                if (rc > 0) { fputs("\r\nSession ended\r\n", stdout); return 0; }
+                if (rc > 0) { fputs("\015Session ended\015", stdout); return 0; }
                 idle = 0;
             }
         }
@@ -267,23 +267,23 @@ int main(int argc, char **argv)
     if (argc > 1 && !strcmp(argv[1], "-?")) { usage(); return 0; }
     if (argc < 2 || argc > 3 || argv[1][0] == '-') { usage(); return 1; }
     if (argc == 3) port = atoi(argv[2]);
-    if (port <= 0 || port > PORT_LIMIT) { fputs("telnet: illegal port\r\n", stderr); return 1; }
+    if (port <= 0 || port > PORT_LIMIT) { fputs("telnet: illegal port\015", stderr); return 1; }
     host = gethostbyname(argv[1]);
-    if (!host) { fprintf(stderr, "telnet: unknown host %s\r\n", argv[1]); return 1; }
+    if (!host) { fprintf(stderr, "telnet: unknown host %s\015", argv[1]); return 1; }
     memset(&address, 0, sizeof address);
     address.sin_family = AF_INET;
     address.sin_port = htons((uint16_t)port);
     memcpy(&address.sin_addr, host->h_addr, sizeof address.sin_addr);
     memset(&s, 0, sizeof s);
     s.socket = socket(AF_INET, SOCK_STREAM, 0);
-    if (s.socket < 0) { fputs("telnet: network unavailable\r\n", stderr); return 1; }
-    printf("Trying %s...\r\n", inet_ntoa(address.sin_addr));
+    if (s.socket < 0) { fputs("telnet: network unavailable\015", stderr); return 1; }
+    printf("Trying %s...\015", inet_ntoa(address.sin_addr));
     if (connect(s.socket, (struct sockaddr *)&address, sizeof address) < 0) {
-        fputs("telnet: connection failed\r\n", stderr);
+        fputs("telnet: connection failed\015", stderr);
         close(s.socket);
         return 1;
     }
-    fputs("Connected, Ctrl-] ends the session\r\n", stdout);
+    fputs("Connected, Ctrl-] ends the session\015", stdout);
     terminal = q9_getopt(0, (char *)&saved) >= 0;
     if (terminal) {
         raw = saved;
