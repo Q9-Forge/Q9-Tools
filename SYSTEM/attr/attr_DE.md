@@ -27,6 +27,8 @@ attr [<opts>] {<path> [<opts>] <permissions>}
 
 Ohne `<permissions>`-Angabe gibt `attr` die aktuellen Flags für `<path>` bzw. für jede Zeile einer `-z`-Liste aus. Wird `<permissions>` angegeben, schaltet `-` die nachfolgenden Attribute ein und `n` schaltet sie aus (z. B. `-rwe` oder `-npwpr`). Nach einer Änderung werden die aktualisierten Attribute angezeigt, sofern `-a` nicht gesetzt ist.
 
+Eine FAT-Karte speichert nur, ob eine Datei schreibgeschützt ist. Das ist sie, sobald niemand mehr schreiben darf (`-nwnpw`). Angezeigt wird, was der Datenträger wirklich gespeichert hat.
+
 ## Beispiele
 
 ```text

@@ -10,7 +10,7 @@
  *              - Einzeiler-Modus: q9ai <frage>
  *              - Single-Connection AI-Gate ueber /x8 (EXEC, READ, WRITE).
  * Owner:       afoe / ida
- * Version:     0.30
+ * Version:     0.31
  *
  * Build on OS-9/68k:
  *   cc -o=2 -t=/r0 q9ai.c -f=/dd/CMDS/q9ai
@@ -21,19 +21,38 @@
  *   q9ai -p                    (Plain-Modus ohne ANSI)
  *   q9ai -d /x8                (anderes AI-Device)
  *   q9ai Was macht mdir        (direkte Einzelfrage)
+ *
+ * 64-Bit-Systeme (Pi 400, x86-64): Der AI-Kanal ist eine TCP-Verbindung, die
+ * die Bridge zu q9ai aufbaut; -d nennt den Port. Siehe q9ai_native.c.
+ *
+ * Edition History:
+ *   26-12-30  0.31  TCP-Kanal der 64-Bit-Systeme, UTF-8 in Ein- und Ausgabe (cla)
  */
 
+#ifdef __Q9_NATIVE64__
+#include "q9ai_native.h"
+#define AI_DEV_DEFAULT  "2099"
+#define GATE_OUT_FILE   "/dd/q9ai.out"
+#define LINK_LOST()     ai_lost()
+#define TEXT_CHAR(c)    ((c) >= 32 && (c) != 127)
+#else
 #include <stdio.h>
 #include <errno.h>
 #include <sgstat.h>
 
 #define AI_DEV_DEFAULT  "/x8"
+#define GATE_OUT_FILE   "/r0/q9ai.out"
+#define LINK_LOST()     0
+#define TEXT_CHAR(c)    ((c) >= 32 && (c) <= 126)
+#endif
+
+/* Folgebyte eines UTF-8-Zeichens: belegt keine eigene Spalte */
+#define FOLLOW_BYTE(c)  (((c) & 0xC0) == 0x80)
 #define EOT_CHAR        0x04
 #define ENQ_CHAR        0x05
 #define ACK_CHAR        0x06
 #define NAK_CHAR        0x15
 #define LINE_MAX        256
-#define GATE_OUT_FILE   "/r0/q9ai.out"
 #define GATE_MAX_BYTES  16384
 
 #define PANE_HIST       64
@@ -109,9 +128,9 @@ char ch;
         } while ((p->col & 3) != 0);
         return;
     }
-    if ((unsigned char)ch < 32 || (unsigned char)ch > 126) return;
+    if (!TEXT_CHAR((unsigned char)ch)) return;
 
-    if (p->col >= maxc) {
+    if (p->col >= maxc && (!FOLLOW_BYTE(ch) || p->col >= PANE_MAX_COL - 1)) {
         pane_newline(p);
     }
     p->lines[p->head][p->col++] = ch;
@@ -185,6 +204,28 @@ int top_row, vis_rows;
     }
 }
 
+/* Anfang des sichtbaren Teils einer Eingabe, nie mitten in einem Zeichen */
+static int visible_from(s, len, max_show)
+char *s;
+int len, max_show;
+{
+    int offset;
+
+    offset = (len > max_show) ? (len - max_show) : 0;
+    while (FOLLOW_BYTE(s[offset])) offset++;
+    return offset;
+}
+
+/* Anzahl der Spalten eines Textes */
+static int text_width(s)
+char *s;
+{
+    int n;
+
+    for (n = 0; *s; s++) if (!FOLLOW_BYTE(*s)) n++;
+    return n;
+}
+
 static void draw_input_lines()
 {
     int sh_in_row, ai_in_row, max_show, offset, cpos;
@@ -196,7 +237,7 @@ static void draw_input_lines()
     ansi_goto(sh_in_row, 1);
     max_show = g_cols - 4;
     if (max_show < 10) max_show = 10;
-    offset = (g_sh_len > max_show) ? (g_sh_len - max_show) : 0;
+    offset = visible_from(g_sh_input, g_sh_len, max_show);
     if (g_focus == 0 && !g_in_gate_prompt) {
         printf("%s[1;32m$ %s[0m%s%s[K", ESC, ESC, g_sh_input + offset, ESC);
     } else {
@@ -210,7 +251,7 @@ static void draw_input_lines()
     } else {
         max_show = g_cols - 6;
         if (max_show < 10) max_show = 10;
-        offset = (g_ai_len > max_show) ? (g_ai_len - max_show) : 0;
+        offset = visible_from(g_ai_input, g_ai_len, max_show);
         if (g_focus == 1) {
             printf("%s[1;36mYou> %s[0m%s%s[K", ESC, ESC, g_ai_input + offset, ESC);
         } else {
@@ -225,11 +266,11 @@ static void draw_input_lines()
         ansi_goto(ai_in_row, cpos);
     } else if (g_focus == 0) {
         max_show = g_cols - 4;
-        cpos = 3 + ((g_sh_len > max_show) ? max_show : g_sh_len);
+        cpos = 3 + text_width(g_sh_input + visible_from(g_sh_input, g_sh_len, max_show));
         ansi_goto(sh_in_row, cpos);
     } else {
         max_show = g_cols - 6;
-        cpos = 6 + ((g_ai_len > max_show) ? max_show : g_ai_len);
+        cpos = 6 + text_width(g_ai_input + visible_from(g_ai_input, g_ai_len, max_show));
         ansi_goto(ai_in_row, cpos);
     }
     fflush(stdout);
@@ -278,6 +319,9 @@ static int set_fd_raw(fd, sg_save)
 int fd;
 struct sgbuf *sg_save;
 {
+#ifdef __Q9_NATIVE64__
+    return ai_raw(sg_save);
+#else
     struct sgbuf sg;
 
     if (_gs_opt(fd, sg_save) < 0) return -1;
@@ -299,12 +343,16 @@ struct sgbuf *sg_save;
     sg.sg_xoff   = 0;
     _ss_opt(fd, &sg);
     return 0;
+#endif
 }
 
 static int ai_open_raw(devname, sg_save)
 char *devname;
 struct sgbuf *sg_save;
 {
+#ifdef __Q9_NATIVE64__
+    return ai_listen(devname);
+#else
     int fd;
     char junk;
 
@@ -319,6 +367,7 @@ struct sgbuf *sg_save;
         if (read(fd, &junk, 1) != 1) break;
     }
     return fd;
+#endif
 }
 
 static int ai_read_byte(fd, out_ch, max_ticks)
@@ -337,6 +386,7 @@ int max_ticks;
                 return 1;
             }
         }
+        if (LINK_LOST()) return 0;
         tsleep(2);
         idle += 2;
         if (max_ticks > 0 && idle >= max_ticks) return 0;
@@ -410,7 +460,9 @@ static int exec_to_shell_pane(cmd, show_in_pane)
 char *cmd;
 int show_in_pane;
 {
+#ifndef __Q9_NATIVE64__
     char shcmd[LINE_MAX + 64];
+#endif
     char buf[128];
     char *p;
     FILE *fp;
@@ -454,8 +506,12 @@ int show_in_pane;
     }
 
     unlink(GATE_OUT_FILE);
+#ifdef __Q9_NATIVE64__
+    rc = ai_run(cmd, GATE_OUT_FILE);
+#else
     sprintf(shcmd, "%s >>>%s", cmd, GATE_OUT_FILE);
     rc = system(shcmd);
+#endif
 
     if (g_split) {
         fp = fopen(GATE_OUT_FILE, "r");
@@ -514,6 +570,7 @@ char *arg;
         ch = 'n';
         for (;;) {
             if (_gs_rdy(0) > 0 && read(0, &ch, 1) == 1) break;
+            if (LINK_LOST()) break;
             tsleep(2);
         }
         g_in_gate_prompt = 0;
@@ -724,7 +781,7 @@ int max_idle_ticks;
         }
         tsleep(2);
         idle += 2;
-        if (idle >= max_idle_ticks) {
+        if (LINK_LOST() || idle >= max_idle_ticks) {
             if (g_split) redraw_ai_pane();
             else fflush(stdout);
             return 0;
@@ -770,7 +827,7 @@ int ai_fd;
 
     ai_send_line(ai_fd, "/hello");
     if (!ai_read_reply(ai_fd, 300)) {
-        pane_puts(&g_ai_pane, "[Hinweis: AI-Bridge antwortet noch nicht auf /x8]\n");
+        pane_puts(&g_ai_pane, "[Hinweis: AI-Bridge antwortet noch nicht]\n");
         redraw_ai_pane();
     }
 
@@ -803,9 +860,11 @@ int ai_fd;
         }
         if (ch == 0x08 || ch == 0x7F) { /* Backspace / DEL */
             if (g_focus == 0 && g_sh_len > 0) {
+                while (g_sh_len > 1 && FOLLOW_BYTE(g_sh_input[g_sh_len - 1])) g_sh_len--;
                 g_sh_input[--g_sh_len] = '\0';
                 draw_input_lines();
             } else if (g_focus == 1 && g_ai_len > 0) {
+                while (g_ai_len > 1 && FOLLOW_BYTE(g_ai_input[g_ai_len - 1])) g_ai_len--;
                 g_ai_input[--g_ai_len] = '\0';
                 draw_input_lines();
             }
@@ -865,7 +924,7 @@ int ai_fd;
             }
             continue;
         }
-        if ((unsigned char)ch >= 32 && (unsigned char)ch <= 126) {
+        if (TEXT_CHAR((unsigned char)ch)) {
             if (g_focus == 0) {
                 if (g_sh_len < LINE_MAX - 2) {
                     g_sh_input[g_sh_len++] = ch;
@@ -930,6 +989,9 @@ char *argv[];
 
     fd = ai_open_raw(dev, &sg_orig);
     if (fd < 0) {
+#ifdef __Q9_NATIVE64__
+        exit(1);        /* bereits gemeldet */
+#endif
         fprintf(stderr, "q9ai: kann %s nicht oeffnen (Error #%d).\n", dev, errno);
         fprintf(stderr, "Hinweis: Laeuft noch tsmon auf %s?\n", dev);
         exit(errno ? errno : 1);
@@ -1001,6 +1063,7 @@ char *argv[];
         printf("Q9-AI beendet.\n");
     }
 
+    unlink(GATE_OUT_FILE);
     _ss_opt(fd, &sg_orig);
     close(fd);
     exit(0);

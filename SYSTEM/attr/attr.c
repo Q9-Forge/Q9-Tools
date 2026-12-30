@@ -3,7 +3,7 @@
 //
 // Description: Display or change the attributes (permission bits) of files and directories.
 // Owner:       afoe / cla
-// Version:     0.12
+// Version:     0.13
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //
@@ -14,6 +14,7 @@
 // 26-08-04| 0.10| Initial version                                                          | cla
 // 26-11-25| 0.11| File and function headers, comments in English                           | cla
 // 26-11-26| 0.12| Reword usage and diagnostic messages                                     | gud
+// 26-12-30| 0.13| Show the flags a volume kept; group flags of the 64-bit systems          | cla
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <stdio.h>
@@ -21,6 +22,12 @@
 #include <string.h>
 #include <modes.h>
 #include <UNIX/stat.h>
+
+#ifdef __Q9_NATIVE64__
+#define GROUP_SHIFT     4
+#define PUBLIC_FLAGS    (S_IOREAD | S_IOWRITE | S_IOEXEC)
+#define GROUP_FLAGS     (PUBLIC_FLAGS >> GROUP_SHIFT)
+#endif
 
 extern int stat(const char *, struct stat *);
 extern int chmod(const char *, int);
@@ -145,10 +152,16 @@ static int process_path(const char *path, const char *permissions,
                     permissions);
             return 1;
         }
+#ifdef __Q9_NATIVE64__
+        /* These volumes also have group flags, which are not shown: they follow the public ones. */
+        mode = (mode & ~GROUP_FLAGS) | ((mode & PUBLIC_FLAGS) >> GROUP_SHIFT);
+#endif
         if (chmod(path, (int)mode) != 0) {
             fprintf(stderr, "failed to update file attributes.\015");
             return 1;
         }
+        /* A volume may not store every flag: show what it kept. */
+        if (stat(path, &info) == 0) mode = info.st_mode;
     }
     if (!options->no_print)
         print_attributes(path, mode);
