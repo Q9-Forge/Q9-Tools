@@ -4,7 +4,7 @@
 // Description: Concatenate files to standard output (UNIX cat) with the usual options for line
 //              numbers, squeezing empty lines and making control characters visible.
 // Owner:       afoe / ada
-// Version:     0.11
+// Version:     0.12
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //
@@ -14,9 +14,13 @@
 //---------+-----+--------------------------------------------------------------------------+------
 // 26-12-08| 0.10| Initial version                                                          | ada
 // 26-12-13| 0.11| File-scope variables in struct q9_globals (Q9G) for x86 and ESP32        | afoe
+// 26-12-30| 0.12| Lines that end with LF start at the left margin on a terminal            | cla
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include "../common/unix.h"
+#if !(defined(Q9_TOOL_RUNTIME) && Q9_TOOL_RUNTIME)
+extern int _os_getstat(int, int, char *);
+#endif
 
 // Command line options.
 struct options {
@@ -35,6 +39,8 @@ struct q9_globals {
     int32_t line_number;     // number of the last numbered line
     int at_line_start;   // the next character starts a line
     int empty_lines;         // empty lines seen in a row
+    int terminal;            // standard output is a terminal
+    int after_cr;            // the last character was CR
 };
 Q9_GLOBALS_DEFINE;
 
@@ -59,6 +65,22 @@ static void usage(void)
     fputs("     -T   display tab characters as ^I" U_NL, stdout);
     fputs("     -u   ignored (output is unbuffered enough)" U_NL, stdout);
     fputs("     -v   display control characters with ^ and M- notation" U_NL, stdout);
+}
+
+//-------------------------------------------------------------------------------------------------
+// Function:    stdout_is_terminal
+// Description: Check if standard output is an SCF path.
+// Parameter:   void                                    no parameter
+// Return:      int                                     1 for a terminal, 0 for a file or pipe
+//-------------------------------------------------------------------------------------------------
+static int stdout_is_terminal(void)
+{
+#if defined(Q9_TOOL_RUNTIME) && Q9_TOOL_RUNTIME
+    return isatty(1);
+#else
+    char options[128];
+    return _os_getstat(1, 0, options) == 0 && options[0] == 0;
+#endif
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -94,9 +116,31 @@ static void put_visible(int value, const struct options *options)
 }
 
 //-------------------------------------------------------------------------------------------------
+// Function:    for_terminal
+// Description: Replace the line ends LF and CR LF by CR, which starts a new line on a Q9 terminal.
+//              Files and pipes get the bytes unchanged.
+// Parameter:   char *buffer                            text, changed in place
+//              size_t count                            number of bytes
+// Return:      size_t                                  number of bytes to write
+//-------------------------------------------------------------------------------------------------
+static size_t for_terminal(char *buffer, size_t count)
+{
+    size_t from, to = 0;
+
+    if (!Q9G.terminal) return count;
+    for (from = 0; from < count; ++from) {
+        char value = buffer[from];
+        int paired = value == '\012' && Q9G.after_cr;
+        Q9G.after_cr = value == '\015';
+        if (!paired) buffer[to++] = value == '\012' ? '\015' : value;
+    }
+    return to;
+}
+
+//-------------------------------------------------------------------------------------------------
 // Function:    cat_stream
 // Description: Copy one input stream to standard output, applying the options. A line ends
-//              with CR (Q9) or LF; the end character is written unchanged.
+//              with CR (Q9) or LF; the end character is only changed for a terminal.
 // Parameter:   FILE *input                             open input
 //              const struct options *options           command line options
 // Return:      void                                    no return
@@ -111,10 +155,16 @@ static void cat_stream(FILE *input, const struct options *options)
     plain = !options->number && !options->number_nonblank && !options->squeeze &&
             !options->show_ends && !options->show_tabs && !options->show_nonprinting;
     if (plain) {
-        while ((count = fread(buffer, 1, sizeof buffer, input)) > 0) fwrite(buffer, 1, count, stdout);
+        while ((count = fread(buffer, 1, sizeof buffer, input)) > 0) {
+            count = for_terminal(buffer, count);
+            if (count > 0) fwrite(buffer, 1, count, stdout);
+        }
         return;
     }
     while ((value = fgetc(input)) != EOF) {
+        buffer[0] = (char)value;
+        if (for_terminal(buffer, 1) == 0) continue;
+        value = (unsigned char)buffer[0];
         if (value == '\015' || value == '\012') {
             if (Q9G.at_line_start) {
                 if (options->squeeze && ++Q9G.empty_lines > 1) continue;
@@ -153,6 +203,7 @@ int main(int argc, char **argv)
 
     memset(&Q9G, 0, sizeof Q9G);                // the tool storage is not cleared (x86, ESP32)
     Q9G.at_line_start = 1;
+    Q9G.terminal = stdout_is_terminal();
     memset(&options, 0, sizeof options);
     for (arg = 1; arg < argc; ++arg) {
         text = argv[arg];

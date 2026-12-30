@@ -421,6 +421,7 @@ int ungetc(int c, FILE *file)
     file_eof[fd] = 0;
     return (unsigned char)c;
 }
+#define HEAP_GROW_MIN 1024U
 /* The ports have no process environment yet (see SYSTEM/printenv). */
 void q9_runtime_set_params(const char *parameters, uint32_t param_size)
 {
@@ -428,6 +429,8 @@ void q9_runtime_set_params(const char *parameters, uint32_t param_size)
     st->params = parameters;
     st->param_size = param_size;
     st->env_buf = NULL;
+    st->heap = NULL;
+    st->heap_grow = HEAP_GROW_MIN;
 }
 
 char *getenv(const char *name)
@@ -744,20 +747,7 @@ size_t fwrite(const void *buffer,size_t size,size_t count,FILE *file)
     }
     return done/size;
 }
-void *malloc(size_t size)
-{
-    if(size>UINT32_MAX-16)return NULL;
-    struct result r=service(Q9A_SRQMEM,size+16,0);
-    if(r.value<0)return NULL;
-    uint64_t *p=(void *)(uintptr_t)r.value; *p=r.extra;
-    return (unsigned char *)p+16;
-}
-void free(void *ptr)
-{
-    if(!ptr)return;
-    uint64_t *p=(void *)((unsigned char *)ptr-16);
-    (void)service(Q9A_SRTMEM,(uintptr_t)p,*p);
-}
+#include "heap.h"
 char *strrchr(const char *s,int value)
 { const char *last=NULL; do { if(*s==(char)value)last=s; }while(*s++); return (char *)last; }
 long atol(const char *s) { return strtol(s,NULL,10); }
@@ -784,7 +774,7 @@ void *realloc(void *p,size_t size)
 {
     if(!p)return malloc(size);
     if(!size){free(p);return NULL;}
-    size_t old=(size_t)*(uint64_t *)((unsigned char *)p-16)-16;
+    size_t old=heap_size(p);
     if(old>=size)return p;
     void *next=malloc(size);if(next){memcpy(next,p,old);free(p);}return next;
 }
