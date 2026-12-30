@@ -84,7 +84,13 @@ static int palette_next(int cur, int dir)
 }
 static Line *lines;
 static size_t count, capacity, row, col, top, left, prev_row, drawn_top;
-static int rows = 24, cols = 80, insert = 1, modified, default_eol = 1, show_numbers;
+/* Line ends: 1 LF, 2 CR LF, 3 CR. A new file gets the one of the system. Q9 text files use CR. */
+#if (defined(Q9_TOOL_RUNTIME) && Q9_TOOL_RUNTIME) || defined(Q9_OS9)
+#define NEW_FILE_EOL 3
+#else
+#define NEW_FILE_EOL 1
+#endif
+static int rows = 24, cols = 80, insert = 1, modified, default_eol = NEW_FILE_EOL, show_numbers;
 static int lang_de, menu_open, menu_idx, menu_item;
 static int find_mode, find_hl;
 static char find_buf[128];
