@@ -442,5 +442,10 @@
         "-Wno-unused-function"
       ]
     }
+  },
+  "dcheck": {
+    "source": "SYSTEM/dcheck/dcheck.c",
+    "stack": 16384,
+    "native_only": true
   }
 }

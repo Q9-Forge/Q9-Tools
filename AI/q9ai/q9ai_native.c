@@ -178,7 +178,7 @@ int ai_listen(const char *port)
         (void)q9_close((uint32_t)control);
     }
     ai_printf("Warte auf die AI-Bridge, Port %d. Ctrl-C bricht ab.\n"
-              "Auf dem Rechner mit der KI starten:\n  q9ai_bridge.py --host %u.%u.%u.%u --port %d\n",
+              "Auf dem Rechner mit der KI starten:\n  q9ai_bridge.py --native --host %u.%u.%u.%u --port %d\n",
               number, info.address[0], info.address[1], info.address[2], info.address[3], number);
     (void)ai_flush();
     while (!connected()) if (q9_sleep(POLL_TICKS) < 0) return -1;

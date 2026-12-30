@@ -118,13 +118,6 @@
     },
     {
       "role": "unavailable",
-      "reason": "Requires raw RBF disk and allocation-map APIs.",
-      "paths": [
-        "SYSTEM/dcheck"
-      ]
-    },
-    {
-      "role": "unavailable",
       "reason": "native event-table services are not implemented.",
       "paths": [
         "SYSTEM/events"
