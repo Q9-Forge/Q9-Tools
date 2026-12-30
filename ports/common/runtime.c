@@ -813,6 +813,8 @@ int rename(const char *old,const char *new)
     }
     strcpy(names.old_name,leaf);strcpy(names.new_name,dest);
     int64_t fd=service(Q9A_I_OPEN,(uintptr_t)parent,Q9A_MODE_DIR|3U).value;
+    /* The native volumes open directories for reading only and still rename. */
+    if(fd<0) fd=service(Q9A_I_OPEN,(uintptr_t)parent,Q9A_MODE_DIR|1U).value;
     if(fd<0) return -1;
     int64_t result=service4(Q9A_I_SETSTT,fd,Q9A_SS_RENAME,(uintptr_t)&names,sizeof(names)).value;
     int64_t closed=service(Q9A_I_CLOSE,fd,0).value;
