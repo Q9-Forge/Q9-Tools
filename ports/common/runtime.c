@@ -849,6 +849,8 @@ long q9_debug_readline(char *line,unsigned long capacity)
     return (long)n;
 }
 
+int vsnprintf(char *out,size_t size,const char *format,va_list args)
+{ return format_output(NULL,out,size,format,args); }
 int snprintf(char *out,size_t size,const char *format,...)
 { va_list ap;va_start(ap,format);int n=format_output(NULL,out,size,format,ap);va_end(ap);return n; }
 

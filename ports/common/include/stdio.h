@@ -33,6 +33,7 @@ void rewind(FILE *);
 int puts(const char *);
 int sprintf(char *,const char *,...) __attribute__((format(printf,2,3)));
 int snprintf(char *,size_t,const char *,...) __attribute__((format(printf,3,4)));
+int vsnprintf(char *,size_t,const char *,va_list);
 int remove(const char *);
 int rename(const char *,const char *);
 #define putc(c,f) fputc((c),(f))
