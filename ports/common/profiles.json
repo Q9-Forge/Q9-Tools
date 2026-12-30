@@ -16,6 +16,10 @@
       "source": "SYSTEM/volume/volume.c",
       "profile": "graphical"
     },
+    "setkey": {
+      "source": "SYSTEM/setkey/setkey.c",
+      "profile": "graphical"
+    },
     "gplist": {
       "source": "SYSTEM/gplist/gplist.c",
       "profile": "graphical"
