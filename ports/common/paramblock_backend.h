@@ -246,7 +246,11 @@ static struct result service4(unsigned int code,uint64_t a,uint64_t b,uint64_t c
     case Q9A_SLEEP: rc=q9_sleep(a);break;
     case Q9A_I_GETSTT:
         if(b==0)rc=q9_getstat(a,Q9A_SS_SCFOPT,(void *)(uintptr_t)c);
-        else if(b==2 || b==5) { uint32_t v=0;rc=q9_getstat(a,b,&v);if(!rc)rc=v; }
+        else if (b == 2 || b == 5 || b == Q9A_SS_WSIZE) {
+            uint32_t value = 0;
+            rc = q9_getstat(a, b, &value);
+            if (!rc) rc = value;
+        }
         else rc=q9_getstat(a,b,(void *)(uintptr_t)c);
         break;
     case Q9A_I_SETSTT:
@@ -302,7 +306,7 @@ struct result q9_program_service(unsigned op,uint64_t a,uint64_t b,uint64_t c,ui
         if(rc<0)return (struct result){rc,0};
         return (struct result){(uint32_t)(seconds*100U+(ticks&65535U)),0};
     }
-    if(op==Q9A_I_GETSTT && (b==Q9A_SS_WSIZE || b==Q9A_SS_READY ||
+    if(op==Q9A_I_GETSTT && (b==Q9A_SS_READY ||
         b==Q9A_SS_SND_MASTER || b==Q9A_SS_SND_FORMAT || b==Q9A_SS_SND_VOLUME ||
         b==Q9A_SS_SND_OUTPUTS || b==Q9A_SS_SND_CONNECTED || b==Q9A_SS_SND_OUTPUT ||
         b==Q9A_SS_SND_SPACE || b==Q9A_SS_SND_PENDING)) {
