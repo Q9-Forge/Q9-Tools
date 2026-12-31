@@ -1,4 +1,12 @@
 {
+  "wallpaper": {
+    "source": "MEDIA/wallpaper/wallpaper.c",
+    "stack": 32768,
+    "paramblock_data": 16384,
+    "native_only": true,
+    "paramblock_targets": ["arm32"],
+    "warnings": {"gcc": ["-Wno-unused-function", "-Wno-unused-value"]}
+  },
   "alias": {
     "source": "SYSTEM/alias/alias.c",
     "stack": 8192

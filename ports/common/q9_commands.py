@@ -27,10 +27,10 @@ def _check_checkout():
     inventory()
 
 
-def commands(*, native):
+def commands(*, native, target=None):
     _check_checkout()
     return {name: item for name,item in _load('commands').items()
-            if native or not item.get('native_only')}
+            if native or not item.get('native_only') or target in item.get('paramblock_targets', ())}
 
 
 def data_size(item):
@@ -122,6 +122,9 @@ def documentation():
     lines.append(f'| All four ports ({len(base)}) | {listing(base)} |')
     if native.keys() != base.keys():
         lines.append(f'| ARM64 and RV64 additions ({len(native)-len(base)}) | {listing(native.keys()-base.keys())} |')
+    arm32 = commands(native=False, target='arm32')
+    if arm32.keys() != base.keys():
+        lines.append(f'| ARM32 graphical additions ({len(arm32)-len(base)}) | {listing(arm32.keys()-base.keys())} |')
     lines.extend(['', '## Specialized programs', '', '| Image | Commands |', '|---|---|'])
     for role, label in [('shared','PC and Pi 400'), ('graphical','Graphical distributions'),
                         ('native','ARM64'), ('pi400','Pi 400'), ('pc','PC')]:
