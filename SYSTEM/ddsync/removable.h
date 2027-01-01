@@ -96,6 +96,7 @@ static int allowed(const char *path,unsigned size)
            named(path,"CMDS/","") || named(path,"SCRIPTS/","") ||
            named(path,"GAMES/",".z3") || named(path,"SYS/FONTS/",".fnt") ||
            named(path,"SYS/KEYMAPS/","") ||
+           named(path,"AUDIO/",".wav") || named(path,"IMAGES/",".jpg") ||
            equal(path,"SYS/CURSORS/arrow.cur") || equal(path,"SYS/CURSORS/resize.cur") ||
            equal(path,"SYS/CURSORS/edges.cur");
 }
