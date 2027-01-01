@@ -31,4 +31,5 @@ static inline const char *q9_path_mode(unsigned mode)
 struct q9a_path_info;
 int q9_path_report(u_int32, struct q9a_path_info *, u_int32, u_int32);
 error_code _os_gs_size(u_int32, u_int32 *);
+error_code _os_gs_dsize(u_int32, u_int32 *);
 #endif

@@ -17,7 +17,9 @@ class CatalogTests(unittest.TestCase):
         native = catalog.commands(native=True)
         self.assertEqual(native['fbrowse']['source'], 'APPS/fbrowse/fbrowse.c')
         self.assertNotIn('fbrowse', base)
-        self.assertEqual({name: entry for name, entry in native.items() if name != 'fbrowse'}, base)
+        self.assertEqual({name: entry for name, entry in native.items()
+                          if not entry.get('native_only')}, base)
+        self.assertTrue({'attr', 'df', 'ps', 'touch', 'who'} <= native.keys() - base.keys())
         self.assertTrue({'devs', 'paths', 'pd'} <= base.keys())
         for selection in (base, native):
             self.assertEqual(selection['alias']['source'], 'SYSTEM/alias/alias.c')

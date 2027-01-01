@@ -22,6 +22,8 @@ touch [<opts>] {<path> [<opts>]}
 
 Existiert eine Datei noch nicht, legt `touch` sie mit Lese- und Schreibrechten für den Eigentümer an, sofern `-c` nicht angegeben ist. Ohne `-q` bricht der Befehl beim ersten Fehler ab.
 
+Ist die Uhr nicht gestellt, legt `touch` fehlende Dateien an, ändert aber keine Zeitstempel. Die Uhr stellen `sntp` oder `setime`.
+
 ## Beispiele
 
 ```text

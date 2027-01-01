@@ -3,7 +3,7 @@
 //
 // Description: Copy the contents of files to standard output.
 // Owner:       afoe / cla
-// Version:     0.14
+// Version:     0.15
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //
@@ -16,13 +16,12 @@
 // 26-11-26| 0.12| Reword usage and diagnostic messages                                     | gud
 // 26-11-30| 0.13| Document the current handling of -x                                     | codex
 // 26-12-12| 0.14| Use ReadLn and WritLn for ARM64 file listings                            | codex
+// 26-12-30| 0.15| Lines that end with LF start at the left margin on a terminal            | cla
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <stdio.h>
 #include <string.h>
-#ifdef __Q9_NATIVE64__
-#include <modes.h>
-#endif
+#include "../../include/q9_line_ends.h"
 
 //-------------------------------------------------------------------------------------------------
 // Function:    usage
@@ -51,6 +50,8 @@ static int list_one(const char *path)
     path_id input;
     char buffer[512];
     int status = 0;
+    int terminal = q9_stdout_is_terminal();
+    int after_cr = 0;
 
     if (_os_open(path, FAM_READ, &input)) {
         fprintf(stderr, "unable to open '%s'\015", path);
@@ -64,6 +65,7 @@ static int list_one(const char *path)
             status = 1;
             break;
         }
+        if (terminal) count = (u_int32)q9_terminal_lines(buffer, count, &after_cr);
         /* SCF supplies the line feed according to PD.ALF. A long record
            can span several reads without an extra terminator. */
         u_int32 sent = 0;
@@ -83,17 +85,21 @@ static int list_one(const char *path)
     FILE *input;
     char buffer[512];
     size_t count;
+    int terminal = q9_stdout_is_terminal();
+    int after_cr = 0;
 
     input = fopen(path, "r");
     if (input == NULL) {
         fprintf(stderr, "unable to open '%s'\015", path);
         return 1;
     }
-    while ((count = fread(buffer, 1, sizeof buffer, input)) > 0)
-        if (fwrite(buffer, 1, count, stdout) != (size_t)count) {
+    while ((count = fread(buffer, 1, sizeof buffer, input)) > 0) {
+        if (terminal) count = q9_terminal_lines(buffer, count, &after_cr);
+        if (count > 0 && fwrite(buffer, 1, count, stdout) != (size_t)count) {
             fclose(input);
             return 1;
         }
+    }
     fclose(input);
     return 0;
 #endif
