@@ -3,7 +3,7 @@
 //
 // Description: Resolve a service name and protocol to its port through NetDB.
 // Owner:       afoe / cla
-// Version:     0.11
+// Version:     0.12
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //
@@ -13,10 +13,13 @@
 //---------+-----+--------------------------------------------------------------------------+------
 // 26-08-10| 0.10| Initial version                                                          | cla
 // 26-11-25| 0.11| File and function headers, comments in English                           | cla
+// 26-12-30| 0.12| Port taken from network byte order                                       | cla
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include <stdio.h>
 #include <string.h>
+#include <SPF/BSD/sys/types.h>
+#include <SPF/BSD/netinet/in.h>
 #include <SPF/BSD/netdb.h>
 
 //-------------------------------------------------------------------------------------------------
@@ -34,4 +37,4 @@ static void usage(void){fputs("Syntax: service name protocol\015Function: resolv
 //              char **argv                             command line arguments
 // Return:      int                                     0 on success, 1 on error
 //-------------------------------------------------------------------------------------------------
-int main(int argc,char **argv){struct servent*s;if(argc>1&&!strcmp(argv[1],"-?")){usage();return 0;}if(argc!=3){usage();return 1;}s=getservbyname(argv[1],argv[2]);if(!s){fputs("service not found\015",stderr);return 1;}printf("%s/%s: port %d\015",s->s_name,s->s_proto,s->s_port);return 0;}
+int main(int argc,char **argv){struct servent*s;if(argc>1&&!strcmp(argv[1],"-?")){usage();return 0;}if(argc!=3){usage();return 1;}s=getservbyname(argv[1],argv[2]);if(!s){fputs("service not found\015",stderr);return 1;}printf("%s/%s: port %d\015",s->s_name,s->s_proto,ntohs((u_short)s->s_port));return 0;}

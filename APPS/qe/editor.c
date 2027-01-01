@@ -84,7 +84,13 @@ static int palette_next(int cur, int dir)
 }
 static Line *lines;
 static size_t count, capacity, row, col, top, left, prev_row, drawn_top;
-static int rows = 24, cols = 80, insert = 1, modified, default_eol = 1, show_numbers;
+/* Line ends: 1 LF, 2 CR LF, 3 CR. A new file gets the one of the system. Q9 text files use CR. */
+#if (defined(Q9_TOOL_RUNTIME) && Q9_TOOL_RUNTIME) || defined(Q9_OS9)
+#define NEW_FILE_EOL 3
+#else
+#define NEW_FILE_EOL 1
+#endif
+static int rows = 24, cols = 80, insert = 1, modified, default_eol = NEW_FILE_EOL, show_numbers;
 static int lang_de, menu_open, menu_idx, menu_item;
 static int find_mode, find_hl;
 static char find_buf[128];
@@ -109,6 +115,8 @@ static Line *undo_rec_old_lines;
 static int sel_active; /* 0 = none, 1 = stream, 2 = block */
 static int sel_sticky; /* 1 = actively dragging with arrows */
 static int sel_pinned; /* 1 = frozen selection, stays while cursor moves */
+#define UTF8_MAX 4
+static int unread_key = -1; /* key that ended an incomplete character */
 static size_t sel_row, sel_col, sel_vcol, blk_vcol;
 static size_t sel_erow, sel_ecol, sel_evcol;
 static void sync_vcol(void);
@@ -270,6 +278,19 @@ static int export_ansi(void)
 static int is_utf8_cont(unsigned char c)
 {
     return (c & 0xc0) == 0x80;
+}
+/* Offsets of the characters next to an offset. Continuation bytes belong to the byte before them. */
+static size_t char_next(const char *text, size_t length, size_t at)
+{
+    if (at < length) at++;
+    while (at < length && is_utf8_cont((unsigned char)text[at])) at++;
+    return at;
+}
+static size_t char_prev(const char *text, size_t at)
+{
+    if (at) at--;
+    while (at && is_utf8_cont((unsigned char)text[at])) at--;
+    return at;
 }
 static int utf8_cols(const char *s)
 {
@@ -925,6 +946,39 @@ static int pad_to_vcol(Line *l, size_t target_v)
     }
     col = col_from_visual(l, target_v);
     return 1;
+}
+/* Remove the character at the cursor. */
+static void delete_character(Line *l)
+{
+    size_t next = char_next(l->data, l->len, col);
+    memmove(l->data + col, l->data + next, l->len - next);
+    l->len -= next - col;
+    sync_vcol();
+}
+/* Put a typed character at the cursor. Overwriting replaces one character of any length. */
+static int type_character(Line *l, const char *text, size_t n)
+{
+    size_t next = insert ? col : char_next(l->data, l->len, col);
+    if (!reserve_line(l, l->len + n)) return 0;
+    memmove(l->data + col + n, l->data + next, l->len - next);
+    memcpy(l->data + col, text, n);
+    l->len = l->len - (next - col) + n;
+    col += n;
+    sync_vcol();
+    return 1;
+}
+/* Collect the remaining bytes of a typed character, so that it is one change and one undo step. */
+static size_t read_character(int key, char *text)
+{
+    size_t need = key < 0xc2 || key > 0xf4 ? 1 : key < 0xe0 ? 2 : key < 0xf0 ? 3 : UTF8_MAX, n = 0;
+    text[n++] = (char)key;
+    while (n < need) {
+        int c = term_read_timeout(40);
+        if (c < 0) break;
+        if (!is_utf8_cont((unsigned char)c)) { unread_key = c; break; }
+        text[n++] = (char)c;
+    }
+    return n;
 }
 static void begin_selection(int mode)
 {
@@ -1777,12 +1831,13 @@ static int paste_segment(Line *l, size_t at, const char *src, size_t len)
         memcpy(l->data + at, src, len);
         l->len += len;
     } else {
-        size_t end = at + len;
-        if (end > l->len) {
-            if (!reserve_line(l, end)) return 0;
-            l->len = end;
-        }
+        /* Replace as many characters as the text has. */
+        size_t end = at, i;
+        for (i = 0; i < len; i = char_next(src, len, i)) end = char_next(l->data, l->len, end);
+        if (!reserve_line(l, l->len + len)) return 0;
+        memmove(l->data + at + len, l->data + end, l->len - end);
         memcpy(l->data + at, src, len);
+        l->len = l->len - (end - at) + len;
     }
     return 1;
 }
@@ -2042,16 +2097,16 @@ static int execute_macro(int idx)
                 else if (strcmp(cmd, "EOL") == 0) { col = lines[row].len; sync_vcol(); }
                 else if (strcmp(cmd, "UP") == 0) { if (row > 0) { row--; col = col_from_visual(&lines[row], blk_vcol); } }
                 else if (strcmp(cmd, "DOWN") == 0) { if (row + 1 < count) { row++; col = col_from_visual(&lines[row], blk_vcol); } }
-                else if (strcmp(cmd, "LEFT") == 0) { if (col > 0) { col--; sync_vcol(); } else if (row > 0) { row--; col = lines[row].len; sync_vcol(); } }
-                else if (strcmp(cmd, "RIGHT") == 0) { if (col < lines[row].len) { col++; sync_vcol(); } else if (row + 1 < count) { row++; col = 0; sync_vcol(); } }
+                else if (strcmp(cmd, "LEFT") == 0) { if (col > 0) { col = char_prev(lines[row].data, col); sync_vcol(); } else if (row > 0) { row--; col = lines[row].len; sync_vcol(); } }
+                else if (strcmp(cmd, "RIGHT") == 0) { if (col < lines[row].len) { col = char_next(lines[row].data, lines[row].len, col); sync_vcol(); } else if (row + 1 < count) { row++; col = 0; sync_vcol(); } }
                 else if (strcmp(cmd, "NL") == 0) { if (!split_line()) { undo_cancel(); return 0; } blk_vcol = 0; }
                 else if (strcmp(cmd, "DEL") == 0) {
                     Line *l = &lines[row];
-                    if (col < l->len) { memmove(l->data + col, l->data + col + 1, l->len - col - 1); l->len--; sync_vcol(); }
+                    if (col < l->len) delete_character(l);
                     else if (row + 1 < count) { join_next(row); sync_vcol(); }
                 } else if (strcmp(cmd, "BS") == 0) {
                     Line *l = &lines[row];
-                    if (col > 0) { memmove(l->data + col - 1, l->data + col, l->len - col); l->len--; col--; sync_vcol(); }
+                    if (col > 0) { col = char_prev(l->data, col); delete_character(l); }
                     else if (row > 0) { size_t pos = lines[row - 1].len; if (join_next(row - 1)) { row--; col = pos; sync_vcol(); } }
                 } else if (strcmp(cmd, "INDENT") == 0) {
                     if (indent_len && !macro_insert_text(indent_buf, indent_len)) { undo_cancel(); return 0; }
@@ -2230,19 +2285,17 @@ static void handle_macro_key(int key, int *full_p)
             size_t nl = strlen(macro_ed_name);
             if (macro_name_cur > nl) macro_name_cur = nl;
             if (key == 1002) { macro_field = 1; return; }
-            if (key == 1004 && macro_name_cur > 0) { macro_name_cur--; return; }
-            if (key == 1003 && macro_name_cur < nl) { macro_name_cur++; return; }
+            if (key == 1004 && macro_name_cur > 0) { macro_name_cur = char_prev(macro_ed_name, macro_name_cur); return; }
+            if (key == 1003 && macro_name_cur < nl) { macro_name_cur = char_next(macro_ed_name, nl, macro_name_cur); return; }
             if (key == 1005) { macro_name_cur = 0; return; }
             if (key == 1006) { macro_name_cur = nl; return; }
             if (key == 127 || key == 8) {
-                if (macro_name_cur > 0) {
-                    memmove(macro_ed_name + macro_name_cur - 1, macro_ed_name + macro_name_cur, nl - macro_name_cur + 1);
-                    macro_name_cur--;
-                }
+                size_t from = char_prev(macro_ed_name, macro_name_cur);
+                memmove(macro_ed_name + from, macro_ed_name + macro_name_cur, nl - macro_name_cur + 1);
+                macro_name_cur = from;
             } else if (key == 1008) {
-                if (macro_name_cur < nl) {
-                    memmove(macro_ed_name + macro_name_cur, macro_ed_name + macro_name_cur + 1, nl - macro_name_cur);
-                }
+                size_t next = char_next(macro_ed_name, nl, macro_name_cur);
+                memmove(macro_ed_name + macro_name_cur, macro_ed_name + next, nl - next + 1);
             } else if (key >= 32 && key <= 255 && key != 127 && key != '|' && nl + 1 < MACRO_NAME_MAX) {
                 memmove(macro_ed_name + macro_name_cur + 1, macro_ed_name + macro_name_cur, nl - macro_name_cur + 1);
                 macro_ed_name[macro_name_cur++] = (char)key;
@@ -2253,9 +2306,9 @@ static void handle_macro_key(int key, int *full_p)
             size_t bl = strlen(macro_ed_body);
             if (macro_body_cur > bl) macro_body_cur = bl;
             if (key == 1004) {
-                if (macro_body_cur > 0) macro_body_cur--;
+                macro_body_cur = char_prev(macro_ed_body, macro_body_cur);
             } else if (key == 1003) {
-                if (macro_body_cur < bl) macro_body_cur++;
+                macro_body_cur = char_next(macro_ed_body, bl, macro_body_cur);
             } else if (key == 1005) {
                 while (macro_body_cur > 0 && macro_ed_body[macro_body_cur - 1] != '\n') macro_body_cur--;
             } else if (key == 1006) {
@@ -2268,6 +2321,7 @@ static void handle_macro_key(int key, int *full_p)
                 ps = ls - 1;
                 while (ps > 0 && macro_ed_body[ps - 1] != '\n') ps--;
                 macro_body_cur = (ps + coloff < ls) ? (ps + coloff) : (ls - 1);
+                while (macro_body_cur > ps && is_utf8_cont((unsigned char)macro_ed_body[macro_body_cur])) macro_body_cur--;
             } else if (key == 1002) {
                 size_t ls = macro_body_cur, le = macro_body_cur, coloff, ns, ne;
                 while (ls > 0 && macro_ed_body[ls - 1] != '\n') ls--;
@@ -2277,16 +2331,15 @@ static void handle_macro_key(int key, int *full_p)
                     ns = le + 1; ne = ns;
                     while (ne < bl && macro_ed_body[ne] != '\n') ne++;
                     macro_body_cur = (ns + coloff <= ne) ? (ns + coloff) : ne;
+                    while (macro_body_cur > ns && is_utf8_cont((unsigned char)macro_ed_body[macro_body_cur])) macro_body_cur--;
                 }
             } else if (key == 127 || key == 8) {
-                if (macro_body_cur > 0) {
-                    memmove(macro_ed_body + macro_body_cur - 1, macro_ed_body + macro_body_cur, bl - macro_body_cur + 1);
-                    macro_body_cur--;
-                }
+                size_t from = char_prev(macro_ed_body, macro_body_cur);
+                memmove(macro_ed_body + from, macro_ed_body + macro_body_cur, bl - macro_body_cur + 1);
+                macro_body_cur = from;
             } else if (key == 1008) {
-                if (macro_body_cur < bl) {
-                    memmove(macro_ed_body + macro_body_cur, macro_ed_body + macro_body_cur + 1, bl - macro_body_cur);
-                }
+                size_t next = char_next(macro_ed_body, bl, macro_body_cur);
+                memmove(macro_ed_body + macro_body_cur, macro_ed_body + next, bl - next + 1);
             } else if ((key == 13 || key == 10) && bl + 1 < MACRO_BODY_MAX) {
                 memmove(macro_ed_body + macro_body_cur + 1, macro_ed_body + macro_body_cur, bl - macro_body_cur + 1);
                 macro_ed_body[macro_body_cur++] = '\n';
@@ -2374,9 +2427,10 @@ int main(int argc, char **argv)
     while (running) {
         int key;
         Line *l;
-        if (!term_ready() || skip >= 4096) { draw(full, dirty); full = dirty = 0; skip = 0; }
+        if ((unread_key < 0 && !term_ready()) || skip >= 4096) { draw(full, dirty); full = dirty = 0; skip = 0; }
         else skip++;
-        key = term_read();
+        if (unread_key >= 0) { key = unread_key; unread_key = -1; }
+        else key = term_read();
         if (key < 0) break;
         if (key == 27) { key = escape_key(); if (key == 0) continue; }
         message = "";
@@ -2441,7 +2495,7 @@ int main(int argc, char **argv)
                 full = 1; continue;
             }
             if (key == 127 || key == 8) {
-                if (find_len) find_len--;
+                find_len = char_prev(find_buf, find_len);
                 continue;
             }
             if (key >= 32 && key <= 255) {
@@ -2725,15 +2779,15 @@ int main(int argc, char **argv)
             else if (base == 1012 && row + 1 < count) { row++; col = col_from_visual(&lines[row], blk_vcol); }
             else if (base == 1013) {
                 if (col < l->len) {
-                    size_t nv = visual_col(l, col + 1);
-                    if (wrap_width <= 0 || nv < (size_t)wrap_width) { col++; sync_vcol(); }
+                    size_t next = char_next(l->data, l->len, col), nv = visual_col(l, next);
+                    if (wrap_width <= 0 || nv < (size_t)wrap_width) { col = next; sync_vcol(); }
                 } else if (wrap_width <= 0 || blk_vcol + 1 < (size_t)wrap_width) {
                     blk_vcol++;
                 }
             } else if (base == 1014) {
                 size_t end_v = visual_col(l, l->len);
                 if (blk_vcol > end_v) blk_vcol--;
-                else if (col) { col--; sync_vcol(); }
+                else if (col) { col = char_prev(l->data, col); sync_vcol(); }
                 else if (mode == 1 && row) { row--; col = lines[row].len; sync_vcol(); }
             } else if (base == 1015) { col = 0; blk_vcol = 0; }
             else if (base == 1016) { col = l->len; sync_vcol(); }
@@ -2746,15 +2800,15 @@ int main(int argc, char **argv)
             else if (key == 1002 && row + 1 < count) { row++; col = col_from_visual(&lines[row], blk_vcol); }
             else if (key == 1003) {
                 if (col < l->len) {
-                    size_t nv = visual_col(l, col + 1);
-                    if (wrap_width <= 0 || nv < (size_t)wrap_width) { col++; sync_vcol(); }
+                    size_t next = char_next(l->data, l->len, col), nv = visual_col(l, next);
+                    if (wrap_width <= 0 || nv < (size_t)wrap_width) { col = next; sync_vcol(); }
                 } else if (wrap_width <= 0 || blk_vcol + 1 < (size_t)wrap_width) {
                     blk_vcol++;
                 }
             } else if (key == 1004) {
                 size_t end_v = visual_col(l, l->len);
                 if (blk_vcol > end_v) blk_vcol--;
-                else if (col) { col--; sync_vcol(); }
+                else if (col) { col = char_prev(l->data, col); sync_vcol(); }
                 else if (sel_active != 2 && row) { row--; col = lines[row].len; sync_vcol(); }
             } else if (key == 1005) { col = 0; blk_vcol = 0; }
             else if (key == 1006) { col = l->len; sync_vcol(); }
@@ -2788,8 +2842,8 @@ int main(int argc, char **argv)
                 blk_vcol--;
             } else if (col) {
                 undo_begin(row, 1);
-                memmove(l->data + col - 1, l->data + col, l->len - col);
-                l->len--; col--; sync_vcol(); modified = dirty = 1;
+                col = char_prev(l->data, col);
+                delete_character(l); modified = dirty = 1;
                 undo_end(1);
             } else if (row) {
                 size_t pos = lines[row - 1].len;
@@ -2804,8 +2858,7 @@ int main(int argc, char **argv)
                 else undo_cancel();
             } else if (col < l->len) {
                 undo_begin(row, 1);
-                memmove(l->data + col, l->data + col + 1, l->len - col - 1);
-                l->len--; sync_vcol(); modified = dirty = 1;
+                delete_character(l); modified = dirty = 1;
                 undo_end(1);
             } else if (row + 1 < count) {
                 undo_begin(row, 2);
@@ -2813,19 +2866,19 @@ int main(int argc, char **argv)
                 else { undo_cancel(); message = "Out of memory"; }
             }
         } else if (key == 9 || (key >= 32 && key <= 255)) {
+            char typed[UTF8_MAX];
+            size_t typed_len = read_character(key, typed);
             if (sel_active && !sel_pinned) {
                 undo_begin(0, count);
                 if (delete_selection()) { l = &lines[row]; full = 1; }
                 if (!pad_to_vcol(l, blk_vcol)) { undo_cancel(); message = "Out of memory"; }
-                else if (!insert && col < l->len) { l->data[col++] = (char)key; sync_vcol(); modified = dirty = 1; while (auto_wrap_line()) full = 1; undo_end(count); }
-                else if (reserve_line(l, l->len + 1)) { memmove(l->data + col + 1, l->data + col, l->len - col); l->data[col++] = (char)key; l->len++; sync_vcol(); modified = dirty = 1; while (auto_wrap_line()) full = 1; undo_end(count); }
+                else if (type_character(l, typed, typed_len)) { modified = dirty = 1; while (auto_wrap_line()) full = 1; undo_end(count); }
                 else { undo_cancel(); message = "Out of memory"; }
             } else {
                 size_t added = 0;
                 undo_begin(row, 1);
                 if (!pad_to_vcol(l, blk_vcol)) { undo_cancel(); message = "Out of memory"; }
-                else if (!insert && col < l->len) { l->data[col++] = (char)key; sync_vcol(); modified = dirty = 1; while (auto_wrap_line()) { added++; full = 1; } undo_end(1 + added); }
-                else if (reserve_line(l, l->len + 1)) { memmove(l->data + col + 1, l->data + col, l->len - col); l->data[col++] = (char)key; l->len++; sync_vcol(); modified = dirty = 1; while (auto_wrap_line()) { added++; full = 1; } undo_end(1 + added); }
+                else if (type_character(l, typed, typed_len)) { modified = dirty = 1; while (auto_wrap_line()) { added++; full = 1; } undo_end(1 + added); }
                 else { undo_cancel(); message = "Out of memory"; }
             }
         }

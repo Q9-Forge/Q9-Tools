@@ -27,6 +27,8 @@ attr [<opts>] {<path> [<opts>] <permissions>}
 
 When no `<permissions>` specification is given, `attr` prints the current flags for `<path>` or for every path in a `-z` list. When `<permissions>` is supplied, `-` enables the flags that follow and `n` disables them (for example `-rwe` or `-npwpr`). Updated attributes are displayed unless `-a` is specified.
 
+A FAT card only stores whether a file is read-only. That is the case once nobody may write (`-nwnpw`). The command displays what the volume really stored.
+
 ## Examples
 
 ```text

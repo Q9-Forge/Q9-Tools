@@ -378,5 +378,94 @@
   "rdump": {
     "source": "DEVELOPMENT/rdump/rdump.c",
     "stack": 16384
+  },
+  "code": {
+    "source": "SYSTEM/code/code.c",
+    "stack": 8192
+  },
+  "qe": {
+    "source": "APPS/qe/qe_q9.c",
+    "stack": 32768
+  },
+  "format": {
+    "source": "SYSTEM/format/format.c",
+    "stack": 16384
+  },
+  "attr": {
+    "source": "SYSTEM/attr/attr.c",
+    "stack": 16384,
+    "native_only": true
+  },
+  "hostname": {
+    "source": "SYSTEM/hostname/hostname_native.c",
+    "stack": 16384,
+    "native_only": true
+  },
+  "printenv": {
+    "source": "SYSTEM/printenv/printenv_native.c",
+    "stack": 16384,
+    "native_only": true
+  },
+  "touch": {
+    "source": "SYSTEM/touch/touch_native.c",
+    "stack": 16384,
+    "native_only": true
+  },
+  "df": {
+    "source": "UNIX/df/df_native.c",
+    "stack": 16384,
+    "native_only": true,
+    "warnings": {
+      "clang": [
+        "-Wno-unused-function"
+      ],
+      "gcc": [
+        "-Wno-unused-function"
+      ]
+    }
+  },
+  "ps": {
+    "source": "UNIX/ps/ps_native.c",
+    "stack": 16384,
+    "native_only": true,
+    "warnings": {
+      "clang": [
+        "-Wno-unused-function"
+      ],
+      "gcc": [
+        "-Wno-unused-function"
+      ]
+    }
+  },
+  "whereis": {
+    "source": "UNIX/whereis/whereis.c",
+    "stack": 16384,
+    "native_only": true,
+    "warnings": {
+      "clang": [
+        "-Wno-unused-function"
+      ],
+      "gcc": [
+        "-Wno-unused-function"
+      ]
+    }
+  },
+  "who": {
+    "source": "UNIX/who/who_native.c",
+    "stack": 16384,
+    "native_only": true,
+    "warnings": {
+      "clang": [
+        "-Wno-unused-function"
+      ],
+      "gcc": [
+        "-Wno-unused-function"
+      ]
+    }
+  },
+  "dcheck": {
+    "source": "SYSTEM/dcheck/dcheck.c",
+    "stack": 16384,
+    "native_only": true
   }
 }

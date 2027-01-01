@@ -19,7 +19,7 @@ list [<opts>] {<path> [<opts>]}
 
 ## Beschreibung
 
-`list` öffnet jede angegebene Datei und schreibt ihren Inhalt auf die Standardausgabe. Mehrere Dateinamen können direkt auf der Kommandozeile übergeben oder über `-z` eingelesen werden. Die angegebenen Pfade werden unverändert geöffnet.
+`list` öffnet jede angegebene Datei und schreibt ihren Inhalt auf die Standardausgabe. Mehrere Dateinamen können direkt auf der Kommandozeile übergeben oder über `-z` eingelesen werden. Die angegebenen Pfade werden unverändert geöffnet. Auf einem Terminal dürfen Zeilen mit CR, LF oder CR LF enden; in Dateien und Pipes gehen die Bytes unverändert.
 
 ## Beispiele
 
