@@ -59,9 +59,11 @@ static int valid_previous(struct workspace *w,unsigned size)
 {
     (void)size;
     unsigned n=0;
-    int rc=read_file(ROOT "/" Q9_BOOT_PRIMARY,w->packed,Q9_BOOT_LIMIT,&n);
+    int rc=read_file(Q9_BOOT_VOLUME "/" Q9_BOOT_PRIMARY,w->packed,Q9_BOOT_LIMIT,&n);
     return rc==1?q9_native_boot_valid(w->packed,n):rc;
 }
+/* The boot file and the loader image may live on a volume of their own. */
+#define TARGET_ROOT(path) (equal(path,Q9_BOOT_PRIMARY) || equal(path,Q9_INSTALL_IMAGE) ? Q9_BOOT_VOLUME : ROOT)
 static int reuse(struct workspace *w,const char *target,unsigned size,unsigned sum)
 { (void)w; (void)target; (void)size; (void)sum; return 0; }
 static int component(const char *p,size_t n)
