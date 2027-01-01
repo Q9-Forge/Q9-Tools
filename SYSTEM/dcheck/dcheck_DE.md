@@ -21,6 +21,8 @@ dcheck [<opts>] {<device>}
 
 Diese Implementierung arbeitet ausschließlich lesend; eine Reparatur ist nicht aktiviert.
 
+Auf den 64-Bit-Systemen darf das `@` hinter dem Gerätenamen fehlen. Geprüft werden nur klassische RBF-Laufwerke, keine im OS-9000-Format.
+
 ## Beispiele
 
 ```text

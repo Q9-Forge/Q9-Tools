@@ -84,11 +84,6 @@
   },
   "groups": [
     {
-      "role": "unavailable",
-      "reason": "Experimental editor; Q9 runtime integration and target builds are not yet verified.",
-      "paths": ["APPS/qe"]
-    },
-    {
       "role": "support",
       "reason": "Shared UNIX utility headers and service bindings.",
       "paths": [
@@ -99,18 +94,7 @@
       "role": "legacy",
       "reason": "QCC program outside the current guest profiles.",
       "paths": [
-        "SYSTEM/mkdatmod",
-        "UNIX/df",
-        "UNIX/ps",
-        "UNIX/whereis",
-        "UNIX/who"
-      ]
-    },
-    {
-      "role": "unavailable",
-      "reason": "Native chmod and complete attribute metadata adapter are missing.",
-      "paths": [
-        "SYSTEM/attr"
+        "SYSTEM/mkdatmod"
       ]
     },
     {
@@ -129,13 +113,6 @@
     },
     {
       "role": "unavailable",
-      "reason": "Requires raw RBF disk and allocation-map APIs.",
-      "paths": [
-        "SYSTEM/dcheck"
-      ]
-    },
-    {
-      "role": "unavailable",
       "reason": "native event-table services are not implemented.",
       "paths": [
         "SYSTEM/events"
@@ -143,30 +120,9 @@
     },
     {
       "role": "unavailable",
-      "reason": "System hostname/network configuration API is not implemented.",
-      "paths": [
-        "SYSTEM/hostname"
-      ]
-    },
-    {
-      "role": "unavailable",
-      "reason": "Process environment API is not implemented.",
-      "paths": [
-        "SYSTEM/printenv"
-      ]
-    },
-    {
-      "role": "unavailable",
       "reason": "Native module/directory descriptor compatibility adapter is not implemented.",
       "paths": [
         "SYSTEM/qid"
-      ]
-    },
-    {
-      "role": "unavailable",
-      "reason": "File timestamp update API is not implemented.",
-      "paths": [
-        "SYSTEM/touch"
       ]
     },
     {

@@ -28,7 +28,8 @@ cat [-AbeEnstTuv] [Datei ...]
 
 Liest alle angegebenen Dateien der Reihe nach und gibt sie aus. Ohne Datei
 oder bei `-` wird von der Standardeingabe gelesen. Zeilenenden mit CR (Q9) und
-LF werden beide erkannt und unverändert ausgegeben. `--` beendet die Optionen.
+LF werden beide erkannt. In Dateien und Pipes gehen sie unverändert, auf einem
+Terminal beginnt nach beiden eine neue Zeile. `--` beendet die Optionen.
 
 ## Beispiele
 

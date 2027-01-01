@@ -28,7 +28,8 @@ cat [-AbeEnstTuv] [file ...]
 
 Reads each file in sequence and writes it to standard output. With no file
 arguments, or when a file is `-`, `cat` reads from standard input. Both CR (Q9)
-and LF line endings are recognized and preserved unchanged. `--` marks the end
+and LF line endings are recognized. Files and pipes get them unchanged; on a
+terminal both start a new line. `--` marks the end
 of options.
 
 ## Examples

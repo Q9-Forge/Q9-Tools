@@ -5,7 +5,7 @@
 //              Binaries are searched in the directories of PATH, /dd/CMDS and the module
 //              directory in memory; manual pages in MANPATH or /dd/SYS/MAN; sources in /dd/SRC.
 // Owner:       afoe / ada
-// Version:     0.10
+// Version:     0.11
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //
@@ -14,11 +14,17 @@
 // Date    | Ver.| Description                                                              | By
 //---------+-----+--------------------------------------------------------------------------+------
 // 26-12-08| 0.10| Initial version                                                          | ada
+// 26-12-30| 0.11| Module names from the report of the 64-bit systems                       | cla
 //---------+-----+--------------------------------------------------------------------------+------
 
+#ifndef __Q9_NATIVE64__
 #define UNIX_PROCESSES
+#endif
 #include <UNIX/stat.h>
 #include "../common/unix.h"
+#ifdef __Q9_NATIVE64__
+#include <module.h>
+#endif
 
 #define MAX_DIRS        32      // search directories per kind
 #define DIR_ENTRIES     256     // module directory entries copied with Q$GModDr
@@ -130,7 +136,12 @@ static int in_memory(const char *name)
     for (index = 0; index < module_count; ++index) {
         entry = module_directory + index;
         if (entry->md_mptr == NULL) continue;
+#ifdef __Q9_NATIVE64__
+        memcpy(found, entry->md_name, sizeof found);
+        found[sizeof found - 1] = 0;
+#else
         u_module_name((uint32_t)entry->md_mptr, found);
+#endif
         if (strcmp(found, name) == 0) return 1;
     }
     return 0;

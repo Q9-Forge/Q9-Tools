@@ -81,7 +81,7 @@ static int allowed(const char *path,unsigned size)
 {
 #ifdef Q9_ENROLL_PI400
     /* Explicit, RAM-only provisioning build. Never accept the Wi-Fi key. */
-    if(equal(path,"SYS/sshhost.der")) return size<=1024;
+    if(equal(path,"SYS/sshhost.der") || equal(path,"ETC/sshhost.der")) return size<=1024;
     if(equal(path,"SYS/sshuser.bin")) return size<=512;
     if(equal(path,"SYS/WIFI/brcmfmac43456-sdio.bin")) return size==593869;
     if(equal(path,"SYS/WIFI/brcmfmac43456-sdio.txt")) return size==2053;

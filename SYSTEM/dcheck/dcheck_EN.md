@@ -21,6 +21,8 @@ dcheck [<opts>] {<device>}
 
 This implementation is strictly read-only; repair options are not enabled.
 
+On the 64-bit systems the `@` after the device name is optional. Only classic RBF volumes are checked, not those in OS-9000 format.
+
 ## Examples
 
 ```text
