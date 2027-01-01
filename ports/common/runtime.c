@@ -98,6 +98,20 @@ error_code _os_gs_popt(u_int32 path, scf_path_opts *options)
     int64_t n = service4(Q9A_I_GETSTT, path, Q9A_SS_PATHOPT, (uintptr_t)options, sizeof(*options)).value;
     return n < 0 ? (error_code)-n : 0;
 }
+unsigned q9_output_columns(void)
+{
+    int64_t size = service(Q9A_I_GETSTT, 1, Q9A_SS_WSIZE).value;
+    unsigned columns = (uint32_t)size & 0xffffU;
+    if (size > 0 && columns) return columns;
+
+    const char *setting = getenv("COLUMNS");
+    if (setting && *setting >= '1' && *setting <= '9') {
+        char *end;
+        unsigned long width = strtoul(setting, &end, 10);
+        if (!*end && width > 0 && width <= 0xffffU) return (unsigned)width;
+    }
+    return 80;
+}
 error_code _os_ss_popt(u_int32 path, const scf_path_opts *options)
 {
     int64_t n = service4(Q9A_I_SETSTT, path, Q9A_SS_PATHOPT, (uintptr_t)options, sizeof(*options)).value;
