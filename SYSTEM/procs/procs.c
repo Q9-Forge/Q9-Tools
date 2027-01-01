@@ -58,7 +58,11 @@ static void usage(void)
     fputs("Usage:   procs [<opts>] [<pids>]\015", stdout);
     fputs("Purpose: list active processes and their state\015", stdout);
     fputs("     -a    show alternate process information\015", stdout);
+#if Q9_TOOL_RUNTIME
+    fputs("     -e    include all active processes, including kernel tasks\015", stdout);
+#else
     fputs("     -e    include all active processes\015", stdout);
+#endif
     fputs("     -b    show regular and alternate information\015", stdout);
 #if Q9_TOOL_RUNTIME
     fputs("     -x    show extended tick/preemption accounting\015", stdout);

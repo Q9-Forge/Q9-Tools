@@ -116,6 +116,13 @@ static int module_at(unsigned int index, struct q9a_module *out)
     }
     return -221;
 }
+static int q9_process_is_kernel(const struct q9a_process *p)
+{
+    const Q9_ModuleHeader *module = (const void *)(uintptr_t)p->module_address;
+    return !module || (module->type_lang >> 8) == Q9X_MT_SYSTEM;
+}
+#define Q9_PROCESS_IS_KERNEL(p) q9_process_is_kernel(p)
+
 static int process_at(unsigned int index, struct q9a_process *out)
 {
     uint32_t table[Q9X_CFG_NPROC+1], bytes=sizeof(table), found=0;
