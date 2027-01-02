@@ -151,7 +151,10 @@ static int output_path(const char *start, const char *end)
 int q9a_program(const char *args)
 {
     if (q9_help_requested(args, ~0U)) {
-        put("Usage: play [-o output] [filename.wav]\r       play -l | play -w filename.wav\rOutput: /snd/out/<endpoint> or auto, hdmi, phones, speaker, lineout.\rPlay a WAV or test melody, list outputs (-l), or write a sample (-w).\r");
+        put("Usage: play [-o output] [filename.wav]\r\n"
+            "       play -l | play -w filename.wav\r\n"
+            "Output: /snd/out/<endpoint> or auto, hdmi, phones, speaker, lineout.\r\n"
+            "Play a WAV or test melody, list outputs (-l), or write a sample (-w).\r\n");
         return 0;
     }
     while (*args == ' ')
