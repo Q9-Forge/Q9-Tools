@@ -1,0 +1,34 @@
+name: Play output paths
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  qemu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: DrPitre/Q9-OS
+          ref: e1c88b35495d7413b9eca5afebcf7f552fabb37b
+          path: build/ci-deps/Q9-OS
+          persist-credentials: false
+      - name: Install QEMU and build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential clang lld llvm qemu-system-x86
+      - name: Build and verify named audio playback in QEMU
+        env:
+          Q9_X64_DISK: '1'
+          Q9_TOOLS_ROOT: ${{ github.workspace }}
+        run: |
+          os_root="$GITHUB_WORKSPACE/build/ci-deps/Q9-OS"
+          out="$RUNNER_TEMP/play-outputs"
+          sh "$os_root/kernel/ports/x86_64/build.sh" "$out"
+          python3 SYSTEM/play/tests/outputs_test.py "$os_root" "$out"
