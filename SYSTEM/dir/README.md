@@ -56,11 +56,12 @@ The current server synthesizes owner/attribute/date information; it does not
 supply the host's full ownership/security model. No fake current time is shown.
 
 The legacy RFM directory protocol represents names in 29 bytes. This port
-rejects malformed records and caps the visible-entry list at 512, reporting
-an error rather than truncating silently. All open paths are closed on success
-or failure. Recursive listing and path lists are
-not implemented on ARM64 and are rejected. Other target profiles are unchanged.
+rejects malformed records. Directories of any size are listed, memory for more
+than 512 visible entries comes from the heap. All open paths are closed on
+success or failure. A recursive listing goes on with the next directory after an
+error and returns status 1. Path lists are not implemented on ARM64 and are
+rejected.
 
 The real-server suite `Q9-OS/kernel/ports/arm64/tests/rfm_test.py` verifies
 sorting, hidden entries, subdirectories, metadata/permissions/sizes, markers,
-multiple operands, errors, repeated closes and the visible-entry limit.
+multiple operands, errors and repeated closes.
