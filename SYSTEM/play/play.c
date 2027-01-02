@@ -142,7 +142,9 @@ static int list_outputs(void)
 int q9a_program(const char *args)
 {
     if (q9_help_requested(args, ~0U)) {
-        put("Usage: play [-o auto|hdmi|phones|speaker|lineout] [filename.wav]\r       play -l | play -w filename.wav\rPlay a WAV or test melody, list outputs (-l), or write a sample (-w).\r");
+        put("Usage: play [-o auto|hdmi|phones|speaker|lineout] [filename.wav]\r\n"
+            "       play -l | play -w filename.wav\r\n"
+            "Play a WAV or test melody, list outputs (-l), or write a sample (-w).\r\n");
         return 0;
     }
     while (*args == ' ')

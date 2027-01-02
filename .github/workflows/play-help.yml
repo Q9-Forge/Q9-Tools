@@ -1,0 +1,35 @@
+name: Play help
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  qemu:
+    name: Play help prompt (QEMU)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: Q9-Forge/Q9-OS
+          ref: 3290824d4f2551a5ffdbeaecf089065f5070fc18
+          path: build/ci-deps/Q9-OS
+          persist-credentials: false
+      - name: Install QEMU and build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential clang lld llvm qemu-system-x86
+      - name: Build and verify the shell prompt after play help
+        env:
+          Q9_X64_DISK: '1'
+          Q9_TOOLS_ROOT: ${{ github.workspace }}
+        run: |
+          os_root="$GITHUB_WORKSPACE/build/ci-deps/Q9-OS"
+          out="$RUNNER_TEMP/play-help"
+          sh "$os_root/kernel/ports/x86_64/build.sh" "$out"
+          python3 SYSTEM/play/tests/help_test.py "$os_root" "$out"
