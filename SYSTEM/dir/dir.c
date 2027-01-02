@@ -4,7 +4,7 @@
 // Description: List the entries of RBF directories, optionally recursive or with file
 //              details.
 // Owner:       afoe / cla
-// Version:     0.17
+// Version:     0.18
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //
@@ -20,6 +20,7 @@
 // 26-12-12| 0.15| OS-9000 entries: date from fd_mtime in the extended listing (dir_arm64.h)| cla
 // 26-12-18| 0.16| 68k: support combined short options (-ae, -xae) and -x execution dir     | gud
 // 27-01-02| 0.17| 64-bit, x86: directories of any size, -r goes on after an error           | cla
+// 27-01-02| 0.18| 64-bit, x86: UTF-8 in names of OS-9000 directories                       | cla
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include "../../include/q9_tool_abi.h"

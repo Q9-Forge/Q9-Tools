@@ -67,6 +67,13 @@ static void dir_attributes(unsigned char flags, char out[9])
     for(unsigned int i=0;i<8;i++) out[i]=flags&(0x80U>>i) ? letters[i] : '-';
     out[8]=0;
 }
+/* Screen columns of a name: the following bytes of a UTF-8 character take none. */
+static unsigned int dir_columns(const char *name)
+{
+    unsigned int columns=0;
+    for(;*name;name++) if(((unsigned char)*name&0xc0U)!=0x80U) columns++;
+    return columns;
+}
 static int native_list_file(const char *name, path_id path, const struct native_dir_options *options)
 {
     if (options->extended) {
@@ -132,7 +139,7 @@ static int native_list_depth(const char *name, const struct native_dir_options *
         unsigned int i;
         if (os9000) {
             for(i=0;i<43 && raw[i];i++) {
-                if(raw[i]<32 || raw[i]>=127 || raw[i]=='/') break;
+                if(raw[i]<32 || raw[i]==127 || raw[i]=='/') break;
                 entry.name[i]=(char)raw[i];
             }
             if(!entry.name[0] || raw[i]) { fputs("dir: invalid directory name\015",stderr); failed=1; break; }
@@ -168,7 +175,7 @@ static int native_list_depth(const char *name, const struct native_dir_options *
         }
         unsigned int width=16, column=0;
         for(unsigned int i=0;i<count;i++) {
-            unsigned int n=(unsigned int)strlen(entries[i].name)+2+(options->mark?1:0);
+            unsigned int n=dir_columns(entries[i].name)+2+(options->mark?1:0);
             if(n>width) width=n;
         }
         unsigned int columns=1;
@@ -222,7 +229,7 @@ static int native_list_depth(const char *name, const struct native_dir_options *
                 size_t length=strlen(name);
                 printf("%s%s%s%s\015",name,length&&name[length-1]=='/'?"":"/",entries[i].name,options->mark&&directory?"/":"");
             } else {
-                unsigned int length=(unsigned int)strlen(entries[i].name)+(options->mark&&directory?1:0);
+                unsigned int length=dir_columns(entries[i].name)+(options->mark&&directory?1:0);
                 printf("%s%s",entries[i].name,options->mark&&directory?"/":"");
                 if(++column==columns) { putchar('\015');column=0; }
                 else for(unsigned int pad=length;pad<width;pad++) putchar(' ');
