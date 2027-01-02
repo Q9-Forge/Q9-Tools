@@ -404,8 +404,12 @@ static int arm64_main(int argc, char **argv)
         printf("%" MD_ADDR_COLUMN "s" MD_ADDR_GAP "%8s %11s %4s %-4s %4s %5s %4s %s\015", "Addr", "Size", "Owner", "Perm", options.language ? "Lang" : "Type", "Revs", "Ed #", "Lnk", "Module name");
         printf("%s" MD_ADDR_GAP "%8s %11s %4s %-4s %4s %5s %4s %s\015", MD_ADDR_RULE, "--------", "-----------", "----", "----", "----", "-----", "----", "-----------");
     }
-    width += 2; columns = 80 / width;
-    if (!columns) columns = 1;
+    columns = 1;
+    if (!options.unformatted && !options.extended) {
+        width += 2;
+        columns = q9_output_columns() / width;
+        if (!columns) columns = 1;
+    }
     for (i = 0; i < count; i++) {
         if(q9_module_entry(i,&entry)) break;
         if (!selected(&entry, &options)) continue;

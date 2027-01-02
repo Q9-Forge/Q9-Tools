@@ -1,4 +1,5 @@
-/* malloc and free, included by runtime.c.
+/* malloc and free, included by runtime.c. The name avoids heap.h, which programs such as the
+ * AGI interpreter bring along themselves.
  * The system grants a process only a small number of memory blocks (64 on the native ports), so
  * many small allocations share one. The blocks grow while a program keeps allocating. A system
  * block goes back as soon as nothing in it is in use. */

@@ -108,6 +108,10 @@ static int deldir_tree(const char *name, unsigned int depth, int listing)
         if (directory) failed=deldir_tree(full,depth+1,0);
         else { error=_os_delete(full,0); if (error) failed=deldir_error(full,error); }
         if (failed) break;
+        /* Removing a child can change directory record IDs and scan positions.
+         * Start a fresh scan before looking up the next child's descriptor. */
+        error=_os_seek(path,0);
+        if (error) { failed=deldir_error(name,error); break; }
     }
     error=_os_close(path);
     if (error && !failed) failed=deldir_error(name,error);

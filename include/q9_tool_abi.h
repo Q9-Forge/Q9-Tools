@@ -11,4 +11,8 @@
 #else
 #define Q9_TOOL_RUNTIME 0
 #endif
+#if Q9_TOOL_RUNTIME
+/* Character columns on the inherited standard output path. */
+unsigned q9_output_columns(void);
+#endif
 #endif

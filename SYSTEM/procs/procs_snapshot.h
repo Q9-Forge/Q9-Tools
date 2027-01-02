@@ -1,4 +1,4 @@
-/* Regular/alternate tables of the reference system over the ARM64 process snapshot adapter. */
+/* Regular and alternate tables over the shared Q9 process snapshot API. */
 #include "abi.h"
 static char *procs_digits(char *out, uint64_t value, unsigned int width)
 {
@@ -120,13 +120,21 @@ int main(int argc, char **argv)
     if (_os_get_prtbl(table, &size) || size < 4 || table[0] > snapshot_capacity || table[0] > (size - 4) / 4) {
         fputs("can't get process table\015", stderr); return 1;
     }
-    struct q9_process_snapshot snapshots[snapshot_capacity]; unsigned int count = 0;
+    struct q9_process_snapshot *snapshots = table[0] ? malloc(table[0] * sizeof(*snapshots)) : NULL;
+    if (table[0] && !snapshots) {
+        fputs("cannot allocate process snapshots\015", stderr);
+        return 1;
+    }
+    unsigned int count = 0;
     for (unsigned int i = 1; i <= table[0]; i++) {
         int selected = !options.pid_count;
         for (int j = 0; j < options.pid_count; j++) if (options.pids[j] == table[i]) selected = 1;
         if (!selected) continue;
         size = sizeof(snapshots[count]);
-        if (!_os_gprdsc(table[i], &snapshots[count], &size) && size == sizeof(snapshots[count])) count++;
+        struct q9_process_snapshot *snapshot = &snapshots[count];
+        if (_os_gprdsc(table[i], snapshot, &size) || size != sizeof(*snapshot)) continue;
+        if (!options.every && !options.pid_count && snapshot->p_kernel) continue;
+        count++;
     }
     if (!options.alternate || options.both) {
         printf("%5s %5s %11s %5s %8s %3s %s %11s %8s %s\015", "Id", "PId", "Grp.Usr", "Prior",
@@ -149,6 +157,7 @@ int main(int argc, char **argv)
                    (unsigned long)p->p_uticks, (unsigned long)p->p_sticks, preemptions);
         }
     }
+    free(snapshots);
     if (!count) { fputs("no readable process descriptors.\015", stderr); return 1; }
     return 0;
 }
