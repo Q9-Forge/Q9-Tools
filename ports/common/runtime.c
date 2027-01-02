@@ -98,6 +98,20 @@ error_code _os_gs_popt(u_int32 path, scf_path_opts *options)
     int64_t n = service4(Q9A_I_GETSTT, path, Q9A_SS_PATHOPT, (uintptr_t)options, sizeof(*options)).value;
     return n < 0 ? (error_code)-n : 0;
 }
+unsigned q9_output_columns(void)
+{
+    int64_t size = service(Q9A_I_GETSTT, 1, Q9A_SS_WSIZE).value;
+    unsigned columns = (uint32_t)size & 0xffffU;
+    if (size > 0 && columns) return columns;
+
+    const char *setting = getenv("COLUMNS");
+    if (setting && *setting >= '1' && *setting <= '9') {
+        char *end;
+        unsigned long width = strtoul(setting, &end, 10);
+        if (!*end && width > 0 && width <= 0xffffU) return (unsigned)width;
+    }
+    return 80;
+}
 error_code _os_ss_popt(u_int32 path, const scf_path_opts *options)
 {
     int64_t n = service4(Q9A_I_SETSTT, path, Q9A_SS_PATHOPT, (uintptr_t)options, sizeof(*options)).value;
@@ -688,6 +702,11 @@ error_code _os_gprdsc(process_id id, struct q9_process_snapshot *out, u_int32 *s
         memset(out,0,sizeof(*out)); out->p_id=p.pid; out->p_pid=p.parent; out->p_state=p.state;
         out->p_datasz=p.memory; out->p_pmodul=p.module_address; out->p_fcalls=p.calls-p.io_calls;
         out->p_icalls=p.io_calls; out->p_uticks=p.user_ticks; out->p_sticks=p.system_ticks; out->p_preemptions=p.preemptions;
+#ifdef Q9_PROCESS_IS_KERNEL
+        out->p_kernel=Q9_PROCESS_IS_KERNEL(&p);
+#else
+        out->p_kernel=!p.module_address;
+#endif
         out->p_status=p.status; out->p_age_ticks=p.age_ticks; out->p_last=p.last_service;
         out->p_owner=p.owner; out->p_prior=p.priority; out->p_age=p.queue_age;
         out->p_rbytes=p.read_bytes; out->p_wbytes=p.written_bytes;
@@ -756,7 +775,7 @@ size_t fwrite(const void *buffer,size_t size,size_t count,FILE *file)
     }
     return done/size;
 }
-#include "heap.h"
+#include "runtime_heap.h"
 char *strrchr(const char *s,int value)
 { const char *last=NULL; do { if(*s==(char)value)last=s; }while(*s++); return (char *)last; }
 long atol(const char *s) { return strtol(s,NULL,10); }
