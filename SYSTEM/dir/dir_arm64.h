@@ -4,7 +4,7 @@
 #include <string.h>
 #include <modes.h>
 #include <sg_codes.h>
-#define DIR_CAPACITY 512U
+#define DIR_CAPACITY 512U   /* entries without extra memory, larger directories use the heap */
 struct native_entry { char name[44]; u_int32 id; };
 #include "../../include/q9_tool_abi.h"
 #if Q9_TOOL_PARAMBLOCK || defined(Q9_TOOL_PRIVATE_BYTES)
@@ -13,9 +13,9 @@ struct native_entry { char name[44]; u_int32 id; };
 _Static_assert(sizeof(struct native_entry)*DIR_CAPACITY<=Q9_TOOL_PRIVATE_BYTES,"directory storage");
 #endif
 extern void *q9e_tool_storage(void);
-#define entries ((struct native_entry *)q9e_tool_storage())
+#define first_entries ((struct native_entry *)q9e_tool_storage())
 #else
-static struct native_entry entries[DIR_CAPACITY];
+static struct native_entry first_entries[DIR_CAPACITY];
 #endif
 struct native_dir_options { int all, plain, sorted, extended, mark, execution, recursive, max_depth; };
 #define DIR_SECS_PER_DAY     86400UL
@@ -119,7 +119,8 @@ static int native_list_depth(const char *name, const struct native_dir_options *
     int os9000 = 0;
     if (_os_gs_fd(path, dir_fd) == 0)
         os9000 = dir_fd[0] == 0xfd && dir_fd[1] == 0xb0 && dir_fd[2] == 0xb0 && dir_fd[3] == 0xfd;
-    unsigned int count=0; int failed=0;
+    struct native_entry *entries=first_entries, *grown_entries=0;
+    unsigned int count=0, capacity=DIR_CAPACITY; int failed=0;
     char **subdirs=0; unsigned int nsub=0, subcap=0;
     int can_descend=options->recursive && depth<(options->max_depth>0 ? options->max_depth : 32);
     for(;;) {
@@ -148,7 +149,13 @@ static int native_list_depth(const char *name, const struct native_dir_options *
         }
         if(!entry.id) { fputs("dir: invalid directory entry ID\015",stderr); failed=1; break; }
         if(!options->all && entry.name[0]=='.') continue;
-        if(count==DIR_CAPACITY) { fputs("dir: directory exceeds 512 visible entries\015",stderr); failed=1; break; }
+        if(count==capacity) {
+            struct native_entry *larger=(struct native_entry *)malloc(2U*capacity*sizeof(*larger));
+            if(!larger) { fprintf(stderr,"dir: not enough memory to list %s\015",name); failed=1; break; }
+            memcpy(larger,entries,count*sizeof(*larger));
+            free(grown_entries);
+            entries=grown_entries=larger; capacity*=2U;
+        }
         unsigned int at=count;
         if(options->sorted) while(at && strcmp(entries[at-1].name,entry.name)>0) { entries[at]=entries[at-1]; at--; }
         entries[at]=entry; count++;
@@ -223,9 +230,11 @@ static int native_list_depth(const char *name, const struct native_dir_options *
         }
         if(!options->plain && !options->extended && column) putchar('\015');
     }
+    free(grown_entries);
     if(_os_close(path)) { fputs("dir: close failed\015",stderr);failed=1; }
+    /* A directory that cannot be listed does not hide the ones after it. */
     for(unsigned int i=0;i<nsub;i++) {
-        if(!failed) failed|=native_list_depth(subdirs[i],options,depth+1);
+        failed|=native_list_depth(subdirs[i],options,depth+1);
         free(subdirs[i]);
     }
     free(subdirs);
