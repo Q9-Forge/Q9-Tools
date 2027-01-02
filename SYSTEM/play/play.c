@@ -139,10 +139,19 @@ static int list_outputs(void)
     }
     return 0;
 }
+static int output_path(const char *start, const char *end)
+{
+    const char *prefix = "/snd/out/";
+    while (*prefix && start < end && *prefix == *start) { ++prefix; ++start; }
+    if (*prefix || start == end) return 0;
+    for (; start < end; ++start)
+        if (*start == '/' || *start == '.') return 0;
+    return 1;
+}
 int q9a_program(const char *args)
 {
     if (q9_help_requested(args, ~0U)) {
-        put("Usage: play [-o auto|hdmi|phones|speaker|lineout] [filename.wav]\r       play -l | play -w filename.wav\rPlay a WAV or test melody, list outputs (-l), or write a sample (-w).\r");
+        put("Usage: play [-o output] [filename.wav]\r       play -l | play -w filename.wav\rOutput: /snd/out/<endpoint> or auto, hdmi, phones, speaker, lineout.\rPlay a WAV or test melody, list outputs (-l), or write a sample (-w).\r");
         return 0;
     }
     while (*args == ' ')
@@ -167,6 +176,8 @@ int q9a_program(const char *args)
         return ok < 0 || rc < 0;
     }
     int list = args[0]=='-' && args[1]=='l' && (!args[2] || args[2]==13);
+    char path[128];
+    const char *device = "/snd";
     unsigned route = 0;
     int select = args[0]=='-' && args[1]=='o' && (args[2]==' ' || !args[2]);
     if (select) {
@@ -174,15 +185,23 @@ int q9a_program(const char *args)
         while (*args == ' ') args++;
         const char *start = args;
         while (*args && *args != ' ' && *args != 13) args++;
-        for (; route <= Q9A_SND_LINEOUT; route = route ? route<<1 : 1) {
-            const char *name = output_name(route);
-            const char *p = start;
-            while (p < args && *name == *p) { name++; p++; }
-            if (p == args && !*name) break;
-        }
-        if (route > Q9A_SND_LINEOUT) {
-            put("Usage: play -o auto|hdmi|phones|speaker|lineout [filename.wav]\r\n");
-            return 1;
+        if (args - start < (ptrdiff_t)sizeof path && output_path(start, args)) {
+            unsigned length = args - start;
+            for (unsigned i = 0; i < length; ++i) path[i] = start[i];
+            path[length] = 0;
+            device = path;
+            select = 0;
+        } else {
+            for (; route <= Q9A_SND_LINEOUT; route = route ? route<<1 : 1) {
+                const char *name = output_name(route);
+                const char *p = start;
+                while (p < args && *name == *p) { name++; p++; }
+                if (p == args && !*name) break;
+            }
+            if (route > Q9A_SND_LINEOUT) {
+                put("Usage: play -o /snd/out/<endpoint>|auto|hdmi|phones|speaker|lineout [filename.wav]\r\n");
+                return 1;
+            }
         }
         while (*args == ' ') args++;
     }
@@ -197,11 +216,14 @@ int q9a_program(const char *args)
             return 1;
         }
     }
-    output = call(Q9A_I_OPEN, (uintptr_t)"/snd", 2).value;
+    output = call(Q9A_I_OPEN, (uintptr_t)device, 2).value;
     if (output < 0) {
         if (file)
             call(Q9A_I_CLOSE, input, 0);
-        failure("cannot open /snd", output);
+        put("play: cannot open ");
+        put(device);
+        put("\r\n");
+        q9_native_perr(2, -output);
         return 1;
     }
     if (list || select) {
