@@ -9,6 +9,7 @@ struct q9_process_snapshot {
     char p_name[32];
     u_int32 p_owner;
     u_int16 p_prior, p_age;
+    u_int32 p_kernel; /* kernel context or worker */
 };
 error_code _os_get_prtbl(void *, u_int32 *);
 error_code _os_gprdsc(process_id, struct q9_process_snapshot *, u_int32 *);

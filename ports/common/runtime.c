@@ -702,6 +702,11 @@ error_code _os_gprdsc(process_id id, struct q9_process_snapshot *out, u_int32 *s
         memset(out,0,sizeof(*out)); out->p_id=p.pid; out->p_pid=p.parent; out->p_state=p.state;
         out->p_datasz=p.memory; out->p_pmodul=p.module_address; out->p_fcalls=p.calls-p.io_calls;
         out->p_icalls=p.io_calls; out->p_uticks=p.user_ticks; out->p_sticks=p.system_ticks; out->p_preemptions=p.preemptions;
+#ifdef Q9_PROCESS_IS_KERNEL
+        out->p_kernel=Q9_PROCESS_IS_KERNEL(&p);
+#else
+        out->p_kernel=!p.module_address;
+#endif
         out->p_status=p.status; out->p_age_ticks=p.age_ticks; out->p_last=p.last_service;
         out->p_owner=p.owner; out->p_prior=p.priority; out->p_age=p.queue_age;
         out->p_rbytes=p.read_bytes; out->p_wbytes=p.written_bytes;
