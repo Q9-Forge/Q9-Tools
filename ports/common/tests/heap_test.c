@@ -43,7 +43,7 @@ static struct result service(unsigned code, uint64_t a, uint64_t b)
 }
 #define malloc q9_malloc
 #define free q9_free
-#include "../heap.h"
+#include "../runtime_heap.h"
 static unsigned granted(void)
 {
     unsigned n = 0;

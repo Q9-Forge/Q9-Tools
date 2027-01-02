@@ -775,7 +775,7 @@ size_t fwrite(const void *buffer,size_t size,size_t count,FILE *file)
     }
     return done/size;
 }
-#include "heap.h"
+#include "runtime_heap.h"
 char *strrchr(const char *s,int value)
 { const char *last=NULL; do { if(*s==(char)value)last=s; }while(*s++); return (char *)last; }
 long atol(const char *s) { return strtol(s,NULL,10); }
