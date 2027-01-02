@@ -25,15 +25,15 @@ format <device> [<opts>]
 
 Classic volumes address at most 16,777,215 sectors (8 GiB); a larger partition is formatted up to that limit. OS-9000 volumes use the whole partition.
 
-On the Pi 400, `/r0` is partition 2 of the SD card. A release image built with `--rbf-size` contains this partition unformatted. Writes to a FAT partition are refused.
+On the Pi 400, `/c0` is partition 2 of the SD card. A release image built with `--rbf-size` contains this partition unformatted. Writes to a FAT partition are refused.
 
 ## Examples
 
 ```text
-format /r0
-format /r0 -l=DATA -r
-format /r0 -t=os9000 -r
-dir /r0
+format /c0
+format /c0 -l=DATA -r
+format /c0 -t=os9000 -r
+dir /c0
 ```
 
 ## See also

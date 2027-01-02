@@ -3,7 +3,7 @@
 //
 // Description: Delete directories given on the command line or read from a file.
 // Owner:       afoe / cla
-// Version:     0.13
+// Version:     0.14
 //
 // This file is part of the Q9-Forge repository. See https://github.com/Q9-Forge.
 //
@@ -16,6 +16,7 @@
 // 26-11-26| 0.12| Reword usage and diagnostic messages                                     | gud
 // 26-12-03| 0.13| Delete like the file system expects it: check that the directory is      | ada
 //         |     | empty, clear the directory attribute, delete it as a file                |
+// 27-01-02| 0.14| Read OS-9000 directories and file descriptors too                        | cla
 //---------+-----+--------------------------------------------------------------------------+------
 
 #include "../../include/q9_tool_abi.h"

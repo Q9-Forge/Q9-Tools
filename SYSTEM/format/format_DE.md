@@ -25,15 +25,15 @@ format <gerät> [<optionen>]
 
 Klassische Laufwerke umfassen höchstens 16.777.215 Sektoren (8 GiB); eine größere Partition wird bis zu dieser Grenze formatiert. OS-9000-Laufwerke nutzen die ganze Partition.
 
-Auf dem Pi 400 ist `/r0` die Partition 2 der SD-Karte. Ein mit `--rbf-size` gebautes Release-Image enthält sie unformatiert. Schreiben auf eine FAT-Partition wird abgewiesen.
+Auf dem Pi 400 ist `/c0` die Partition 2 der SD-Karte. Ein mit `--rbf-size` gebautes Release-Image enthält sie unformatiert. Schreiben auf eine FAT-Partition wird abgewiesen.
 
 ## Beispiele
 
 ```text
-format /r0
-format /r0 -l=DATA -r
-format /r0 -t=os9000 -r
-dir /r0
+format /c0
+format /c0 -l=DATA -r
+format /c0 -t=os9000 -r
+dir /c0
 ```
 
 ## Siehe auch

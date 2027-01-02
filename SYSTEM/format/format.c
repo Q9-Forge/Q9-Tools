@@ -45,7 +45,7 @@ static void usage(void)
     fputs("     -t=os9000  OS-9000 RBF\015", stdout);
     fputs("     -c=<n>     sectors per cluster (classic)\015", stdout);
     fputs("     -r         ready: do not ask before formatting\015", stdout);
-    fputs("All data on the device is lost. Example: format /r0 -l=DATA\015", stdout);
+    fputs("All data on the device is lost. Example: format /c0 -l=DATA\015", stdout);
 }
 
 static int put(unsigned long lsn, const unsigned char *data)

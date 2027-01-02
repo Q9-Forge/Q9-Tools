@@ -116,6 +116,9 @@ static int publish(int dir,char *path,unsigned leaf,int boot,int valid)
     if(!moved && move_file(dir,old+leaf,path+leaf)) return -2;
     return -1;
 }
+#ifndef TARGET_ROOT
+#define TARGET_ROOT(path) ROOT
+#endif
 #ifndef PARENT_MODE
 #define PARENT_MODE Q9_READ
 #endif
@@ -181,15 +184,17 @@ static int sync_file(struct workspace *w)
 #endif
     if(size>LIMIT)return -1;
     if(!allowed(target,size)) return -1;
-    char name[100]=ROOT "/";
-    unsigned leaf=sizeof(ROOT);
+    const char *root=TARGET_ROOT(target);
+    char name[100];
+    suffix(name,root,"/");
+    unsigned top=q9_strlen(root)+1,leaf=top;
     unsigned i=leaf;
     for(unsigned j=12;b[j];j++) {
         unsigned c=b[j];
         if(c=='/') {
             if(name[i-1]=='/' || name[i-1]=='.') return -1;
             name[i]=0;
-            if(leaf==sizeof(ROOT) && (q9_strieq(name+leaf,Q9_BOOT_PRIMARY) ||
+            if(leaf==top && (q9_strieq(name+leaf,Q9_BOOT_PRIMARY) ||
                q9_strieq(name+leaf,Q9_BOOT_STAGE) || q9_strieq(name+leaf,Q9_BOOT_BACKUP))) return -1;
             int dir=q9_open(name,Q9_DIR|Q9_READ);
             if(dir>=0) q9_close(dir);
