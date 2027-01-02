@@ -164,7 +164,11 @@ static int native_list_depth(const char *name, const struct native_dir_options *
             unsigned int n=(unsigned int)strlen(entries[i].name)+2+(options->mark?1:0);
             if(n>width) width=n;
         }
-        unsigned int columns=80/width; if(!columns) columns=1;
+        unsigned int columns=1;
+        if (!options->plain && !options->extended) {
+            columns=q9_output_columns()/width;
+            if (!columns) columns=1;
+        }
         for(unsigned int i=0;i<count;i++) {
             unsigned char fd[256]; int directory=0;
             if(options->extended || options->mark || can_descend) {
