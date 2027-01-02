@@ -18,7 +18,7 @@ static int match(const char *p, const char *s)
 int q9a_program(const char *args)
 {
     if (q9_help_requested(args, ~0U)) {
-        put("Usage: window [/wN] [action]\rOptions: select, size, title name, mouse, text, g1, g2, cascade, mosaic,\r         grid, horizontal, vertical, dev, 128, 80, 40, x y w h\r");
+        put("Usage: window [/wN] [action]\rOptions: select, size, display, title name, mouse, text, g1, g2, cascade, mosaic,\r         grid, horizontal, vertical, dev, 128, 80, 40, x y w h\r");
         return 0;
     }
     const char *p = skip(args);
@@ -63,6 +63,17 @@ int q9a_program(const char *args)
             number(state.wheel);
         if (state.window) { put(" /w"); number(state.window); }
         put("\r\n");
+        return 0;
+    }
+    if (match(p, "display")) {
+        struct q9a_display_info info = {0};
+        if (call4(Q9A_I_GETSTT, path, Q9A_SS_DISPLAY_INFO, (uintptr_t)&info, sizeof info).value < 0 ||
+            !info.width || !info.height) {
+            put("Framebuffer dimensions unavailable\r\n");
+            return 1;
+        }
+        put("Framebuffer "); number(info.width); put(" x "); number(info.height); put(" pixels\r\n");
+        put("Text cell "); number(info.cell_width); put(" x "); number(info.cell_height); put(" pixels\r\n");
         return 0;
     }
     if (match(p, "size")) {
